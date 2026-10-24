@@ -1,0 +1,12 @@
+build/
+logs/
+pcaps/
+data/
+.venv/
+__pycache__/
+*.pyc
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.pdf

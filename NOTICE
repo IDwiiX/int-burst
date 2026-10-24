@@ -1,0 +1,8 @@
+utils/ is copied from p4lang/tutorials (https://github.com/p4lang/tutorials,
+commit 098ce0b7ae486f5b747a6b53ad1585f0d977b42e), Apache-2.0. Original
+copyright headers are kept. Local changes are listed at the top of
+utils/run_exercise.py and utils/p4runtime_switch.py.
+
+topo/topology.json and the host addressing follow the tutorials' MRI exercise
+(exercises/mri), reduced to two switches. p4/int_burst.p4 is new code but
+uses the same hop-stack approach (push_front in egress) as the MRI solution.
