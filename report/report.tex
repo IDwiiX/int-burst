@@ -1,0 +1,400 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+% Placeholder for anything that needs a measured value or a decision.
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Collecting Per-Hop Queue Telemetry for Microburst Prediction\\
+with P4 INT on BMv2 and an XDP Sink}
+
+\author{\IEEEauthorblockN{\todo{author}}
+\IEEEauthorblockA{\todo{affiliation, course}\\
+\todo{email}}}
+
+\maketitle
+
+\begin{abstract}
+Microbursts are queue build-ups that last from microseconds to a few
+milliseconds. They are too short for counters polled every second, but long
+enough to cause loss and latency spikes. Our longer-term goal is to predict
+them from in-band network telemetry (INT) before they happen. This report
+covers the first step: a working telemetry path that produces a dataset. A
+host sends UDP probes at a fixed rate. Each P4 switch (BMv2, v1model) appends
+a 16-byte hop record with its dequeue queue depth, queueing delay and egress
+timestamp. At the sink, an XDP program parses the hop stack and pushes one
+record per hop to user space through a BPF ring buffer, where a libbpf
+collector writes a time series. Background iperf3 traffic with an on/off
+pattern builds queues on a rate-limited bottleneck. An offline script labels
+bursts and scores two non-learning baselines (a fixed threshold and EWMA with
+slope) at predicting a burst $h$ samples ahead. \todo{one sentence with the
+main measured result once runs are in.}
+\end{abstract}
+
+\section{Introduction}
+Short queue spikes on a shared link are hard to see. Polling switch counters
+every second averages them away. Packet sampling misses most of them.
+Measurement studies of production data centers report bursts lasting tens to
+hundreds of microseconds~\cite{zhang2017microbursts}. Reacting to a burst
+after it starts is often too late to avoid the loss it causes, so it is
+worth asking whether a burst can be predicted from the telemetry that
+precedes it.
+
+Prediction needs data first: a per-hop queue time series sampled densely
+enough to contain the run-up to a burst. INT~\cite{kim2015int,intspec}
+provides such data by having each switch write its local state into the
+packet as it forwards it. This report describes the first milestone of the
+project. It builds that telemetry path end to end on a software P4 switch,
+validates it, and defines the labelling and scoring that later predictors
+will be compared against. This milestone does not include any machine
+learning.
+
+Contributions of this milestone:
+\begin{itemize}
+\item a P4 v1model program that appends per-hop queue records to UDP probes,
+  with header and checksum updates (Section~\ref{sec:impl});
+\item an XDP sink that turns each probe into per-hop ring-buffer records,
+  plus a libbpf collector that writes them to CSV;
+\item an experiment setup on Mininet/BMv2 with a controllable bottleneck
+  and on/off background traffic;
+\item a burst definition and an event-level scoring method (precision,
+  recall, F1, lead time), applied to two simple baselines.
+\end{itemize}
+
+\section{Related Work}
+\textbf{INT.} The INT specification~\cite{intspec} defines how switches
+insert metadata such as switch ID, queue occupancy and hop latency into
+packets, and how a sink removes it and reports it. Kim et
+al.~\cite{kim2015int} demonstrated the idea on programmable data planes
+written in P4~\cite{bosshart2014p4}. Our hop record follows the same pattern
+but is much smaller: a fixed shim in the UDP payload and four 32-bit fields
+per hop, rather than the full INT header stack.
+
+\textbf{Microburst measurement.} Zhang et
+al.~\cite{zhang2017microbursts} measured microbursts in production data
+centers using high-resolution counter sampling. They showed that most bursts
+are short and that utilization measured at coarse time scales hides them.
+Snappy~\cite{chen2018snappy} identifies the flows responsible for a burst
+directly in the data plane.
+
+\textbf{BurstRadar.} BurstRadar~\cite{joshi2018burstradar} monitors
+microbursts in the switch data plane. When queueing delay crosses a
+threshold, it marks the packets involved and mirrors their telemetry. This
+avoids per-packet INT overhead while still capturing which flows were in
+the queue during a burst. BurstRadar detects bursts as they happen. We
+instead collect a regular time series from probes, so that a predictor can
+be trained and scored on what came before each burst.
+
+\textbf{XDP.} XDP~\cite{hoiland2018xdp} runs eBPF programs in the driver
+receive path, before the kernel allocates socket buffers. We use it as a
+cheap INT sink on the receiving host: it reads the hop stack, emits records
+through a BPF ring buffer, and drops the probe so that it never enters the
+network stack.
+
+\section{Architecture}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=8mm and 12mm,
+  host/.style={draw,rounded corners,minimum width=9mm,minimum height=5mm,font=\footnotesize},
+  sw/.style={draw,minimum width=9mm,minimum height=6mm,font=\footnotesize,fill=gray!10},
+  >={Stealth[length=2mm]}]
+\node[sw] (s1) {s1};
+\node[sw,right=22mm of s1] (s2) {s2};
+\node[host,above left=3mm and 10mm of s1] (h1) {h1};
+\node[host,below left=3mm and 10mm of s1] (h11) {h11};
+\node[host,above right=3mm and 10mm of s2] (h2) {h2};
+\node[host,below right=3mm and 10mm of s2] (h22) {h22};
+\draw (h1) -- (s1); \draw (h11) -- (s1);
+\draw[very thick] (s1) -- node[above,font=\scriptsize]{bottleneck} (s2);
+\draw (s2) -- (h2); \draw (s2) -- (h22);
+\node[font=\scriptsize,right=1mm of h2,align=left] {XDP sink\\collector};
+\node[font=\scriptsize,left=1mm of h1] {probes};
+\node[font=\scriptsize,left=1mm of h11] {iperf3};
+\end{tikzpicture}
+\caption{Dumbbell topology. Probes h1$\to$h2 and background traffic
+h11$\to$h22 share s1's egress port toward s2. That port is rate-limited
+inside BMv2.}
+\label{fig:topo}
+\end{figure}
+
+Fig.~\ref{fig:topo} shows the topology. Each part of the system has one job:
+\begin{itemize}
+\item \emph{Probe source (h1):} sends UDP datagrams to h2 port 5000 at a
+  fixed rate (default 1\,kHz). The payload starts with a 4-byte shim
+  $\{\text{count}, \text{reserved}\}$ with count $=0$, followed by a 32-bit
+  sequence number.
+\item \emph{Switches (s1, s2):} forward on an IPv4 LPM table. In egress, if
+  the packet carries the shim and count $<$ MAX\_HOPS ($=4$), the switch
+  appends one hop record (Table~\ref{tab:hop}), increments count, and
+  updates the IPv4 total length, IPv4 checksum and UDP length. The UDP
+  checksum is set to 0, which IPv4 allows.
+\item \emph{Sink (h2):} an XDP program on h2's interface parses
+  Ethernet/IPv4/UDP. For port 5000 it reads the shim and up to MAX\_HOPS
+  records with a bounded loop. It writes one ring-buffer record per hop and
+  returns \texttt{XDP\_DROP}. A load-time flag switches this to
+  \texttt{XDP\_PASS} for debugging. All other traffic passes unchanged.
+\item \emph{Collector:} a libbpf program that loads and attaches the XDP
+  program, polls the ring buffer, writes CSV, and reports per-CPU counters
+  on exit.
+\item \emph{Control plane:} P4Runtime installs the forwarding entries and
+  each switch's ID. The bottleneck is configured over BMv2's Thrift
+  interface with \texttt{set\_queue\_rate} (packets/s) and
+  \texttt{set\_queue\_depth} (packets) on s1's port toward s2.
+\end{itemize}
+
+\begin{table}[t]
+\caption{Hop record written by each switch (16 bytes, big-endian)}
+\label{tab:hop}
+\centering
+\begin{tabular}{@{}lll@{}}
+\toprule
+Field & Source (v1model) & Unit \\
+\midrule
+swid & table default action parameter & -- \\
+qdepth & \texttt{deq\_qdepth} & packets \\
+qtime & \texttt{deq\_timedelta} & $\mu$s \\
+egress\_ts & \texttt{egress\_global\_timestamp}[31:0] & $\mu$s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The split between P4 and XDP is intentional. The switch only does what has
+to happen at the queue: read its depth and timing at dequeue. Parsing,
+record extraction and timestamping happen at the receiver, where eBPF can
+keep up with the probe rate without touching the network stack. The CSV
+schema and the analysis code do not depend on how the records were
+produced, so later milestones can replace the probe source or add an
+in-switch predictor without changing the collection side.
+
+\section{Methodology}
+\label{sec:method}
+
+\textbf{Time base.} One probe is one sample. The analysis indexes samples
+by probe sequence number. If a probe is missing, its slot is filled with
+the previous value, so ``$h$ samples ahead'' always means $h$ probe periods.
+The XDP program timestamps each probe with \texttt{bpf\_ktime\_get\_ns}
+(CLOCK\_MONOTONIC). The burst driver logs its on/off edges on the same clock,
+so the two can be aligned.
+
+\textbf{Bottleneck.} BMv2 drains s1's egress queue toward s2 at a fixed
+packet rate $R$ and tail-drops packets beyond depth $D$. A queue builds only
+when the probe rate is below $R$ and probes plus background traffic exceed
+it. We use $R=$\todo{final rate} pkt/s and $D=$\todo{final depth} packets,
+with 1\,kHz probes and background bursts of \todo{rate} at \todo{bytes}
+bytes per datagram. ON and OFF durations are \todo{fixed / exponential,
+means}.
+
+\textbf{Burst label.} For a chosen switch's queue depth series $q_t$, a
+burst is a maximal run of $q_t \ge Q$ that lasts at least $k$ samples. Its
+onset is the first sample of the run. Runs shorter than $k$ are not bursts.
+
+\textbf{Baselines.} Neither baseline uses learning.
+\begin{itemize}
+\item \emph{Threshold:} alarm at $t$ if $q_t \ge \theta$, where $\theta < Q$
+  (default $Q/2$).
+\item \emph{EWMA + slope:} $e_t = \alpha q_t + (1-\alpha) e_{t-1}$,
+  $s_t = e_t - e_{t-1}$. Alarm at $t$ if $s_t > 0$ and
+  $e_t + h\,s_t \ge Q$, i.e.\ a linear extrapolation of the smoothed depth
+  reaches $Q$ within $h$ samples.
+\end{itemize}
+
+\textbf{Scoring.} Alarms are only counted at samples outside a burst,
+because predicting a burst that is already in progress is trivial. An alarm
+at $t$ is a true positive if some onset falls in $(t, t+h]$. Precision is
+the fraction of alarms that are true positives. A burst is predicted if at
+least one alarm falls in $[o-h, o-1]$ for its onset $o$. Recall is the
+fraction of bursts predicted. Lead time is $o$ minus the first alarm in that
+window, reported in samples and converted to milliseconds with the median
+probe spacing. Lead time is bounded by $h$ by construction, so it has to be
+read together with precision: a predictor that alarms constantly gets the
+maximum lead time.
+
+\section{MVP Implementation}
+\label{sec:impl}
+
+\textbf{Environment.} Windows with WSL2 (Ubuntu 24.04, kernel 5.15.167.4).
+P4 toolchain from the p4-guide install script: p4c, BMv2
+\texttt{simple\_switch\_grpc}, PI, Mininet. eBPF: clang 18, libbpf 1.3,
+bpftool 7.4.
+
+\textbf{P4.} The parser goes Ethernet $\to$ IPv4 (no options) $\to$ UDP. On
+destination port 5000 it extracts the shim and sequence number, then loops
+over the existing hop records, using the shim count as a metadata counter.
+In egress, the switch-ID table's default action calls
+\texttt{push\_front(1)} on the hop stack and fills the new top element. As
+a result, records are stored newest first on the wire, and the sink
+reverses them back into path order. We chose \texttt{push\_front} over
+writing at index \emph{count}, because it avoids indexing a header stack at
+runtime. The IPv4 checksum is recomputed in the checksum control.
+
+\textbf{Control plane.} We reuse the p4lang tutorials
+runner~\cite{p4tutorials}, which uses Mininet~\cite{mininet} and installs
+table entries from JSON files over P4Runtime~\cite{p4runtime}. We made two
+changes to it. First, a flag turns off per-packet console logging, pcap
+capture and nanolog event publishing on every switch. These slow BMv2 down
+enough to distort queue timing. Second, links with no bandwidth or delay are
+created as plain veth pairs. The tutorials use Mininet's TCLink everywhere,
+and a bandwidth-limited TCLink would move the queue into a Linux qdisc,
+where \texttt{deq\_qdepth} cannot see it.
+
+\textbf{XDP sink.} The program bounds-checks every header against
+\texttt{data\_end}, including the variable IPv4 header length. The hop loop
+has a constant bound (MAX\_HOPS) and also stops at the shim count. Each hop
+calls \texttt{bpf\_ringbuf\_reserve}. A failed reserve increments a counter
+instead of blocking. Four per-CPU counters record packets seen, INT packets,
+records emitted and reserve failures. The drop/pass behaviour is a
+\texttt{const volatile} variable that the collector sets before loading the
+program, so the verifier can treat it as a constant.
+
+\textbf{Collector.} The collector attaches through a BPF link rather than
+netlink, so the program is detached when the collector exits, including on
+a crash. It requests native (driver) mode first and falls back to generic
+mode if that fails. It then queries the kernel for the mode actually in use
+and records it in the run's metadata. The attach mode used in our runs was
+\todo{native / generic}.
+
+\textbf{Traffic.} The probe sender uses a plain UDP socket with absolute
+deadlines: it sleeps until shortly before each deadline and busy-waits the
+rest. The socket is unconnected, so ICMP errors from the sink in pass mode
+do not abort the run. Background bursts are separate iperf3 runs. Each ON
+period is a byte count at a fixed rate, because iperf3 only accepts whole
+seconds for duration.
+
+\textbf{Functional test without Mininet.} BMv2's file-based port mode lets
+us push a crafted probe through two switch instances in sequence and decode
+the output. The test checks the hop count, the swid order, the lengths, the
+IPv4 checksum, and that non-probe traffic is unchanged. It runs without root
+and is part of the repository.
+
+\section{Evaluation}
+\label{sec:eval}
+
+All numbers below come from runs on the setup in Section~\ref{sec:impl}.
+\todo{Number of runs and run lengths.}
+
+\subsection{Telemetry path}
+
+\begin{table}[t]
+\caption{Acceptance checks}
+\label{tab:accept}
+\centering
+\begin{tabular}{@{}p{0.52\columnwidth}p{0.36\columnwidth}@{}}
+\toprule
+Check & Result \\
+\midrule
+Hop count per probe $=$ 2, swids in path order & \todo{} \\
+XDP INT packets vs.\ probes sent & \todo{x of y (z\%)} \\
+Ring-buffer reserve failures at 1\,kHz & \todo{} \\
+CSV rows $=$ 2 $\times$ probes, \texttt{ktime} monotonic & \todo{} \\
+XDP attach mode & \todo{} \\
+Achieved probe rate & \todo{} \\
+Ping / iperf3 h1$\to$h2, h11$\to$h22 with and without XDP & \todo{} \\
+Pass mode visible in tcpdump; drop mode not & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:accept} summarizes the checks for the telemetry path.
+\todo{Short paragraph on anything that did not match expectations.}
+
+\subsection{Queue behaviour}
+With background traffic off, s1's queue depth was \todo{mean / p99}
+packets. With bursts on it was \todo{mean / p99 / max} packets, compared with
+\todo{} during OFF periods. Fig.~\ref{fig:qdepth} shows a representative
+segment. s2's queue \todo{stays at 0 / other}, as expected, because its
+egress ports are not rate-limited.
+
+\begin{figure}[t]
+\centering
+\IfFileExists{fig_qdepth.png}{%
+  \includegraphics[width=\columnwidth]{fig_qdepth.png}}{%
+  \fbox{\parbox{0.9\columnwidth}{\centering\todo{copy data/b.qdepth.png to report/fig\_qdepth.png}}}}
+\caption{Queue depth per hop over time. Gray: iperf3 ON. Orange: labelled
+bursts at s1 ($Q=$\todo{}, $k=$\todo{}).}
+\label{fig:qdepth}
+\end{figure}
+
+\subsection{Baselines}
+
+\begin{table}[t]
+\caption{Baselines at s1, $Q=$\todo{}, $k=$\todo{}, $h=$\todo{} samples}
+\label{tab:baselines}
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Baseline & Alarms & Prec. & Recall & F1 & Lead (ms) \\
+\midrule
+Threshold ($\theta=$\todo{}) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+EWMA+slope ($\alpha=$\todo{}) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:baselines} gives the baseline scores on \todo{n} labelled
+bursts. \todo{Interpretation. Keep it to what the numbers show, e.g. which
+baseline has better precision at equal recall, and how sensitive the result
+is to $h$ and $\theta$ if a sweep was run.}
+
+\section{Limitations}
+\textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
+timestamps come from a user-space process. Queueing delay and
+inter-departure times reflect host CPU scheduling as much as the configured
+rate, and BMv2's maximum packet rate is low (\todo{measured, if
+available}). A rate-limited BMv2 port mimics a bottleneck, but burst
+dynamics on real hardware happen on microsecond time scales that this setup
+cannot reproduce.
+
+\textbf{WSL2.} Everything runs in one Linux VM under Windows. The VM shares
+CPU with the host OS, which adds timing noise to the probe sender, the
+switches and the sink. The kernel is the WSL2 build (5.15), and native XDP
+was only tested on veth interfaces.
+
+\textbf{Probe resolution.} With 1\,kHz probes the series has 1\,ms
+resolution. Bursts shorter than that can be missed, or appear as a single
+sample. Raising the probe rate also adds load to the bottleneck being
+measured.
+
+\textbf{Workload.} There is one bottleneck, one background flow and a
+synthetic on/off pattern. The baselines are scored on this workload only;
+we make no claim about other traffic mixes.
+
+\textbf{No hardware.} No result here has been reproduced on a hardware
+target such as a Tofino switch.
+
+\section{Future Work}
+\begin{itemize}
+\item \emph{Learned predictors.} Train sequence models on the per-hop
+  series (queue depth, queueing delay, inter-arrival of probes) and compare
+  them against the two baselines with the same labels and scoring.
+\item \emph{Lead-time metric.} Report precision and recall as a function of
+  required lead time instead of a single horizon $h$. This avoids rewarding
+  predictors that alarm constantly.
+\item \emph{In-switch inference.} Move a small predictor (e.g.\ thresholds
+  on an EWMA kept in registers, or a quantized decision tree) into the P4
+  pipeline, so the switch can act without a round trip to the host.
+\item \emph{Closed-loop rerouting.} Add the alternate path from the original
+  three-switch MRI topology and have the control plane shift traffic when a
+  burst is predicted. Then measure loss and latency with and without it.
+\item \emph{Richer workloads.} Multiple bottlenecks, TCP background traffic,
+  and burst traces derived from published measurements.
+\end{itemize}
+
+\section*{Acknowledgment}
+Parts of the code, the test procedure and a first draft of this report were
+written with the help of an AI coding assistant (Claude, Anthropic). The
+author reviewed and ran all of it and is responsible for its content. All
+measurements reported here come from the author's own runs.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
