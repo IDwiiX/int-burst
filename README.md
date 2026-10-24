@@ -1,0 +1,210 @@
+# int-burst
+
+Milestone 1 of a microburst-prediction project. The goal is a real INT telemetry path on BMv2 that produces a per-hop queue-depth time series at the sink. This milestone has no ML.
+
+```
+h1 --probe 1 kHz--> s1 ==bottleneck==> s2 --> h2 [XDP int_sink -> ring buffer -> collector -> CSV]
+h11 --iperf3 on/off----^                 \--> h22
+```
+
+- **h1** sends UDP probes to h2:5000. The payload is `{u16 count, u16 rsvd}` + `u32 seq`.
+- **s1 and s2** each push one 16-byte hop record in egress: swid, deq_qdepth, deq_timedelta, and the low 32 bits of egress_global_timestamp. They also fix the IPv4 and UDP lengths, recompute the IPv4 checksum, and zero the UDP checksum. MAX_HOPS is 4.
+- **On h2**, XDP emits one ring-buffer record per hop and drops the probe. Use pass mode with `-p` for debugging.
+- **The queue** builds in BMv2's egress queue on s1 port 3, which is rate-limited with `set_queue_rate`. No link uses tc shaping.
+
+## Layout
+
+| path | what |
+|---|---|
+| `p4/int_burst.p4` | v1model program: ipv4_lpm forwarding plus INT hop insertion |
+| `topo/` | dumbbell topology and P4Runtime table entries (swid, routes) |
+| `utils/` | copied from p4lang/tutorials with two small patches (see NOTICE) |
+| `control/shape_queue.sh` | set_queue_rate / set_queue_depth on s1 port 3 |
+| `scripts/inns.sh` | runs a command in a Mininet host's netns from any terminal |
+| `scripts/sswitch_cli.sh` | simple_switch_CLI with the thrift module it is missing |
+| `xdp/` | XDP sink and the record layout it shares with the collector |
+| `collector/collector.c` | libbpf loader, ring buffer to CSV, counters on Ctrl-C |
+| `traffic/` | probe sender and iperf3 on/off driver |
+| `analysis/` | acceptance checks, burst labelling, baselines, plot |
+| `tests/` | offline BMv2 pcap test of the P4 program; scorer unit test |
+
+## Outputs per run (`data/<run>.*`)
+
+- **`.csv`**: `ktime_ns,probe_seq,hop_index,swid,qdepth,qtime_us,egress_ts_us`. There is one row per hop per probe. `hop_index` 0 is s1. `ktime_ns` is CLOCK_MONOTONIC on h2.
+- **`.meta`**: XDP attach mode, pass flag, the counters, and clock references.
+- **`.sent`**: probe sender summary.
+- **`.sched`**: iperf3 on/off edges, also on CLOCK_MONOTONIC.
+- **`.results.json`, `.qdepth.png`**: analysis output.
+
+## Build (no root)
+
+```
+make            # p4c, clang -target bpf, bpftool gen skeleton, collector
+make venv       # .venv with numpy, pandas, matplotlib, thrift (already created)
+~/p4dev-python-venv/bin/python tests/p4_offline.py    # P4 path through BMv2 pcap mode
+.venv/bin/python tests/test_analyze.py
+```
+
+## Test plan
+
+Run all commands from `~/int-burst`. These steps need sudo or the Mininet CLI, so you run them. Paste back everything marked **paste**.
+
+One-time setup:
+
+```
+sudo apt install iperf3
+source ~/p4dev-python-venv/bin/activate
+BPFTOOL=/usr/lib/linux-tools/6.8.0-147-generic/bpftool   # /usr/sbin/bpftool is a broken wrapper on WSL
+```
+
+You will use several terminals. Run `cd ~/int-burst` in each, and set `BPFTOOL` in any terminal where you call bpftool.
+
+### 0. Start the network
+
+T1:
+```
+make run
+```
+The P4 program and table entries are loaded through P4Runtime. In the Mininet CLI:
+```
+mininet> pingall
+mininet> h1 ping -c 3 h2
+```
+In another terminal, check that the switches run without per-packet logging. The command line should have no `--log-console`, `--pcap` or `--nanolog`:
+```
+ps -o args= -C simple_switch_grpc
+```
+**paste**: pingall result, and the ps line for one switch.
+
+T2 (no sudo):
+```
+control/shape_queue.sh 2000 64
+```
+
+### 1. Path, swids, counters, background off
+
+T3, the collector. Its first line reports the attach mode:
+```
+sudo scripts/inns.sh h2 build/collector -i eth0 -o data/a.csv
+```
+T4:
+```
+sudo scripts/inns.sh h1 python3 traffic/send_probes.py --duration 20 --log data/a.sent
+```
+While the probes are running, in T5:
+```
+sudo $BPFTOOL prog show name int_sink
+sudo $BPFTOOL map dump name counters
+sudo scripts/inns.sh h2 $BPFTOOL net show dev eth0
+```
+After T4 finishes, press Ctrl-C in T3 to get the counter summary. Then:
+```
+.venv/bin/python analysis/check_csv.py data/a
+```
+**paste**: the collector output (attach line plus counters), the sender summary, the bpftool output, and the check_csv output.
+
+Expected results:
+- every probe has 2 rows;
+- hop 0 is swid 1 and hop 1 is swid 2;
+- int_pkts is approximately equal to sent;
+- rb_fail = 0;
+- s1 qdepth p99 is close to 0.
+
+If the attach line says `generic`, native mode failed on this veth. The reason is printed above that line, and the mode used is recorded in `data/a.meta`.
+
+### 2. Calibrate the bottleneck (once)
+
+The queue builds only when `probe rate < shaping rate < probe rate + burst rate`. The burst rate in packets per second is `rate_bps / (8 * len)`. The defaults are 1000 pps of probes, 2000 pps of shaping, and 12 Mbit/s at 1000 B = 1500 pps of background.
+
+T6:
+```
+sudo scripts/inns.sh h22 iperf3 -s
+```
+T3:
+```
+sudo scripts/inns.sh h2 build/collector -i eth0 -o data/cal.csv
+```
+T5:
+```
+sudo scripts/inns.sh h11 python3 traffic/burst.py --duration 12 --on 1 --off 1 --log data/cal.sched
+```
+T4:
+```
+sudo scripts/inns.sh h1 python3 traffic/send_probes.py --duration 10 --log data/cal.sent
+```
+Then press Ctrl-C in T3 and run:
+```
+.venv/bin/python analysis/check_csv.py data/cal
+```
+Expected results:
+- s1 qdepth "burst on" should reach tens of packets and hit 64;
+- "burst off" should have p50 = 0;
+- int_pkts should still be approximately equal to sent.
+
+If the queue never builds, BMv2 may not keep up at 2500 pps on this machine. In that case lower both rates, for example `control/shape_queue.sh 1500 64` and `--rate 6M`. If int_pkts falls well below sent with bursts off, BMv2 itself is the bottleneck. Use a lower probe rate and note it.
+
+**paste**: the check_csv output and the settings you ended up with.
+
+### 3. Main run with bursts
+
+The iperf3 server from step 2 is still running in T6.
+
+T3:
+```
+sudo scripts/inns.sh h2 build/collector -i eth0 -o data/b.csv
+```
+T5:
+```
+sudo scripts/inns.sh h11 python3 traffic/burst.py --duration 65 --on 0.3 --off 1.0 --dist exp --seed 1 --log data/b.sched
+```
+T4:
+```
+sudo scripts/inns.sh h1 python3 traffic/send_probes.py --duration 60 --log data/b.sent
+```
+Then press Ctrl-C in T3 and run:
+```
+.venv/bin/python analysis/check_csv.py data/b
+.venv/bin/python analysis/analyze.py data/b.csv --Q 20 --k 5 --h 10 --sched data/b.sched
+```
+**paste**: the collector counters, the sender summary, the burst.py last line, the check_csv output, and the analyze output. Also send `data/b.qdepth.png`.
+
+### 4. Pass mode and tcpdump
+
+T3 (pass mode):
+```
+sudo scripts/inns.sh h2 build/collector -i eth0 -o data/p.csv -p
+```
+T5:
+```
+sudo scripts/inns.sh h2 timeout 10 tcpdump -ni eth0 -c 3 -X udp port 5000
+```
+T4:
+```
+sudo scripts/inns.sh h1 python3 traffic/send_probes.py --duration 5
+```
+Expected results:
+- "UDP, length 40": 8 bytes of shim and seq plus 2 x 16 bytes of hops.
+- The hex shows count 0x0002 after the UDP header.
+- The swids come in the order 2 then 1.
+- h2 replies with ICMP port unreachable, because nothing listens on port 5000. That is expected.
+
+Now restart T3 without `-p` and repeat the T5 and T4 commands. tcpdump should capture 0 packets, because XDP drops the probes before the packet tap.
+
+**paste**: both tcpdump outputs.
+
+### 5. Other traffic unaffected
+
+First run `control/shape_queue.sh reset`, so this test compares with and without XDP, not shaping. With the collector running in drop mode, in the Mininet CLI:
+```
+mininet> h1 ping -c 20 -i 0.2 h2
+mininet> h11 ping -c 20 -i 0.2 h22
+mininet> h2 iperf3 -s -1 -D
+mininet> h1 iperf3 -c 10.0.2.2 -t 10
+```
+Stop the collector with Ctrl-C and run the same four commands again. Afterwards, run `control/shape_queue.sh 2000 64` to restore the shaping.
+
+**paste**: the ping summaries and iperf3 receiver lines from both runs.
+
+### Stop
+
+Type `exit` in the Mininet CLI, then run `make stop`.
