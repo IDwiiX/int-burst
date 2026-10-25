@@ -188,14 +188,21 @@ so the two can be aligned.
 \textbf{Bottleneck.} BMv2 drains s1's egress queue toward s2 at a fixed
 packet rate $R$ and tail-drops packets beyond depth $D$. A queue builds only
 when the probe rate is below $R$ and probes plus background traffic exceed
-it. We use $R=$\todo{final rate} pkt/s and $D=$\todo{final depth} packets,
-with 1\,kHz probes and background bursts of \todo{rate} at \todo{bytes}
-bytes per datagram. ON and OFF durations are \todo{fixed / exponential,
-means}.
+it. We use $R=2000$ pkt/s and $D=64$ packets,
+with 1\,kHz probes and background bursts of 12\,Mbit/s UDP at 1000
+bytes per datagram. ON and OFF durations are exponential with means
+0.3\,s and 1.0\,s (floor 0.05\,s); the measured ON periods, from iperf3
+start to exit, averaged 0.68\,s (median 0.47\,s) over 43 bursts.
 
 \textbf{Burst label.} For a chosen switch's queue depth series $q_t$, a
 burst is a maximal run of $q_t \ge Q$ that lasts at least $k$ samples. Its
 onset is the first sample of the run. Runs shorter than $k$ are not bursts.
+Bursts separated by fewer than $m$ samples are merged into one, which keeps
+the first onset and counts the samples in between as in-burst. Without this
+rule, a queue that hovers around $Q$ produces several onsets for one burst:
+in the main run, 21 of 48 unmerged onsets came less than 50 samples after
+the previous burst ended. We use $m=50$ samples (about 46\,ms), which is
+longer than the 32\,ms a full queue takes to drain at $R$.
 
 \textbf{Baselines.} Neither baseline uses learning.
 \begin{itemize}
@@ -260,7 +267,7 @@ netlink, so the program is detached when the collector exits, including on
 a crash. It requests native (driver) mode first and falls back to generic
 mode if that fails. It then queries the kernel for the mode actually in use
 and records it in the run's metadata. The attach mode used in our runs was
-\todo{native / generic}.
+native.
 
 \textbf{Traffic.} The probe sender uses a plain UDP socket with absolute
 deadlines: it sleeps until shortly before each deadline and busy-waits the
@@ -279,7 +286,10 @@ and is part of the repository.
 \label{sec:eval}
 
 All numbers below come from runs on the setup in Section~\ref{sec:impl}.
-\todo{Number of runs and run lengths.}
+We made five recorded runs: 20\,s of probes with no background
+traffic (20\,000 probes), a 10\,s calibration run with fixed 1\,s ON / 1\,s
+OFF bursts (10\,000 probes), the 60\,s main run with bursts (60\,000
+probes), and two 5\,s runs in XDP pass and drop mode (5\,000 probes each).
 
 \subsection{Telemetry path}
 
@@ -291,55 +301,84 @@ All numbers below come from runs on the setup in Section~\ref{sec:impl}.
 \toprule
 Check & Result \\
 \midrule
-Hop count per probe $=$ 2, swids in path order & \todo{} \\
-XDP INT packets vs.\ probes sent & \todo{x of y (z\%)} \\
-Ring-buffer reserve failures at 1\,kHz & \todo{} \\
-CSV rows $=$ 2 $\times$ probes, \texttt{ktime} monotonic & \todo{} \\
-XDP attach mode & \todo{} \\
-Achieved probe rate & \todo{} \\
-Ping / iperf3 h1$\to$h2, h11$\to$h22 with and without XDP & \todo{} \\
-Pass mode visible in tcpdump; drop mode not & \todo{} \\
+Hop count per probe $=$ 2, swids in path order & 99\,521 probes in 5 runs, 0 mismatches \\
+XDP INT packets vs.\ probes sent & 19\,979 of 20\,000 (99.9\%) idle; 59\,634 of 60\,000 (99.4\%) with bursts \\
+Ring-buffer reserve failures at 1\,kHz & 0 in all runs \\
+CSV rows $=$ 2 $\times$ probes, \texttt{ktime} monotonic & Yes in all runs, 0 decreasing steps \\
+XDP attach mode & Native (veth) \\
+Achieved probe rate & 1000.0 pkt/s \\
+Ping / iperf3 h1$\to$h2, h11$\to$h22 with and without XDP & 0\% loss both; RTT avg 4.36 / 4.18\,ms with, 4.95 / 4.75\,ms without; iperf3 19.3 vs.\ 19.6\,Mbit/s \\
+Pass mode visible in tcpdump; drop mode not & Pass: 3 of 3 captured, UDP length 40; drop: 0 captured \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Table~\ref{tab:accept} summarizes the checks for the telemetry path.
-\todo{Short paragraph on anything that did not match expectations.}
+Three results did not match our expectations.
+
+\emph{Probe loss during bursts.} The main run lost 366 of 60\,000 probes
+(0.61\%). We compared each missing sequence number with s1's queue depth on
+the nearest received probes before and after it. For 232 losses (63\%), both
+neighbours read 63 or 64 packets, which is the full-queue value. For 338
+(92\%), both read 55 or more. Only 4.2\% of all samples read 63 or more, so
+most losses are tail drops at s1. The other 28 losses (8\%) happened at
+depths of 33--55 packets and include a run of 11 consecutive probes. Tail
+drop does not explain these.
+
+\emph{Queue with no background traffic.} In the 20\,s idle run, s1's queue
+reached 24 packets and 21 consecutive probes were lost. The largest of these
+events were in the first 1.6\,s. After the first 2\,s, the p99 was 1 packet
+and the maximum 9. Each event drained at the shaping rate $R$, which fits a
+short pause in BMv2 followed by a backlog.
+
+\emph{s2's queue.} s2's ports are not rate-limited, yet its queue reached 26
+packets. The 350 samples at 10 or more form 12 episodes. They do not follow
+s1's queue: the correlation between the two series is 0.03, and at 8 of the
+12 peaks s1's queue was empty. They do follow the background traffic: 96\%
+of these samples fall in iperf3 ON periods, against 44\% of all samples. In
+11 of the 12 episodes, the 40 samples before the peak contain a gap of at
+least 5\,ms between probe arrivals at h2. Only 11\% of random 40-sample
+windows contain such a gap. s1's egress timestamps show a pause before the
+peaks too: the largest gap in the 40 samples before a peak has a median of
+5.0\,ms, against 1.7\,ms in random windows. s2's queueing delay at the peaks
+is about 10\,ms, against a median of 0.1\,ms. Our hypothesis is that the
+BMv2 processes are briefly descheduled when background traffic loads the
+host, and then forward the backlog. We have no scheduler trace to confirm
+this.
 
 \subsection{Queue behaviour}
-With background traffic off, s1's queue depth was \todo{mean / p99}
-packets. With bursts on it was \todo{mean / p99 / max} packets, compared with
-\todo{} during OFF periods. Fig.~\ref{fig:qdepth} shows a representative
-segment. s2's queue \todo{stays at 0 / other}, as expected, because its
-egress ports are not rate-limited.
+With background traffic off, s1's queue depth was 0.13 / 5 (mean / p99)
+packets. With bursts on it was 20.8 / 63 / 64 (mean / p99 / max) packets, compared with
+0.46 / 18 / 52 during OFF periods. Fig.~\ref{fig:qdepth} shows the whole main
+run. s2's queue stays near 0 (mean 0.23, p99 6 packets) because its egress
+ports are not rate-limited. Its peaks, up to 26 packets, are discussed in
+the previous subsection.
 
 \begin{figure}[t]
 \centering
-\IfFileExists{fig_qdepth.png}{%
-  \includegraphics[width=\columnwidth]{fig_qdepth.png}}{%
-  \fbox{\parbox{0.9\columnwidth}{\centering\todo{copy data/b.qdepth.png to report/fig\_qdepth.png}}}}
-\caption{Queue depth per hop over time. Gray: iperf3 ON. Orange: labelled
-bursts at s1 ($Q=$\todo{}, $k=$\todo{}).}
+\includegraphics[width=\columnwidth]{b.qdepth.png}
+\caption{Queue depth per hop over the 60\,s main run. Gray: iperf3 ON.
+Orange: labelled bursts at s1 ($Q=20$, $k=5$, $m=50$).}
 \label{fig:qdepth}
 \end{figure}
 
 \subsection{Baselines}
 
 \begin{table}[t]
-\caption{Baselines at s1, $Q=$\todo{}, $k=$\todo{}, $h=$\todo{} samples}
+\caption{Baselines at s1, $Q=20$, $k=5$, $m=50$, $h=10$ samples}
 \label{tab:baselines}
 \centering
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Baseline & Alarms & Prec. & Recall & F1 & Lead (ms) \\
 \midrule
-Threshold ($\theta=$\todo{}) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
-EWMA+slope ($\alpha=$\todo{}) & \todo{} & \todo{} & \todo{} & \todo{} & \todo{} \\
+Threshold ($\theta=10$) & 2853 & 0.087 & 0.963 & 0.160 & 9.15 \\
+EWMA+slope ($\alpha=0.2$) & 237 & 0.350 & 0.778 & 0.483 & 5.18 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:baselines} gives the baseline scores on \todo{n} labelled
+Table~\ref{tab:baselines} gives the baseline scores on 27 labelled
 bursts. \todo{Interpretation. Keep it to what the numbers show, e.g. which
 baseline has better precision at equal recall, and how sensitive the result
 is to $h$ and $\theta$ if a sweep was run.}
@@ -348,10 +387,41 @@ is to $h$ and $\theta$ if a sweep was run.}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
 inter-departure times reflect host CPU scheduling as much as the configured
-rate, and BMv2's maximum packet rate is low (\todo{measured, if
-available}). A rate-limited BMv2 port mimics a bottleneck, but burst
+rate. BMv2's packet rate is also low. With shaping off, iperf3 TCP from h1
+to h2 carried about 1\,670--1\,690 data packets/s (19.3--19.6\,Mbit/s of
+1448-byte segments), which is about 3\,400 packet-hops/s across the two
+switches, plus the reverse ACKs. The rate stayed flat while the congestion
+window grew to 1.2\,MB with no retransmissions, so the sender was not the
+limit. This is a TCP measurement, not a dedicated forwarding benchmark. A rate-limited BMv2 port mimics a bottleneck, but burst
 dynamics on real hardware happen on microsecond time scales that this setup
 cannot reproduce.
+
+\textbf{Time scale.} The bursts in this testbed are slowed down by
+orders of magnitude. They are not microbursts in wall-clock terms. At
+$R=2000$\,pkt/s, a full 64-packet queue holds 32\,ms of traffic. The same
+64 packets of 1500\,B drain in about 77\,$\mu$s at 10\,Gb/s, about 400 times
+faster. Labelled bursts in the main run last 373\,ms on average. Burst
+lengths and lead times here should be read in packets or probe periods.
+They carry over to hardware only after rescaling by the drain rate.
+
+\textbf{Background burst durations.} The measured ON periods averaged
+0.68\,s. The configured values for the same 43 random draws averaged
+0.33\,s. \texttt{burst.py} sets each ON
+period as an iperf3 byte count (\texttt{-n}), because iperf3 3.16 reads
+\texttt{-t} as whole seconds: on localhost, \texttt{-t 0.3} ran until we
+killed it. A least-squares fit gives measured $\approx 1.58\times$configured
+$+\,0.16$\,s, so the gap has a fixed part and a part that grows with the
+burst length. iperf3 alone does not explain it: on localhost, with the
+testbed stopped, the same command took 8\,ms for one datagram and 0.308\,s
+for 0.3\,s of data at exactly 12.0\,Mbit/s. In the testbed, the rise rate of
+s1's queue implies that background packets reached s1's egress at about
+1\,215\,pkt/s (median of 12 bursts), not the configured 1\,500. Our
+hypothesis is that the iperf3 client sends below its target rate when it
+shares the CPU with BMv2 and the busy-waiting probe sender. We also suspect
+that the end-of-test exchange on iperf3's TCP control connection, which
+crosses the same congested queue, adds the fixed part. We measured neither
+directly. Burst durations in this report are the measured ones, not the
+configured means.
 
 \textbf{WSL2.} Everything runs in one Linux VM under Windows. The VM shares
 CPU with the host OS, which adds timing noise to the probe sender, the

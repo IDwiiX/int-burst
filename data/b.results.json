@@ -1,0 +1,39 @@
+{
+  "csv": "data/b.csv",
+  "hop_index": 0,
+  "swid": 1,
+  "Q": 20,
+  "k": 5,
+  "merge": 50,
+  "h": 10,
+  "thr": 10.0,
+  "alpha": 0.2,
+  "samples": 60000,
+  "filled_samples": 366,
+  "median_dt_ms": 0.914625,
+  "bursts": 27,
+  "burst_samples_frac": 0.18338333333333334,
+  "mean_burst_len_samples": 407.51851851851853,
+  "threshold": {
+    "alarms": 2853,
+    "tp_alarms": 249,
+    "bursts": 27,
+    "bursts_predicted": 26,
+    "precision": 0.08727655099894847,
+    "recall": 0.9629629629629629,
+    "f1": 0.16004746542069936,
+    "mean_lead_samples": 10.0,
+    "mean_lead_ms": 9.14625
+  },
+  "ewma_slope": {
+    "alarms": 237,
+    "tp_alarms": 83,
+    "bursts": 27,
+    "bursts_predicted": 21,
+    "precision": 0.350210970464135,
+    "recall": 0.7777777777777778,
+    "f1": 0.4829592684954281,
+    "mean_lead_samples": 5.666666666666667,
+    "mean_lead_ms": 5.182875
+  }
+}

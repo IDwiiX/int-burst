@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # Offline burst labelling and two non-ML baselines.
-#   .venv/bin/python analysis/analyze.py data/r1.csv --Q 20 --k 5 --h 10 [--sched data/r1.sched]
+#   .venv/bin/python analysis/analyze.py data/r1.csv --Q 20 --k 5 --h 10 [--merge 50] [--sched data/r1.sched]
 #
 # Time axis: one sample per probe (probe_seq). Missing probes are filled with
 # the previous value so "h samples ahead" always means h probe periods.
 # Burst: a run of qdepth >= Q lasting at least k samples; onset = first sample.
+# Bursts separated by fewer than `merge` samples are joined into one, so a queue
+# hovering around Q does not count as several bursts. The dip counts as in-burst.
 # Alarms are only counted outside bursts. An alarm at t is a true positive if
 # some onset falls in (t, t+h]. A burst counts as predicted if an alarm falls
 # in [onset-h, onset-1]; lead time = onset - first such alarm.
@@ -16,12 +18,15 @@ import numpy as np
 import pandas as pd
 
 
-def label_bursts(q, Q, k):
+def label_bursts(q, Q, k, merge=0):
     above = np.concatenate(([False], q >= Q, [False]))
     d = np.diff(above.astype(np.int8))
     starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
     keep = (ends - starts) >= k
     starts, ends = starts[keep], ends[keep]
+    if merge > 0 and len(starts) > 1:
+        new = np.concatenate(([True], starts[1:] - ends[:-1] >= merge))
+        starts, ends = starts[new], np.append(ends[np.flatnonzero(new)[1:] - 1], ends[-1])
     in_burst = np.zeros(len(q), dtype=bool)
     for s, e in zip(starts, ends):
         in_burst[s:e] = True
@@ -119,6 +124,8 @@ def main():
     ap.add_argument('--Q', type=int, required=True, help='burst threshold, packets')
     ap.add_argument('--k', type=int, required=True, help='minimum burst length, samples')
     ap.add_argument('--h', type=int, required=True, help='prediction horizon, samples')
+    ap.add_argument('--merge', type=int, default=50,
+                    help='join bursts less than this many samples apart (0 = off)')
     ap.add_argument('--thr', type=float, help='threshold baseline level (default Q/2)')
     ap.add_argument('--alpha', type=float, default=0.2, help='EWMA weight')
     ap.add_argument('--hop', type=int, default=0, help='hop_index to analyse (0 = s1)')
@@ -133,10 +140,10 @@ def main():
     q = series['qdepth'].to_numpy()
     dt_ms = float(np.median(np.diff(series['ktime_ns'].to_numpy()))) / 1e6
 
-    in_burst, onsets, ends = label_bursts(q, a.Q, a.k)
+    in_burst, onsets, ends = label_bursts(q, a.Q, a.k, a.merge)
     res = {
         'csv': a.csv, 'hop_index': a.hop, 'swid': int(series['swid'].iloc[0]),
-        'Q': a.Q, 'k': a.k, 'h': a.h, 'thr': thr, 'alpha': a.alpha,
+        'Q': a.Q, 'k': a.k, 'merge': a.merge, 'h': a.h, 'thr': thr, 'alpha': a.alpha,
         'samples': len(q), 'filled_samples': filled, 'median_dt_ms': dt_ms,
         'bursts': len(onsets), 'burst_samples_frac': float(in_burst.mean()),
         'mean_burst_len_samples': float(np.mean(ends - onsets)) if len(onsets) else None,
@@ -149,8 +156,8 @@ def main():
     with open(out + '.results.json', 'w') as f:
         json.dump(res, f, indent=2)
 
-    print('swid %d: %d samples (%d filled), dt %.3f ms, %d bursts (Q=%d, k=%d), %.1f%% in burst'
-          % (res['swid'], res['samples'], filled, dt_ms, res['bursts'], a.Q, a.k,
+    print('swid %d: %d samples (%d filled), dt %.3f ms, %d bursts (Q=%d, k=%d, merge=%d), %.1f%% in burst'
+          % (res['swid'], res['samples'], filled, dt_ms, res['bursts'], a.Q, a.k, a.merge,
              100 * res['burst_samples_frac']))
     fmt = lambda v, p='%.3f': '-' if v is None else p % v
     print('%-11s %7s %7s %7s %7s %7s %10s %9s' %

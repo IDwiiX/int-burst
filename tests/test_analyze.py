@@ -23,4 +23,14 @@ assert r['alarms'] == 4 and r['tp_alarms'] == 3, r
 # onset 4: alarms in [2,3] -> first is 3, lead 1. onset 13: [11,12] -> 11, lead 2.
 assert r['bursts_predicted'] == 2 and r['mean_lead_samples'] == 1.5, r
 assert abs(r['f1'] - 2 * 0.75 / 1.75) < 1e-9, r
+# merge: bursts [4,7) and [13,16) are 6 samples apart.
+_, onsets, ends = label_bursts(q, Q=9, k=3, merge=6)
+assert list(onsets) == [4, 13] and list(ends) == [7, 16], (onsets, ends)
+in_burst, onsets, ends = label_bursts(q, Q=9, k=3, merge=7)
+assert list(onsets) == [4] and list(ends) == [16], (onsets, ends)
+assert in_burst[4:16].all() and not in_burst[:4].any(), in_burst
+# three bursts, only the first two close: [0,3) [4,7) [20,23)
+q2 = np.array([9, 9, 9, 0, 9, 9, 9] + [0] * 13 + [9, 9, 9])
+_, onsets, ends = label_bursts(q2, Q=9, k=3, merge=2)
+assert list(onsets) == [0, 20] and list(ends) == [7, 23], (onsets, ends)
 print('ok')

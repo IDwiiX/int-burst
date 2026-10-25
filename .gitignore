@@ -1,7 +1,7 @@
 build/
 logs/
 pcaps/
-data/
+data/*.csv
 .venv/
 __pycache__/
 *.pyc
