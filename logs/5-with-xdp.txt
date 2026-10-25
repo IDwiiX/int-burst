@@ -1,0 +1,75 @@
+# Step 5, run A: collector attached on h2 (XDP_DROP), shaping reset (rate 0, depth 64).
+# Transcribed from the Mininet CLI output; collector counters are in 5-collector.txt.
+mininet> h1 ping -c 20 -i 0.2 h2
+PING 10.0.2.2 (10.0.2.2) 56(84) bytes of data.
+64 bytes from 10.0.2.2: icmp_seq=1 ttl=62 time=4.63 ms
+64 bytes from 10.0.2.2: icmp_seq=2 ttl=62 time=5.36 ms
+64 bytes from 10.0.2.2: icmp_seq=3 ttl=62 time=3.26 ms
+64 bytes from 10.0.2.2: icmp_seq=4 ttl=62 time=3.45 ms
+64 bytes from 10.0.2.2: icmp_seq=5 ttl=62 time=4.40 ms
+64 bytes from 10.0.2.2: icmp_seq=6 ttl=62 time=5.69 ms
+64 bytes from 10.0.2.2: icmp_seq=7 ttl=62 time=5.26 ms
+64 bytes from 10.0.2.2: icmp_seq=8 ttl=62 time=4.11 ms
+64 bytes from 10.0.2.2: icmp_seq=9 ttl=62 time=3.82 ms
+64 bytes from 10.0.2.2: icmp_seq=10 ttl=62 time=5.16 ms
+64 bytes from 10.0.2.2: icmp_seq=11 ttl=62 time=5.13 ms
+64 bytes from 10.0.2.2: icmp_seq=12 ttl=62 time=5.32 ms
+64 bytes from 10.0.2.2: icmp_seq=13 ttl=62 time=3.84 ms
+64 bytes from 10.0.2.2: icmp_seq=14 ttl=62 time=3.56 ms
+64 bytes from 10.0.2.2: icmp_seq=15 ttl=62 time=3.81 ms
+64 bytes from 10.0.2.2: icmp_seq=16 ttl=62 time=4.56 ms
+64 bytes from 10.0.2.2: icmp_seq=17 ttl=62 time=4.52 ms
+64 bytes from 10.0.2.2: icmp_seq=18 ttl=62 time=3.63 ms
+64 bytes from 10.0.2.2: icmp_seq=19 ttl=62 time=3.57 ms
+64 bytes from 10.0.2.2: icmp_seq=20 ttl=62 time=4.21 ms
+
+--- 10.0.2.2 ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3821ms
+rtt min/avg/max/mdev = 3.257/4.364/5.694/0.730 ms
+mininet> h11 ping -c 20 -i 0.2 h22
+PING 10.0.2.22 (10.0.2.22) 56(84) bytes of data.
+64 bytes from 10.0.2.22: icmp_seq=1 ttl=62 time=3.38 ms
+64 bytes from 10.0.2.22: icmp_seq=2 ttl=62 time=5.26 ms
+64 bytes from 10.0.2.22: icmp_seq=3 ttl=62 time=3.43 ms
+64 bytes from 10.0.2.22: icmp_seq=4 ttl=62 time=4.36 ms
+64 bytes from 10.0.2.22: icmp_seq=5 ttl=62 time=3.56 ms
+64 bytes from 10.0.2.22: icmp_seq=6 ttl=62 time=5.61 ms
+64 bytes from 10.0.2.22: icmp_seq=7 ttl=62 time=3.81 ms
+64 bytes from 10.0.2.22: icmp_seq=8 ttl=62 time=5.26 ms
+64 bytes from 10.0.2.22: icmp_seq=9 ttl=62 time=3.63 ms
+64 bytes from 10.0.2.22: icmp_seq=10 ttl=62 time=3.27 ms
+64 bytes from 10.0.2.22: icmp_seq=11 ttl=62 time=5.08 ms
+64 bytes from 10.0.2.22: icmp_seq=12 ttl=62 time=3.82 ms
+64 bytes from 10.0.2.22: icmp_seq=13 ttl=62 time=3.86 ms
+64 bytes from 10.0.2.22: icmp_seq=14 ttl=62 time=3.47 ms
+64 bytes from 10.0.2.22: icmp_seq=15 ttl=62 time=4.72 ms
+64 bytes from 10.0.2.22: icmp_seq=16 ttl=62 time=3.36 ms
+64 bytes from 10.0.2.22: icmp_seq=17 ttl=62 time=4.15 ms
+64 bytes from 10.0.2.22: icmp_seq=18 ttl=62 time=4.87 ms
+64 bytes from 10.0.2.22: icmp_seq=19 ttl=62 time=3.74 ms
+64 bytes from 10.0.2.22: icmp_seq=20 ttl=62 time=4.88 ms
+
+--- 10.0.2.22 ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3819ms
+rtt min/avg/max/mdev = 3.270/4.175/5.611/0.739 ms
+mininet> h2 iperf3 -s -1 -D
+mininet> h1 iperf3 -c 10.0.2.2 -t 10
+Connecting to host 10.0.2.2, port 5201
+[  5] local 10.0.1.1 port 44390 connected to 10.0.2.2 port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  2.75 MBytes  23.0 Mbits/sec    0    141 KBytes
+[  5]   1.00-2.00   sec  2.62 MBytes  22.0 Mbits/sec    0    255 KBytes
+[  5]   2.00-3.00   sec  3.25 MBytes  27.3 Mbits/sec    0    369 KBytes
+[  5]   3.00-4.00   sec  2.62 MBytes  22.0 Mbits/sec    0    485 KBytes
+[  5]   4.00-5.00   sec  2.12 MBytes  17.8 Mbits/sec    0    602 KBytes
+[  5]   5.00-6.00   sec  3.88 MBytes  32.5 Mbits/sec    0    717 KBytes
+[  5]   6.00-7.00   sec  1.50 MBytes  12.6 Mbits/sec    0    839 KBytes
+[  5]   7.00-8.00   sec  3.38 MBytes  28.3 Mbits/sec    0    954 KBytes
+[  5]   8.00-9.00   sec  2.00 MBytes  16.8 Mbits/sec    0   1.05 MBytes
+[  5]   9.00-10.00  sec  4.38 MBytes  36.7 Mbits/sec    0   1.16 MBytes
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  28.5 MBytes  23.9 Mbits/sec    0             sender
+[  5]   0.00-10.27  sec  23.6 MBytes  19.3 Mbits/sec                  receiver
+
+iperf Done.

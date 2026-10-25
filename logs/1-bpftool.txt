@@ -1,0 +1,127 @@
+40: xdp  name int_sink  tag a286da69e4a04453  gpl
+	loaded_at 2026-10-26T00:36:50+0900  uid 0
+	xlated 1040B  jited 603B  memlock 4096B  map_ids 3,5,2
+	btf_id 7
+[{
+        "key": 0,
+        "values": [{
+                "cpu": 0,
+                "value": 905
+            },{
+                "cpu": 1,
+                "value": 396
+            },{
+                "cpu": 2,
+                "value": 679
+            },{
+                "cpu": 3,
+                "value": 684
+            },{
+                "cpu": 4,
+                "value": 693
+            },{
+                "cpu": 5,
+                "value": 408
+            },{
+                "cpu": 6,
+                "value": 520
+            },{
+                "cpu": 7,
+                "value": 382
+            }
+        ]
+    },{
+        "key": 1,
+        "values": [{
+                "cpu": 0,
+                "value": 905
+            },{
+                "cpu": 1,
+                "value": 396
+            },{
+                "cpu": 2,
+                "value": 679
+            },{
+                "cpu": 3,
+                "value": 684
+            },{
+                "cpu": 4,
+                "value": 693
+            },{
+                "cpu": 5,
+                "value": 408
+            },{
+                "cpu": 6,
+                "value": 520
+            },{
+                "cpu": 7,
+                "value": 382
+            }
+        ]
+    },{
+        "key": 2,
+        "values": [{
+                "cpu": 0,
+                "value": 1810
+            },{
+                "cpu": 1,
+                "value": 792
+            },{
+                "cpu": 2,
+                "value": 1358
+            },{
+                "cpu": 3,
+                "value": 1368
+            },{
+                "cpu": 4,
+                "value": 1386
+            },{
+                "cpu": 5,
+                "value": 816
+            },{
+                "cpu": 6,
+                "value": 1040
+            },{
+                "cpu": 7,
+                "value": 764
+            }
+        ]
+    },{
+        "key": 3,
+        "values": [{
+                "cpu": 0,
+                "value": 0
+            },{
+                "cpu": 1,
+                "value": 0
+            },{
+                "cpu": 2,
+                "value": 0
+            },{
+                "cpu": 3,
+                "value": 0
+            },{
+                "cpu": 4,
+                "value": 0
+            },{
+                "cpu": 5,
+                "value": 0
+            },{
+                "cpu": 6,
+                "value": 0
+            },{
+                "cpu": 7,
+                "value": 0
+            }
+        ]
+    }
+]
+xdp:
+eth0(2) driver id 40
+
+tc:
+
+flow_dissector:
+
+netfilter:
+

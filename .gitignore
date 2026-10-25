@@ -1,5 +1,4 @@
 build/
-logs/
 pcaps/
 data/*.csv
 .venv/

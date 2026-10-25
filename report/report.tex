@@ -415,13 +415,36 @@ burst length. iperf3 alone does not explain it: on localhost, with the
 testbed stopped, the same command took 8\,ms for one datagram and 0.308\,s
 for 0.3\,s of data at exactly 12.0\,Mbit/s. In the testbed, the rise rate of
 s1's queue implies that background packets reached s1's egress at about
-1\,215\,pkt/s (median of 12 bursts), not the configured 1\,500. Our
-hypothesis is that the iperf3 client sends below its target rate when it
-shares the CPU with BMv2 and the busy-waiting probe sender. We also suspect
+1\,215\,pkt/s (median of 12 bursts), not the configured 1\,500. One
+hypothesis is that the iperf3 client sends below its target rate because it
+shares the CPU with BMv2 and the probe sender. The next paragraph gives
+another. We also suspect
 that the end-of-test exchange on iperf3's TCP control connection, which
 crosses the same congested queue, adds the fixed part. We measured neither
 directly. Burst durations in this report are the measured ones, not the
 configured means.
+
+\textbf{Load relative to BMv2's capacity.} During bursts, s1 receives about
+1\,000 probe and 1\,215 background packets/s, about 2\,200\,pkt/s in total.
+At a full queue, its egress dequeues at about 1\,990\,pkt/s (median of
+qdepth/qtime), so it keeps up with $R$. The only capacity figure we have is
+the TCP run above: 1\,670--1\,690 data packets/s plus an unmeasured number
+of reverse ACKs. That is about 1\,700--2\,500\,pkt/s per switch if the
+receiver ACKs at least every second segment. The burst load falls inside
+this range, so the testbed may run close to BMv2's limit on this host.
+
+Our hypothesis is that this limit could explain the 1\,215\,pkt/s. If s1
+reads its ports' receive queues fairly at a ceiling near 2\,200\,pkt/s, the
+probe port (1\,000\,pkt/s) is served in full and the background port gets
+the rest. This fits the probe losses, which are mostly tail drops. It is
+not the only explanation: the stretched ON periods above suggest that the
+iperf3 client itself sent below its target rate. Host load also shows on the
+probe sender. It sent a probe more than one period late for 2.0\% of probes
+in the main run and 1.6\% in the calibration run, against 0.43\% in the idle
+run. That fits CPU contention, which could also cause the BMv2 stalls
+described in Section~\ref{sec:eval}. We did not log iperf3's receive count
+or the switches' per-port receive drops, so we cannot tell these
+explanations apart.
 
 \textbf{WSL2.} Everything runs in one Linux VM under Windows. The VM shares
 CPU with the host OS, which adds timing noise to the probe sender, the
