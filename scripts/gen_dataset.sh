@@ -40,10 +40,13 @@ DIST=${DIST:-exp}
 DUR=${DUR:-60}
 PREFIX=${PREFIX:-ds}
 OUT=${OUT:-data}
-COLLECTOR_CPUS=${COLLECTOR_CPUS:-0,1}
-SINK_CPUS=${SINK_CPUS:-0,1}
+# Physical cores (lscpu -e): 0 = CPUs 0,1; 1 = 2,3 (s1); 2 = 4,5 (s2); 3 = 6,7.
+# The two spinning senders get different physical cores, away from BMv2; the
+# collector and sink (mostly blocked) take the other hyperthread of each.
 PROBE_CPUS=${PROBE_CPUS:-6}
-BURST_CPUS=${BURST_CPUS:-7}
+BURST_CPUS=${BURST_CPUS:-0}
+COLLECTOR_CPUS=${COLLECTOR_CPUS:-1}
+SINK_CPUS=${SINK_CPUS:-7}
 INNS=${INNS:-scripts/inns.sh}
 PY=${PY:-python3}                 # senders and sink: stdlib only
 VPY=${VPY:-.venv/bin/python}      # check_csv.py: pandas
