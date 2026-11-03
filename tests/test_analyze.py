@@ -35,17 +35,27 @@ q2 = np.array([9, 9, 9, 0, 9, 9, 9] + [0] * 13 + [9, 9, 9])
 _, onsets, ends = label_bursts(q2, Q=9, k=3, merge=2)
 assert list(onsets) == [0, 20] and list(ends) == [7, 23], (onsets, ends)
 
-# Stalls: gap between consecutive *received* probes at h2 >= 5 ms. Seqs 5, 6 are
+# Stalls: the arrival gap between consecutive *received* probes at h2 exceeds the
+# expected spacing, (missing seqs + 1) * period, by >= 4 ms. Seqs 5, 6 are
 # missing (filled; load_series forward-fills their ktime from seq 4).
+# 1 ms period (M1): same as the old "gap >= 5 ms" whenever nothing is lost.
 #            seq: 0  1  2  3   4   5   6   7   8
 ms = np.array([0, 1, 2, 9, 10, 10, 10, 18, 23])
 filled = np.array([0, 0, 0, 0, 0, 1, 1, 0, 0], dtype=bool)
-gap, stall = flag_stalls(ms * 1_000_000, filled, thr_ms=5.0)
+gap, stall = flag_stalls(ms * 1_000_000, filled, period_ms=1.0, thr_ms=4.0)
 assert np.isnan(gap[0]) and np.isnan(gap[5]) and np.isnan(gap[6]), gap
-assert list(gap[[1, 2, 3, 4, 7, 8]]) == [1, 1, 7, 1, 8, 5], gap
-# 2 -> 3 is a 7 ms gap: seq 3 ends it. 4 -> 7 is 8 ms: seqs 5, 6 (missing) and 7.
-# 7 -> 8 is exactly 5 ms, which counts ("5 ms or more").
+assert list(gap[[1, 2, 3, 4, 7, 8]]) == [1, 1, 7, 1, 8, 5], gap    # raw gaps
+# 2 -> 3: 7 ms vs 1 expected, seq 3 ends it. 4 -> 7: 8 ms vs 3 expected: seqs 5, 6
+# (missing) and 7. 7 -> 8: 5 ms vs 1 expected = exactly 4 ms extra, which counts.
 assert list(np.flatnonzero(stall)) == [3, 5, 6, 7, 8], stall
+# 2 ms period: two tail-dropped probes leave a 6.5 ms gap, only 0.5 ms more than
+# the 6 ms expected, so no stall (the old 5 ms rule flagged it). A 7 ms gap with
+# nothing lost is 5 ms extra: a stall.
+#             seq: 0  1  2  3  4    5     6
+ms2 = np.array([0, 2, 2, 2, 8.5, 10.5, 17.5])
+filled2 = np.array([0, 0, 1, 1, 0, 0, 0], dtype=bool)
+_, stall2 = flag_stalls(ms2 * 1_000_000, filled2, period_ms=2.0, thr_ms=4.0)
+assert list(np.flatnonzero(stall2)) == [6], stall2
 # A stall in [onset-h, onset) marks the burst.
 assert list(stall_before(np.array([2, 4, 9]), stall, h=2)) == [False, True, True]
 
