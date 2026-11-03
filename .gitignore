@@ -9,3 +9,7 @@ report/*.log
 report/*.bbl
 report/*.blg
 report/*.pdf
+
+# Rewritten by every make run; the M1 copies are in logs/m1/.
+logs/s*.log
+logs/s*-p4runtime-requests.txt
