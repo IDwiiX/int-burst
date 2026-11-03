@@ -1,0 +1,19 @@
+# R=750.0
+# depth=64.0
+# duration=30.0
+# flows=3.0
+# off_mean=0.5
+# on_max=2.0
+# on_median=0.1
+# on_min=0.01
+# on_sigma=1.0
+# probe=500.0
+# rate_max=300.0
+# rate_min=90.0
+# t_probe0=0.977
+# Q=20
+# k=5
+# merge=50
+# seeds=1
+seed,duration_s,full_frac,probe_loss,bursts,ramps,ramps_reach_Q,hit_share,slope_p50,mean_pps,peak_pps
+1,30.0000,0.0925,0.0108,10,28,10,0.3571,0.1007,650.6298,1196.7983
