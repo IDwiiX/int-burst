@@ -34,8 +34,8 @@
         }
     },
     "switches": {
-        "s1": { "runtime_json": "topo/s1-runtime.json" },
-        "s2": { "runtime_json": "topo/s2-runtime.json" }
+        "s1": { "runtime_json": "topo/s1-runtime.json", "cpus": "2,3" },
+        "s2": { "runtime_json": "topo/s2-runtime.json", "cpus": "4,5" }
     },
     "links": [
         ["h1", "s1-p2"],

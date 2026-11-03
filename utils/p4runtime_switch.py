@@ -4,9 +4,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Copied from p4lang/tutorials (utils/p4runtime_switch.py, commit 098ce0b).
-# Change: nanolog=False skips --nanolog.
+# Changes: nanolog=False skips --nanolog; cpus="2,3" starts the switch under
+# taskset -c 2,3 (taskset execs, so $! is still the switch PID).
 
 import os
+import re
 import tempfile
 from time import sleep
 
@@ -15,6 +17,19 @@ from mininet.moduledeps import pathCheck
 from mininet.node import Switch
 from netstat import check_listening_on_port
 from p4_mininet import SWITCH_START_TIMEOUT, P4Switch
+
+
+_CPU_LIST = re.compile(r'^\d+(-\d+)?(,\d+(-\d+)?)*$')
+
+
+def taskset_prefix(cpus):
+    """'taskset -c <cpus> ' for a cpu list like '2,3' or '4-5', '' for none."""
+    if cpus is None or cpus == '':
+        return ''
+    cpus = str(cpus)
+    if not _CPU_LIST.match(cpus):
+        raise ValueError('bad cpu list %r' % cpus)
+    return 'taskset -c %s ' % cpus
 
 
 class P4RuntimeSwitch(P4Switch):
@@ -90,6 +105,9 @@ class P4RuntimeSwitch(P4Switch):
         if "priority_queues" in kwargs:
             self.priority_queues = kwargs["priority_queues"]
 
+        self.cpus = kwargs.get("cpus")
+        taskset_prefix(self.cpus)  # fail at build time, not at start
+
 
     def check_switch_started(self, pid):
         for _ in range(SWITCH_START_TIMEOUT * 2):
@@ -127,7 +145,7 @@ class P4RuntimeSwitch(P4Switch):
             args.append("--cpu-port " + str(self.cpu_port))
         if self.priority_queues:
             args.append("--priority-queues " + str(self.priority_queues))
-        cmd = ' '.join(args)
+        cmd = taskset_prefix(self.cpus) + ' '.join(args)
         info(cmd + "\n")
         print(cmd + "\n")
 

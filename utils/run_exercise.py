@@ -14,6 +14,8 @@
 # int-burst. Changes: --fast turns off per-packet console logging, pcap dumps
 # and nanolog on every switch; links with no latency/bandwidth are created as
 # plain veth pairs (no tc qdisc), so the only queue on the path is BMv2's.
+# A switch's "cpus" key in the topology (e.g. "2,3") is passed through to
+# P4RuntimeSwitch, which pins the BMv2 process with taskset.
 
 import argparse
 import json
@@ -100,7 +102,7 @@ class ExerciseTopo(Topo):
                 "cls": switchClass
             }
 
-            for key in ("cpu_port", "priority_queues"):
+            for key in ("cpu_port", "priority_queues", "cpus"):
                 if key in params:
                     switch_opts[key] = params[key]
 
