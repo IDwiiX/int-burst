@@ -6,8 +6,8 @@ import random
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'traffic'))
-from udp_burst import (make_schedule, n_packets, pack_payload, pct,  # noqa: E402
-                       unpack_payload, HDR_LEN)
+from udp_burst import (build_events, flow_schedule, make_schedule, n_packets,  # noqa: E402
+                       pack_payload, pct, unpack_payload, HDR_LEN)
 from udp_sink import RxStats  # noqa: E402
 
 S = 1_000_000_000
@@ -53,6 +53,38 @@ assert len(pack_payload(1, 2, 3, 4)) == HDR_LEN   # never shorter than the heade
 xs = list(range(1, 101))
 assert pct(xs, 50) == 50 and pct(xs, 99) == 99 and pct(xs, 100) == 100 and pct([5], 99) == 5
 assert pct([], 50) is None
+
+# Multi-flow schedule: [(start_s, end_s, rate, flow)]. Flow i draws from
+# Random(seed * 1000 + i) only, so adding a flow does not change the others.
+kw = dict(duration=62, on_med=0.1, on_sigma=1.0, on_min=0.01, on_max=2.0, off_mean=0.5,
+          r_lo=90, r_hi=300)
+f3 = flow_schedule(1, 3, **kw)
+assert f3 == flow_schedule(1, 3, **kw) and f3 != flow_schedule(2, 3, **kw)
+f2 = flow_schedule(1, 2, **kw)
+assert [x for x in f3 if x[3] < 2] == f2
+for fl in range(3):
+    b = [x for x in f3 if x[3] == fl]
+    assert all(b[i][1] < b[i + 1][0] for i in range(len(b) - 1))       # no overlap
+    assert all(0.01 - 1e-12 <= e - s_ <= 2.0 + 1e-12 for s_, e, _, _ in b[:-1])
+    assert b[-1][1] <= 62
+assert all(90 <= r <= 300 for _, _, r, _ in f3)
+ons = [e - s_ for s_, e, _, _ in f3]
+assert 0.08 < sorted(ons)[len(ons) // 2] < 0.12, sorted(ons)[len(ons) // 2]   # median ~100 ms
+
+# Events: ON edges, packets at s + i/rate, OFF edges, in time order (ON before a
+# packet at the same instant). Burst ids follow start time across flows. The
+# aggregate state is "any flow on" and bg_rate the sum of active rates.
+ev = build_events([(0.0, 1.0, 100.0, 0), (0.5, 1.5, 200.0, 1)])
+edges = [x for x in ev if x[1] != 'pkt']
+assert [(x[0], x[1], x[2]) for x in edges] == [
+    (0, 'on', 0), (500_000_000, 'on', 1), (1_000_000_000, 'off', 0), (1_500_000_000, 'off', 1)], edges
+assert [x[3:] for x in edges] == [(0, 100.0, 1, 100.0), (1, 200.0, 2, 300.0),
+                                  (0, 100.0, 1, 200.0), (1, 200.0, 0, 0.0)], edges
+pk = [x for x in ev if x[1] == 'pkt']
+assert sum(1 for x in pk if x[2] == 0) == 100 and sum(1 for x in pk if x[2] == 1) == 200
+assert [x[0] for x in ev] == sorted(x[0] for x in ev)
+assert ev[0][1] == 'on' and ev[1][1] == 'pkt' and ev[1][0] == 0
+assert pk[1][0] == 10_000_000                     # flow 0 at 100 pps: every 10 ms
 
 # Sink: seq 5 lost, 3 arrives late (one reorder), then a duplicate 3.
 rx = RxStats()
