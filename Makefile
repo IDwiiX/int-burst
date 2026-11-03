@@ -35,16 +35,16 @@ $(BUILD):
 # logs/sN.log and pcaps/ back when debugging the P4 program.
 run: p4
 	mkdir -p logs pcaps data
-	sudo PATH=$(PATH) python3 utils/run_exercise.py -t topo/topology.json \
+	sudo "PATH=$(PATH)" python3 utils/run_exercise.py -t topo/topology.json \
 		-j $(BUILD)/int_burst.json -b simple_switch_grpc -l logs -p pcaps --fast
 
 run-debug: p4
 	mkdir -p logs pcaps data
-	sudo PATH=$(PATH) python3 utils/run_exercise.py -t topo/topology.json \
+	sudo "PATH=$(PATH)" python3 utils/run_exercise.py -t topo/topology.json \
 		-j $(BUILD)/int_burst.json -b simple_switch_grpc -l logs -p pcaps
 
 stop:
-	sudo PATH=$(PATH) `which mn` -c
+	sudo "PATH=$(PATH)" `which mn` -c
 
 venv: .venv/bin/python
 
