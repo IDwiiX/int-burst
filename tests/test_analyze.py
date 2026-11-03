@@ -7,7 +7,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'analysis'))
-from analyze import label_bursts, score  # noqa: E402
+from analyze import (flag_stalls, label_bursts, pool, score, stall_before,  # noqa: E402
+                     sweep_h)
 
 #            0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
 q = np.array([0, 0, 2, 5, 9, 9, 9, 0, 0, 9, 0, 3, 6, 9, 9, 9])
@@ -33,4 +34,54 @@ assert in_burst[4:16].all() and not in_burst[:4].any(), in_burst
 q2 = np.array([9, 9, 9, 0, 9, 9, 9] + [0] * 13 + [9, 9, 9])
 _, onsets, ends = label_bursts(q2, Q=9, k=3, merge=2)
 assert list(onsets) == [0, 20] and list(ends) == [7, 23], (onsets, ends)
+
+# Stalls: gap between consecutive *received* probes at h2 >= 5 ms. Seqs 5, 6 are
+# missing (filled; load_series forward-fills their ktime from seq 4).
+#            seq: 0  1  2  3   4   5   6   7   8
+ms = np.array([0, 1, 2, 9, 10, 10, 10, 18, 23])
+filled = np.array([0, 0, 0, 0, 0, 1, 1, 0, 0], dtype=bool)
+gap, stall = flag_stalls(ms * 1_000_000, filled, thr_ms=5.0)
+assert np.isnan(gap[0]) and np.isnan(gap[5]) and np.isnan(gap[6]), gap
+assert list(gap[[1, 2, 3, 4, 7, 8]]) == [1, 1, 7, 1, 8, 5], gap
+# 2 -> 3 is a 7 ms gap: seq 3 ends it. 4 -> 7 is 8 ms: seqs 5, 6 (missing) and 7.
+# 7 -> 8 is exactly 5 ms, which counts ("5 ms or more").
+assert list(np.flatnonzero(stall)) == [3, 5, 6, 7, 8], stall
+# A stall in [onset-h, onset) marks the burst.
+assert list(stall_before(np.array([2, 4, 9]), stall, h=2)) == [False, True, True]
+
+# Pooling sums the counts; the pooled lead is the mean over all predicted bursts.
+r1 = {'alarms': 4, 'tp_alarms': 3, 'bursts': 2, 'bursts_predicted': 2, 'mean_lead_ms': 1.5}
+r2 = {'alarms': 6, 'tp_alarms': 1, 'bursts': 3, 'bursts_predicted': 1, 'mean_lead_ms': 6.0}
+p = pool([r1, r2])
+assert (p['alarms'], p['tp_alarms'], p['bursts'], p['bursts_predicted']) == (10, 4, 5, 3), p
+assert p['precision'] == 0.4 and p['recall'] == 0.6 and abs(p['f1'] - 0.48) < 1e-12, p
+assert p['mean_lead_ms'] == 3.0, p                       # (1.5*2 + 6*1) / 3
+assert pool([{'alarms': 0, 'tp_alarms': 0, 'bursts': 0, 'bursts_predicted': 0,
+              'mean_lead_ms': None}])['precision'] is None
+
+# The sweep on the hand-checked series above reproduces score() at h = 2 samples.
+in_burst, onsets, _ = label_bursts(q, Q=9, k=3)
+run = {'q': q, 'in_burst': in_burst, 'onsets': onsets, 'period_ms': 1.0,
+       'stall': np.zeros(len(q), dtype=bool)}
+rows = sweep_h([run], [2], Q=9, thr=3, alpha=0.2)
+t = [r for r in rows if r['baseline'] == 'threshold'][0]
+assert t['h_samples'] == 2 and t['h_ms'] == 2.0, t     # h is in samples; ms = h * period
+assert t['precision'] == 0.75 and t['recall'] == 1.0 and t['mean_lead_ms'] == 1.5, t
+assert t['bursts_stall_before'] == 0 and t['recall_no_stall'] == 1.0, t
+# At a 2 ms period the same h in samples gives the same counts, ms values doubled.
+t_2 = [r for r in sweep_h([dict(run, period_ms=2.0)], [2], Q=9, thr=3, alpha=0.2)
+       if r['baseline'] == 'threshold'][0]
+assert t_2['h_ms'] == 4.0 and t_2['mean_lead_ms'] == 3.0 and t_2['precision'] == 0.75, t_2
+# Runs with different probe periods have no single h in ms.
+t_mix = sweep_h([run, dict(run, period_ms=2.0)], [2], Q=9, thr=3, alpha=0.2)[0]
+assert t_mix['h_ms'] is None, t_mix
+# Two copies of the run pool to the same rates with doubled counts.
+rows2 = sweep_h([run, run], [2], Q=9, thr=3, alpha=0.2)
+t2 = [r for r in rows2 if r['baseline'] == 'threshold'][0]
+assert t2['alarms'] == 2 * t['alarms'] and t2['precision'] == t['precision'], t2
+# A stall just before onset 13 removes that burst from the no-stall recall.
+run_s = dict(run, stall=np.zeros(len(q), dtype=bool))
+run_s['stall'][12] = True
+t3 = [r for r in sweep_h([run_s], [2], Q=9, thr=3, alpha=0.2) if r['baseline'] == 'threshold'][0]
+assert t3['bursts_stall_before'] == 1 and t3['recall_no_stall'] == 1.0, t3
 print('ok')
