@@ -20,9 +20,11 @@ reset)
     rate=$1; depth=${2:?depth_pkts missing} ;;
 esac
 
-out=$(printf 'set_queue_rate %s %s\nset_queue_depth %s %s\n' "$rate" "$PORT" "$depth" "$PORT" |
-      "$REPO/scripts/sswitch_cli.sh" --thrift-port "$THRIFT" 2>&1)
-if grep -qiE 'error|invalid|could not' <<<"$out"; then
+# Under set -e a failed $(...) would exit here silently, so test it.
+if ! out=$(printf 'set_queue_rate %s %s\nset_queue_depth %s %s\n' "$rate" "$PORT" "$depth" "$PORT" |
+           "$REPO/scripts/sswitch_cli.sh" --thrift-port "$THRIFT" 2>&1) ||
+   grep -qiE 'error|invalid|could not' <<<"$out"; then
+    echo "$0: simple_switch_CLI failed:" >&2
     echo "$out" >&2; exit 1
 fi
 echo "s1 (thrift $THRIFT) port $PORT: rate=${rate} pps depth=${depth} pkts"
