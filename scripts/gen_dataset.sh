@@ -111,9 +111,19 @@ run_one() {
     PIDS=()
 
     local check=fail
-    if [ -z "$fail" ] && "$VPY" analysis/check_csv.py "$base" >"$base.check" 2>&1; then
+    # check_csv: probe loss at a non-full queue <= 1%, total probe loss <= 10%.
+    if [ -z "$fail" ] && "$VPY" analysis/check_csv.py "$base" --depth "$DEPTH" \
+            >"$base.check" 2>&1; then
         check=pass
     fi
+    # Loss as fractions: probes from check_csv (total, and with s1's queue not
+    # full at enqueue), background from sender vs sink.
+    local probe_loss probe_loss_nf bg_loss
+    probe_loss=$(sed -n 's/.*probe loss total=\([0-9.]*\).*/\1/p' "$base.check" 2>/dev/null)
+    probe_loss_nf=$(sed -n 's/.*not_full=\([0-9.]*\).*/\1/p' "$base.check" 2>/dev/null)
+    bg_loss=$(awk -F= 'FNR==NR && $1=="sent"{s=$2} FNR!=NR && $1=="unique"{u=$2}
+        END{if (s>0 && u!="") printf "%.4f", (s-u)/s; else print "unknown"}' \
+        "$base.bsent" "$base.recv" 2>/dev/null || echo unknown)
     cat >"$base.run" <<EOF
 run=$name
 seed=$seed
@@ -134,6 +144,9 @@ burst_cpus=$BURST_CPUS
 git_commit=$git_commit
 git_dirty=$git_dirty
 t_end_real=$(date -Is)
+probe_loss=${probe_loss:-unknown}
+probe_loss_not_full=${probe_loss_nf:-unknown}
+bg_loss=$bg_loss
 check_csv=$check
 EOF
     if [ -n "${SUDO_USER:-}" ]; then

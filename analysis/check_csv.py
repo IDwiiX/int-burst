@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
-# Check one run against the milestone-1 acceptance criteria.
-#   .venv/bin/python analysis/check_csv.py data/r1
+# Check one run against the acceptance criteria.
+#   .venv/bin/python analysis/check_csv.py data/r1 [--depth 64]
 # Reads data/r1.csv and data/r1.meta (collector), plus data/r1.sent (probe
-# sender) and data/r1.sched (burst driver) if they exist.
+# sender) and data/r1.sched (background sender) if they exist.
+#
+# Probe loss is split by s1's queue state when the probe entered it. Tail drops
+# at a full queue are part of the phenomenon; loss anywhere else means a broken
+# path. A missing probe's enqueue time is the previous received probe's
+# (egress_ts - qtime) plus one period per missing seq; the queue depth then is
+# the depth seen by the last probe that departed before it. "Full" means that
+# depth is >= --depth - --full-margin. Checks: not-full loss <= --max-loss (1%),
+# total loss <= --max-total-loss (10%).
 import argparse
 import os
 import sys
@@ -35,6 +43,36 @@ def on_mask(ktime, sched):
     return mask
 
 
+def loss_by_queue_state(h0, n_sent, period_us, full_depth):
+    """h0: hop-0 rows with probe_seq, qdepth, qtime_us, egress_ts_us (low 32 bits).
+    Probes 0..n_sent-1 were sent; count the missing ones by queue state at enqueue."""
+    h = h0.sort_values('probe_seq').drop_duplicates('probe_seq')
+    seq = h['probe_seq'].to_numpy()
+    q = h['qdepth'].to_numpy()
+    eg = np.unwrap(h['egress_ts_us'].to_numpy().astype(float), period=2**32)
+    enq = eg - h['qtime_us'].to_numpy()
+    recv = np.zeros(n_sent, dtype=bool)
+    recv[seq[seq < n_sent]] = True
+    miss = np.flatnonzero(~recv)
+    lost_full = 0
+    if len(miss) and len(seq):
+        i = np.searchsorted(seq, miss)            # next received; i - 1 is the previous one
+        has_prev = i > 0
+        ip = np.clip(i - 1, 0, len(seq) - 1)
+        inx = np.clip(i, 0, len(seq) - 1)
+        t = np.where(has_prev, enq[ip] + (miss - seq[ip]) * period_us,
+                     enq[inx] - (seq[inx] - miss) * period_us)
+        order = np.argsort(eg)
+        j = np.searchsorted(eg[order], t, side='right') - 1
+        depth = np.where(j >= 0, q[order][np.clip(j, 0, None)], 0)
+        lost_full = int(np.sum(depth >= full_depth))
+    lost = len(miss)
+    return {'lost': lost, 'lost_full': lost_full, 'lost_not_full': lost - lost_full,
+            'loss': lost / n_sent if n_sent else 0.0,
+            'loss_full': lost_full / n_sent if n_sent else 0.0,
+            'loss_not_full': (lost - lost_full) / n_sent if n_sent else 0.0}
+
+
 def qstats(q):
     if len(q) == 0:
         return 'n=0'
@@ -47,7 +85,12 @@ def main():
     ap.add_argument('run', help='path prefix, e.g. data/r1')
     ap.add_argument('--swids', default='1,2', help='expected swid per hop_index, path order')
     ap.add_argument('--max-loss', type=float, default=0.01,
-                    help='allowed fraction of sent probes missing at XDP')
+                    help='allowed probe loss while s1\'s queue was not full, fraction of sent')
+    ap.add_argument('--max-total-loss', type=float, default=0.10,
+                    help='allowed probe loss in total, tail drops included')
+    ap.add_argument('--depth', type=int, default=64, help='s1 port 3 queue depth (packets)')
+    ap.add_argument('--full-margin', type=int, default=4,
+                    help='queue counts as full at depth - margin packets or more')
     a = ap.parse_args()
 
     swids = [int(x) for x in a.swids.split(',')]
@@ -84,11 +127,20 @@ def main():
         print('     xdp_mode=%s pass_int=%s pkts=%s' %
               (meta['xdp_mode'], meta['pass_int'], meta['pkts']))
         if sent:
-            n = int(sent['sent'])
-            loss = (n - int_pkts) / n if n else 1.0
-            check('int_pkts ~ sent', abs(loss) <= a.max_loss,
-                  'sent=%d int_pkts=%d missing=%.3f%% (achieved %s pps)' %
-                  (n, int_pkts, 100 * loss, sent['rate_achieved']))
+            n = int(sent['last_seq']) + 1
+            full_depth = a.depth - a.full_margin
+            ls = loss_by_queue_state(df[df['hop_index'] == 0], n,
+                                     1e6 / float(sent['rate_target']), full_depth)
+            print('     sent=%s int_pkts=%d (achieved %s pps); probe loss total=%.4f '
+                  'at_full=%.4f not_full=%.4f (full: depth >= %d at enqueue)' %
+                  (sent['sent'], int_pkts, sent['rate_achieved'], ls['loss'], ls['loss_full'],
+                   ls['loss_not_full'], full_depth))
+            check('probe loss, queue not full', ls['loss_not_full'] <= a.max_loss,
+                  '%d of %d = %.3f%% (limit %.1f%%)' %
+                  (ls['lost_not_full'], n, 100 * ls['loss_not_full'], 100 * a.max_loss))
+            check('probe loss, total', ls['loss'] <= a.max_total_loss,
+                  '%d of %d = %.3f%% (limit %.1f%%)' %
+                  (ls['lost'], n, 100 * ls['loss'], 100 * a.max_total_loss))
     else:
         print('     no %s.meta, skipping counter checks' % a.run)
 
