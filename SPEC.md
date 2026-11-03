@@ -178,3 +178,11 @@ before starting step 1.
   `data/<PREFIX><seed>.*` set per run plus a `.run` record (not `data/runs/<id>/`).
 - `analysis/split.py` writes `data/split.json` (train / test / excluded); no `index.csv`.
 - The background sender is `traffic/udp_burst.py` (Step 2); no separate `burst_udp.py`.
+- check_csv splits probe loss by s1's queue state at enqueue: non-full loss <= 1%,
+  total <= 10% (2026-11-04).
+- Stall = arrival gap beyond the expected spacing by >= 4 ms (dropped probes are
+  not stalls); equal to the 5 ms rule at 1 kHz without loss (2026-11-04).
+- Workload (2026-11-04): probes 500 Hz, R = 750, three background flows from one
+  sender (ON lognormal median 100 ms sigma 1.0 in [10 ms, 2 s], OFF Exp(0.5 s),
+  rate U(90, 300) per ON). Predicted with analysis/fluid.py (data/fluid/).
+- Dataset: 40 runs x 90 s, seeds 1-40, split by run with split.py (seed 0, 30% test).

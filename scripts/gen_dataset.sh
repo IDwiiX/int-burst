@@ -12,8 +12,9 @@
 # Existing runs are skipped unless OVERWRITE=1. A failed run is recorded and
 # the next one starts; analysis/split.py excludes runs without check_csv=pass.
 #
-# Rates have no defaults: set PROBE_RATE, BG_RATE, SHAPE_RATE in
-# config/testbed.env (from analysis/bench.py) or in the environment.
+# The workload has no defaults here: set PROBE_RATE, SHAPE_RATE, DEPTH and the
+# BG_* / ON_* / OFF_MEAN background parameters in config/testbed.env or in the
+# environment. The background is udp_burst.py's multi-flow mode.
 set -Eeuo pipefail
 trap 'rc=$?; echo "gen_dataset.sh: line $LINENO: \"$BASH_COMMAND\" failed (exit $rc), stopping" >&2' ERR
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,17 +27,14 @@ if [ -f config/testbed.env ]; then
     . config/testbed.env
 fi
 missing=""
-for v in PROBE_RATE BG_RATE SHAPE_RATE; do
+for v in PROBE_RATE SHAPE_RATE DEPTH BG_FLOWS BG_RATE_MIN BG_RATE_MAX ON_MEDIAN ON_SIGMA \
+         ON_MIN ON_MAX OFF_MEAN; do
     [ -n "${!v:-}" ] || missing="$missing $v"
 done
 if [ -n "$missing" ]; then
     echo "gen_dataset.sh: not set:$missing (config/testbed.env or environment)" >&2
     exit 2
 fi
-DEPTH=${DEPTH:-64}
-ON=${ON:-0.3}
-OFF=${OFF:-1.0}
-DIST=${DIST:-exp}
 DUR=${DUR:-60}
 PREFIX=${PREFIX:-ds}
 OUT=${OUT:-data}
@@ -92,8 +90,10 @@ run_one() {
     fi
 
     # Background starts 1 s before the probes and ends 1 s after them.
-    $INNS h11 taskset -c "$BURST_CPUS" $PY traffic/udp_burst.py --rate "$BG_RATE" \
-        --on "$ON" --off "$OFF" --dist "$DIST" --seed "$seed" --duration $((DUR + 2)) \
+    $INNS h11 taskset -c "$BURST_CPUS" $PY traffic/udp_burst.py --flows "$BG_FLOWS" \
+        --rate-min "$BG_RATE_MIN" --rate-max "$BG_RATE_MAX" --on-median "$ON_MEDIAN" \
+        --on-sigma "$ON_SIGMA" --on-min "$ON_MIN" --on-max "$ON_MAX" --off-mean "$OFF_MEAN" \
+        --seed "$seed" --duration $((DUR + 2)) \
         --log "$base.sched" --summary "$base.bsent" >/dev/null &
     bpid=$!
     PIDS+=("$bpid")
@@ -131,12 +131,16 @@ run_one() {
 run=$name
 seed=$seed
 probe_rate=$PROBE_RATE
-bg_rate=$BG_RATE
 shape_rate=$SHAPE_RATE
 depth=$DEPTH
-on=$ON
-off=$OFF
-dist=$DIST
+bg_flows=$BG_FLOWS
+bg_rate_min=$BG_RATE_MIN
+bg_rate_max=$BG_RATE_MAX
+on_median=$ON_MEDIAN
+on_sigma=$ON_SIGMA
+on_min=$ON_MIN
+on_max=$ON_MAX
+off_mean=$OFF_MEAN
 duration_s=$DUR
 s1_cpus=$(sw_cpus 0)
 s2_cpus=$(sw_cpus 1)
@@ -158,8 +162,10 @@ EOF
     [ "$check" = pass ]
 }
 
-echo "$N runs of ${DUR}s (~$(( N * (DUR + 6) / 60 )) min): probes $PROBE_RATE pps, background" \
-     "$BG_RATE pps (on $ON / off $OFF s, $DIST), s1 port 3 at $SHAPE_RATE pps depth $DEPTH"
+echo "$N runs of ${DUR}s (~$(( N * (DUR + 6) / 60 )) min): probes $PROBE_RATE pps;" \
+     "background $BG_FLOWS flows, rate U($BG_RATE_MIN, $BG_RATE_MAX) pps per ON," \
+     "ON lognormal(median $ON_MEDIAN s, sigma $ON_SIGMA) in [$ON_MIN, $ON_MAX] s," \
+     "OFF Exp($OFF_MEAN s); s1 port 3 at $SHAPE_RATE pps depth $DEPTH"
 passed=0; failed=0; skipped=0
 for i in $(seq 1 "$N"); do
     seed=$((FIRST_SEED + i - 1))
