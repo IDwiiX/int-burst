@@ -1,0 +1,5 @@
+s1 (thrift 9090) port 3: rate=750 pps depth=64 pkts
+1 runs of 30s (~0 min): probes 500 pps; background 3 flows, rate U(90, 300) pps per ON, ON lognormal(median 0.1 s, sigma 1.0) in [0.01, 2.0] s, OFF Exp(0.5 s); s1 port 3 at 750 pps depth 64
+try001: seed 1, check_csv pass
+done: 1 passed, 0 failed, 0 skipped
+next: .venv/bin/python analysis/split.py 'data/try*.csv'
