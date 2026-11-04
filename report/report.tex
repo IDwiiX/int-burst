@@ -578,6 +578,12 @@ target such as a Tofino switch.
 \item \emph{Closed-loop rerouting.} Add the alternate path from the original
   three-switch MRI topology and have the control plane shift traffic when a
   burst is predicted. Then measure loss and latency with and without it.
+\item \emph{Strict-priority probes.} Put probes in a strict-priority queue
+  at s1, so they no longer wait behind the queue they measure and the
+  telemetry lag in Section~\ref{sec:discussion} disappears. A probe then
+  reads its own, nearly empty queue, so the data queue's depth has to reach
+  it another way, e.g.\ through a register that data packets update on
+  enqueue and the probe reads in egress.
 \item \emph{Richer workloads.} Multiple bottlenecks, TCP background traffic,
   and burst traces derived from published measurements.
 \end{itemize}
