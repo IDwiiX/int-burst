@@ -1,0 +1,39 @@
+{
+  "part": "train",
+  "runs": 27,
+  "Q": 20,
+  "h": 10,
+  "alpha": 0.2,
+  "qtime_samples_at_Q": {
+    "n": 7471,
+    "median": 14.081,
+    "p10": 10.7265,
+    "p90": 20.369
+  },
+  "qtime_samples_at_onset": {
+    "n": 965,
+    "median": 10.638,
+    "p10": 9.200199999999999,
+    "p90": 12.6758
+  },
+  "predicted_bursts": 944,
+  "index_lead_samples": {
+    "n": 944,
+    "median": 6.0,
+    "p10": 4.0,
+    "p90": 10.0
+  },
+  "alarm_qtime_samples": {
+    "n": 944,
+    "median": 8.98175,
+    "p10": 6.801150000000001,
+    "p90": 11.485750000000001
+  },
+  "lead_after_lag_samples": {
+    "n": 944,
+    "median": -2.4452499999999997,
+    "p10": -6.1087,
+    "p90": 0.8336499999999999
+  },
+  "share_lead_after_lag_positive": 0.15889830508474576
+}
