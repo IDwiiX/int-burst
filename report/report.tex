@@ -198,7 +198,9 @@ start to exit, averaged 0.68\,s (median 0.47\,s) over 43 bursts.
 2\,ms, and s1 drains its port toward s2 at $R=750$\,pkt/s with $D=64$.
 The probes are a constant base load: they use 500 of the 750\,pkt/s that
 $R$ allows, and they are about 77\% of the average arrival rate at s1
-(500 of 646\,pkt/s, a fluid-model estimate over seeds 1--20). The queue can
+(500 of 648\,pkt/s: packets sent by the probe and background senders,
+averaged over the 39 runs used in Section~\ref{sec:m2data}; 634--661\,pkt/s
+per run). The queue can
 only grow while background traffic exceeds the remaining 250\,pkt/s of
 headroom, so every burst comes from background traffic. The background is
 three independent flows sent by one process. Each flow alternates OFF
