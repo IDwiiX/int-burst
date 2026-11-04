@@ -27,16 +27,24 @@ Microbursts are queue build-ups that last from microseconds to a few
 milliseconds. They are too short for counters polled every second, but long
 enough to cause loss and latency spikes. Our longer-term goal is to predict
 them from in-band network telemetry (INT) before they happen. This report
-covers the first step: a working telemetry path that produces a dataset. A
+covers the first two steps: a working telemetry path (Milestone~1) and a
+benchmarked testbed with a seeded multi-run dataset (Milestone~2). A
 host sends UDP probes at a fixed rate. Each P4 switch (BMv2, v1model) appends
 a 16-byte hop record with its dequeue queue depth, queueing delay and egress
 timestamp. At the sink, an XDP program parses the hop stack and pushes one
 record per hop to user space through a BPF ring buffer, where a libbpf
-collector writes a time series. Background iperf3 traffic with an on/off
-pattern builds queues on a rate-limited bottleneck. An offline script labels
-bursts and scores two non-learning baselines (a fixed threshold and EWMA with
-slope) at predicting a burst $h$ samples ahead. \todo{one sentence with the
-main measured result once runs are in.}
+collector writes a time series. Background traffic with an on/off pattern
+builds queues on a rate-limited bottleneck: iperf3 in Milestone~1, and in
+Milestone~2 a UDP sender with three independent heavy-tailed on/off flows.
+For Milestone~2, each switch is pinned to its own CPU core, a UDP
+forwarding benchmark caps peak load at 70\% of the measured ceiling, and 40
+seeded runs are split into training and test runs. An offline script labels
+bursts, flags switch stalls, and scores two non-learning baselines (a fixed
+threshold and EWMA with slope) at predicting a burst $h$ samples ahead, for
+a range of $h$. On BMv2, the pipeline delivered INT for 99.4–99.9\% 
+of probes with no collector loss and produced a 39-run dataset with 965 training bursts.
+A slope-based baseline reaches F1 0.77 when warning 10 samples (20 ms) ahead but only 0.33 at 5 samples, 
+and its precision falls as the horizon grows. That leaves room for learned predictors.
 \end{abstract}
 
 \section{Introduction}
