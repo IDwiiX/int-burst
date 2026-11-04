@@ -400,6 +400,59 @@ bursts. \todo{Interpretation. Keep it to what the numbers show, e.g. which
 baseline has better precision at equal recall, and how sensitive the result
 is to $h$ and $\theta$ if a sweep was run.}
 
+\subsection{Milestone 2 dataset}
+\label{sec:m2data}
+
+With the Milestone 2 workload we recorded 40 runs of 90\,s, seeds 1--40
+(\texttt{ds001}--\texttt{ds040}). One rule, fixed before the runs, decides
+which runs are used: a run must pass \texttt{check\_csv}, which allows at
+most 1\% probe loss at a non-full queue and 10\% in total. Only
+\texttt{ds035} failed: it lost 9.8\% of its probes at a non-full queue and
+11.4\% in total. From about 20\,s in, both senders and the switches fell
+behind together (probe arrival gaps of 45--116\,ms, background sender
+lateness p99 11.6\,ms), which points to the whole VM slowing down. We
+excluded no other run. The remaining 39 runs are split by run, never by
+sample, with a seeded shuffle: 27 training runs (965 bursts at s1) and 12
+test runs (410 bursts). The test runs are kept for the final evaluation
+only.
+
+Table~\ref{tab:runs} gives the quality of each run. We call a run
+\emph{late} when the background sender's ON/OFF edge error has a p99 above
+1\,ms, the acceptance limit we set for the sender. Seventeen of the 39 used
+runs are late. Gaps of more than 10\,ms do not separate runs: in every run at
+least one background packet was sent 11.7\,ms or more after its planned
+time, and up to 161.5\,ms (\texttt{ds022}). Late runs are not excluded,
+because the burst labels come from the measured queue depth, not from the
+schedule. They still matter for interpreting results. In runs that kept
+time, the measured burst count follows the fluid model's prediction for
+the same seed closely (22 runs, 1.09$\times$ the prediction, correlation
+0.90 across runs, 0.36\% of samples in a stall). In late runs it does not
+(17 runs, 1.22$\times$, correlation 0.45, 1.36\% in a stall). The extreme
+case is \texttt{ds037}: 66 bursts against 34 predicted and 4.1\% of
+samples in a stall. Some of the bursts in late runs probably come from the
+switch pausing rather than from background traffic.
+
+\emph{The two sides differ in this respect.} The test side holds a larger
+share of late runs than the training side: 7 of 12 test runs (58\%)
+against 10 of 27 training runs (37\%), and stalls cover 1.01\% of test
+samples against 0.70\% of training samples. The split was made before
+lateness was looked at and is kept as it is. Test results should be read
+with this difference in mind.
+
+\begin{table}[t]
+\caption{Per-run quality of the Milestone 2 dataset at s1. Part: tr = train,
+te = test, ex = excluded by \texttt{check\_csv}. $^\dagger$: late run
+(background edge error p99 $>$ 1\,ms). Stall: share of samples in a stall.
+Edge p99 and max late: background sender. Probe late: probes sent more than
+one period late (of 45\,000). Bursts: measured / fluid-model prediction for
+the run's seed.}
+\label{tab:runs}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\input{run_quality.tex}
+\end{table}
+
 \section{Limitations}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
