@@ -460,6 +460,53 @@ samples against 0.70\% of training samples. The split was made before
 lateness was looked at and is kept as it is. Test results should be read
 with this difference in mind.
 
+\subsection{Milestone 2 baselines}
+
+\begin{table}[t]
+\caption{Baselines on the 27 Milestone 2 training runs (965 bursts at s1),
+pooled over runs, $Q=20$, $k=5$, $m=50$. Lead is the mean over predicted
+bursts.}
+\label{tab:sweep}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrcccc@{}}
+\toprule
+$h$ & $h$ (ms) & Alarms & Prec. & Recall & F1 & Lead (ms) \\
+\midrule
+\multicolumn{7}{@{}l}{Threshold ($\theta=10$)} \\
+2 & 4 & 94\,106 & 0.020 & 0.988 & 0.040 & 3.99 \\
+5 & 10 & 94\,106 & 0.050 & 0.993 & 0.096 & 9.90 \\
+10 & 20 & 94\,106 & 0.098 & 0.995 & 0.178 & 19.35 \\
+25 & 50 & 94\,106 & 0.193 & 0.998 & 0.324 & 39.32 \\
+50 & 100 & 94\,106 & 0.260 & 0.999 & 0.413 & 55.53 \\
+\midrule
+\multicolumn{7}{@{}l}{EWMA+slope ($\alpha=0.2$)} \\
+2 & 4 & 61 & 0.066 & 0.004 & 0.008 & 4.00 \\
+5 & 10 & 1\,291 & 0.349 & 0.312 & 0.329 & 5.79 \\
+10 & 20 & 6\,880 & 0.639 & 0.978 & 0.773 & 12.82 \\
+25 & 50 & 25\,540 & 0.544 & 0.999 & 0.705 & 38.00 \\
+50 & 100 & 51\,413 & 0.472 & 1.000 & 0.642 & 70.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:sweep} gives the baseline scores at s1 for five horizons, with
+one sample every 2\,ms. It covers the training runs only, because the test
+runs are kept for the final evaluation. The threshold's alarm rule does not
+depend on $h$, so it raises the same 94\,106 alarms at every horizon. Its
+recall stays above 0.98, and its precision rises only because a longer window
+counts more of those alarms as true positives.
+
+EWMA+slope extrapolates over $h$ samples, so a longer horizon reaches $Q$ more
+easily: its alarms grow from 61 at $h=2$ to 51\,413 at $h=50$. Recall is 0.004
+at $h=2$ and 0.312 at $h=5$, then 0.978 at $h=10$. F1 and precision both peak
+at $h=10$ (0.773 and 0.639). Beyond that, precision falls to 0.472 at $h=50$.
+EWMA+slope has the higher F1 from $h=5$ on. Precision varies between runs:
+0.34--0.88 at $h=10$. At that horizon, 145 of the 965 bursts have a stall in
+the 10 samples before onset, and recall on the other bursts is 0.996. Lead is
+counted by send index, so it leaves out the telemetry lag discussed in
+Section~\ref{sec:discussion}.
+
 \section{Discussion}
 \label{sec:discussion}
 
