@@ -488,14 +488,19 @@ sample index overstate what a controller could use.
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
 inter-departure times reflect host CPU scheduling as much as the configured
-rate. BMv2's packet rate is also low. With shaping off, iperf3 TCP from h1
-to h2 carried about 1\,670--1\,690 data packets/s (19.3--19.6\,Mbit/s of
-1448-byte segments), which is about 3\,400 packet-hops/s across the two
-switches, plus the reverse ACKs. The rate stayed flat while the congestion
-window grew to 1.2\,MB with no retransmissions, so the sender was not the
-limit. This is a TCP measurement, not a dedicated forwarding benchmark. A rate-limited BMv2 port mimics a bottleneck, but burst
-dynamics on real hardware happen on microsecond time scales that this setup
-cannot reproduce.
+rate. BMv2's packet rate is also low. In Milestone~2 we measured it with a
+UDP forwarding benchmark: 1000-byte packets in 10\,s steps of rising
+offered rate, three repetitions each, with each switch pinned to its own
+physical core. The ceiling of a path is the highest offered rate whose
+median loss stays below 1\% and whose median one-way delay stays within
+3$\times$ its value at 500\,pkt/s. It is 2\,500\,pkt/s through s1 alone,
+3\,000\,pkt/s through s2 alone and 2\,000\,pkt/s through both. The delay
+rises before loss does: a loss-only rule would give 3\,000, 3\,500 and
+2\,500\,pkt/s. The sender alone, looped back inside its own host, sustained
+6\,000\,pkt/s, the highest rate tried, so the sender was not the limit. A
+rate-limited BMv2 port mimics a bottleneck, but burst dynamics on real
+hardware happen on microsecond time scales that this setup cannot
+reproduce.
 
 \textbf{Time scale.} The bursts in this testbed are slowed down by
 orders of magnitude. They are not microbursts in wall-clock terms. At
@@ -525,14 +530,16 @@ crosses the same congested queue, adds the fixed part. We measured neither
 directly. Burst durations in this report are the measured ones, not the
 configured means.
 
-\textbf{Load relative to BMv2's capacity.} During bursts, s1 receives about
-1\,000 probe and 1\,215 background packets/s, about 2\,200\,pkt/s in total.
-At a full queue, its egress dequeues at about 1\,990\,pkt/s (median of
-qdepth/qtime), so it keeps up with $R$. The only capacity figure we have is
-the TCP run above: 1\,670--1\,690 data packets/s plus an unmeasured number
-of reverse ACKs. That is about 1\,700--2\,500\,pkt/s per switch if the
-receiver ACKs at least every second segment. The burst load falls inside
-this range, so the testbed may run close to BMv2's limit on this host.
+\textbf{Load relative to BMv2's capacity (Milestone~1).} During bursts, s1
+receives about 1\,000 probe and 1\,215 background packets/s, about
+2\,200\,pkt/s in total. At a full queue, its egress dequeues at about
+1\,990\,pkt/s (median of qdepth/qtime), so it keeps up with $R$. The
+benchmark above puts the ceiling at 2\,500\,pkt/s through s1 alone and
+2\,000\,pkt/s through both switches. It was measured with the switches
+pinned, as in Milestone~2; Milestone~1 ran them unpinned. The Milestone~1
+burst load is above the two-switch ceiling, so Milestone~1 most likely ran
+at or beyond BMv2's limit on this host. Milestone~2 keeps the peak load at
+s1 at 1\,400\,pkt/s, 70\% of that ceiling.
 
 Our hypothesis is that this limit could explain the 1\,215\,pkt/s. If s1
 reads its ports' receive queues fairly at a ceiling near 2\,200\,pkt/s, the
