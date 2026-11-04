@@ -1,0 +1,12 @@
+iface=eth0
+xdp_mode=native
+pass_int=0
+t_start_mono_ns=13362877433440
+t_start_real_ns=1793752394462556888
+t_end_mono_ns=13456527430883
+pkts=44736
+int_pkts=44736
+records=89472
+rb_fail=0
+csv_rows=89472
+non_monotonic=0
