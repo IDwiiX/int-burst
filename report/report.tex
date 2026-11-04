@@ -508,9 +508,10 @@ $R=2000$\,pkt/s, a full 64-packet queue holds 32\,ms of traffic. The same
 64 packets of 1500\,B drain in about 77\,$\mu$s at 10\,Gb/s, about 400 times
 faster. Labelled bursts in the main run last 373\,ms on average. Burst
 lengths and lead times here should be read in packets or probe periods.
-They carry over to hardware only after rescaling by the drain rate.
+They carry over to hardware only after rescaling by the drain rate. At
+Milestone~2's $R=750$\,pkt/s, a full queue holds 85\,ms of traffic.
 
-\textbf{Background burst durations.} The measured ON periods averaged
+\textbf{Background burst durations (Milestone~1).} The measured ON periods averaged
 0.68\,s. The configured values for the same 43 random draws averaged
 0.33\,s. \texttt{burst.py} sets each ON
 period as an iperf3 byte count (\texttt{-n}), because iperf3 3.16 reads
@@ -528,7 +529,10 @@ another. We also suspect
 that the end-of-test exchange on iperf3's TCP control connection, which
 crosses the same congested queue, adds the fixed part. We measured neither
 directly. Burst durations in this report are the measured ones, not the
-configured means.
+configured means. Milestone~2 replaces iperf3 with a UDP sender that draws
+the whole on/off schedule in advance and sends every packet at an absolute
+deadline from one process, with no control connection. Its residual timing
+error is reported per run in Appendix~\ref{app:runs}.
 
 \textbf{Load relative to BMv2's capacity (Milestone~1).} During bursts, s1
 receives about 1\,000 probe and 1\,215 background packets/s, about
@@ -552,21 +556,27 @@ in the main run and 1.6\% in the calibration run, against 0.43\% in the idle
 run. That fits CPU contention, which could also cause the BMv2 stalls
 described in Section~\ref{sec:eval}. We did not log iperf3's receive count
 or the switches' per-port receive drops, so we cannot tell these
-explanations apart.
+explanations apart. In Milestone~2, a UDP sink counts the background
+packets received.
 
 \textbf{WSL2.} Everything runs in one Linux VM under Windows. The VM shares
 CPU with the host OS, which adds timing noise to the probe sender, the
-switches and the sink. The kernel is the WSL2 build (5.15), and native XDP
-was only tested on veth interfaces.
+switches and the sink. In Milestone~2, pinning keeps our own processes on
+separate cores, but WSL2 cannot reserve those cores, so Windows and other
+VM work can still take them. The late runs in Section~\ref{sec:m2data} and
+the failure of \texttt{ds035} fit such interference, but we have no
+host-side trace to confirm it. The kernel is the WSL2 build (5.15), and
+native XDP was only tested on veth interfaces.
 
-\textbf{Probe resolution.} With 1\,kHz probes the series has 1\,ms
-resolution. Bursts shorter than that can be missed, or appear as a single
-sample. Raising the probe rate also adds load to the bottleneck being
-measured.
+\textbf{Probe resolution.} With 1\,kHz probes (Milestone~1) the series has
+1\,ms resolution, and with 500\,Hz probes (Milestone~2) 2\,ms. Bursts
+shorter than that can be missed, or appear as a single sample. Raising the
+probe rate also adds load to the bottleneck being measured.
 
-\textbf{Workload.} There is one bottleneck, one background flow and a
-synthetic on/off pattern. The baselines are scored on this workload only;
-we make no claim about other traffic mixes.
+\textbf{Workload.} There is one bottleneck and a synthetic on/off pattern:
+one background flow in Milestone~1, and three independent flows in
+Milestone~2. The baselines are scored on these workloads only; we make no
+claim about other traffic mixes.
 
 \textbf{No hardware.} No result here has been reproduced on a hardware
 target such as a Tofino switch.
