@@ -44,7 +44,7 @@ threshold and EWMA with slope) at predicting a burst $h$ samples ahead, for
 a range of $h$. On BMv2, the pipeline delivered INT for 99.4–99.9\% 
 of probes with no collector loss and produced a 39-run dataset with 965 training bursts.
 A slope-based baseline reaches F1 0.77 when warning 10 samples (20 ms) ahead but only 0.33 at 5 samples, 
-and its precision falls as the horizon grows. That leaves room for learned predictors.
+and its precision falls beyond 10 samples. That leaves room for learned predictors.
 \end{abstract}
 
 \section{Introduction}
