@@ -51,13 +51,14 @@ precedes it.
 Prediction needs data first: a per-hop queue time series sampled densely
 enough to contain the run-up to a burst. INT~\cite{kim2015int,intspec}
 provides such data by having each switch write its local state into the
-packet as it forwards it. This report describes the first milestone of the
-project. It builds that telemetry path end to end on a software P4 switch,
-validates it, and defines the labelling and scoring that later predictors
-will be compared against. This milestone does not include any machine
-learning.
+packet as it forwards it. This report describes the first two milestones of
+the project. Milestone~1 builds that telemetry path end to end on a software
+P4 switch, validates it, and defines the labelling and scoring that later
+predictors will be compared against. Milestone~2 measures the testbed's
+forwarding capacity and uses it to record a seeded multi-run dataset. Neither
+milestone includes any machine learning.
 
-Contributions of this milestone:
+Contributions of these milestones:
 \begin{itemize}
 \item a P4 v1model program that appends per-hop queue records to UDP probes,
   with header and checksum updates (Section~\ref{sec:impl});
@@ -66,7 +67,11 @@ Contributions of this milestone:
 \item an experiment setup on Mininet/BMv2 with a controllable bottleneck
   and on/off background traffic;
 \item a burst definition and an event-level scoring method (precision,
-  recall, F1, lead time), applied to two simple baselines.
+  recall, F1, lead time), applied to two simple baselines;
+\item a UDP forwarding benchmark of BMv2 with each switch pinned to its own
+  CPU core, which sets the peak load of the Milestone~2 workload;
+\item a dataset of 40 seeded runs with per-run quality records, split by run
+  into training and test runs (Section~\ref{sec:m2data}).
 \end{itemize}
 
 \section{Related Work}
