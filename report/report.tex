@@ -460,6 +460,30 @@ samples against 0.70\% of training samples. The split was made before
 lateness was looked at and is kept as it is. Test results should be read
 with this difference in mind.
 
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Telemetry lag.} A probe reports s1's queue depth when it leaves
+that queue, so its report reaches the collector at least one queueing delay
+after the probe was sent. The deeper the queue, the later the report. At
+depth $Q=20$ and $R=750$\,pkt/s, the delay is $20/750$\,s $=26.7$\,ms, or
+13.3 samples. On the 27 training runs, probes that read depth 20 had waited
+a median of 14.1 samples (p10--p90: 10.7--20.4). The lead times in
+Section~\ref{sec:eval} count samples by send index, so they leave this
+delay out. Take EWMA+slope at $h=10$ on the training runs. The first alarm
+before a predicted burst comes a median of 6 samples before the onset probe
+is sent. But the probe that raised the alarm had itself waited a median of
+9.0 samples in the queue. After subtracting that wait, the alarm's report
+is in hand before the onset probe is sent for only 16\% of the 944
+predicted bursts (median $-2.4$ samples). The path after s1 adds more
+delay, so even that is an upper bound. Measured against the time the onset
+is \emph{reported}, the alarms still come first, because the onset probe
+waits longer (a median of 10.6 samples). That is the wrong deadline for an
+action at s1, though: the packets that will meet the burst are already in
+the queue. The lag grows with the very queue being predicted, so it cuts
+usable lead time most when a warning is needed. Lead times measured in
+sample index overstate what a controller could use.
+
 \section{Limitations}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
