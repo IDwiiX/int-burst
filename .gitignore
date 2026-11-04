@@ -9,6 +9,8 @@ report/*.log
 report/*.bbl
 report/*.blg
 report/*.pdf
+report/*.fls
+report/*.fdb_latexmk
 
 # Rewritten by every make run; the M1 copies are in logs/m1/.
 logs/s*.log
