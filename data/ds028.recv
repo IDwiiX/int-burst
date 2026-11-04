@@ -1,0 +1,13 @@
+received=13760
+unique=13760
+duplicates=0
+reordered=0
+short=0
+max_seq=14133
+lost_inner=374
+bursts_seen=422
+port=9000
+rcvbuf=8388608
+sock_drops=0
+t_start_mono_ns=12783285380649
+t_end_mono_ns=12876873963474
