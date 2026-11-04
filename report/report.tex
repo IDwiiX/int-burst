@@ -398,9 +398,12 @@ EWMA+slope ($\alpha=0.2$) & 237 & 0.350 & 0.778 & 0.483 & 5.18 \\
 \end{table}
 
 Table~\ref{tab:baselines} gives the baseline scores on 27 labelled
-bursts. \todo{Interpretation. Keep it to what the numbers show, e.g. which
-baseline has better precision at equal recall, and how sensitive the result
-is to $h$ and $\theta$ if a sweep was run.}
+bursts. The thereshold with $\theta = 10$ catches 96\% of bursts,
+but the alamrs basically runs constantly (2853 alarms and precision 0.09).
+Its 9.15 ms lead equals h, so the lead says nothing.
+On the other hand, EWMA + slope raises 12x fewer alarms and gets F1 0.48, but it misses 22\% of bursts, with about 5 ms of lead.
+Lead is capped at $h$ by construction, so this run can’t show the maximum possible warning time.
+Each burst came from one constant-rate sender, so the ramps were uniform. That motivated M2’s multi-flow, heavy-tailed workload.
 
 \subsection{Milestone 2 dataset}
 \label{sec:m2data}
