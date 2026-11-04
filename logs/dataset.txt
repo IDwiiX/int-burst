@@ -1,0 +1,44 @@
+s1 (thrift 9090) port 3: rate=750 pps depth=64 pkts
+40 runs of 90s (~64 min): probes 500 pps; background 3 flows, rate U(90, 300) pps per ON, ON lognormal(median 0.1 s, sigma 1.0) in [0.01, 2.0] s, OFF Exp(0.5 s); s1 port 3 at 750 pps depth 64
+ds001: seed 1, check_csv pass
+ds002: seed 2, check_csv pass
+ds003: seed 3, check_csv pass
+ds004: seed 4, check_csv pass
+ds005: seed 5, check_csv pass
+ds006: seed 6, check_csv pass
+ds007: seed 7, check_csv pass
+ds008: seed 8, check_csv pass
+ds009: seed 9, check_csv pass
+ds010: seed 10, check_csv pass
+ds011: seed 11, check_csv pass
+ds012: seed 12, check_csv pass
+ds013: seed 13, check_csv pass
+ds014: seed 14, check_csv pass
+ds015: seed 15, check_csv pass
+ds016: seed 16, check_csv pass
+ds017: seed 17, check_csv pass
+ds018: seed 18, check_csv pass
+ds019: seed 19, check_csv pass
+ds020: seed 20, check_csv pass
+ds021: seed 21, check_csv pass
+ds022: seed 22, check_csv pass
+ds023: seed 23, check_csv pass
+ds024: seed 24, check_csv pass
+ds025: seed 25, check_csv pass
+ds026: seed 26, check_csv pass
+ds027: seed 27, check_csv pass
+ds028: seed 28, check_csv pass
+ds029: seed 29, check_csv pass
+ds030: seed 30, check_csv pass
+ds031: seed 31, check_csv pass
+ds032: seed 32, check_csv pass
+ds033: seed 33, check_csv pass
+ds034: seed 34, check_csv pass
+ds035: seed 35, FAILED (see data/ds035.check / .collector.log)
+ds036: seed 36, check_csv pass
+ds037: seed 37, check_csv pass
+ds038: seed 38, check_csv pass
+ds039: seed 39, check_csv pass
+ds040: seed 40, check_csv pass
+done: 39 passed, 1 failed, 0 skipped
+next: .venv/bin/python analysis/split.py 'data/ds*.csv'

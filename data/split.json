@@ -1,0 +1,50 @@
+{
+  "seed": 0,
+  "test_frac": 0.3,
+  "train": [
+    "data/ds002",
+    "data/ds003",
+    "data/ds004",
+    "data/ds005",
+    "data/ds007",
+    "data/ds009",
+    "data/ds010",
+    "data/ds011",
+    "data/ds012",
+    "data/ds016",
+    "data/ds017",
+    "data/ds018",
+    "data/ds019",
+    "data/ds020",
+    "data/ds022",
+    "data/ds023",
+    "data/ds024",
+    "data/ds025",
+    "data/ds026",
+    "data/ds027",
+    "data/ds029",
+    "data/ds031",
+    "data/ds032",
+    "data/ds033",
+    "data/ds034",
+    "data/ds037",
+    "data/ds040"
+  ],
+  "test": [
+    "data/ds001",
+    "data/ds006",
+    "data/ds008",
+    "data/ds013",
+    "data/ds014",
+    "data/ds015",
+    "data/ds021",
+    "data/ds028",
+    "data/ds030",
+    "data/ds036",
+    "data/ds038",
+    "data/ds039"
+  ],
+  "excluded": {
+    "data/ds035": "check_csv=fail"
+  }
+}
