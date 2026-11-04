@@ -1,0 +1,2 @@
+burst_id,received,first_rx_ns,last_rx_ns,delay_mean_us,delay_max_us
+0,14942,4315316650235,4325313250512,13495.1,125732.8
