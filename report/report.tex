@@ -129,13 +129,14 @@ network stack.
 \draw (h1) -- (s1); \draw (h11) -- (s1);
 \draw[very thick] (s1) -- node[above,font=\scriptsize]{bottleneck} (s2);
 \draw (s2) -- (h2); \draw (s2) -- (h22);
-\node[font=\scriptsize,right=1mm of h2,align=left] {XDP sink\\collector};
-\node[font=\scriptsize,left=1mm of h1] {probes};
-\node[font=\scriptsize,left=1mm of h11] {iperf3};
+\node[font=\scriptsize,above=0.5mm of h2] {XDP sink, collector};
+\node[font=\scriptsize,above=0.5mm of h1] {probes};
+\node[font=\scriptsize,below=0.5mm of h11] {background};
 \end{tikzpicture}
 \caption{Dumbbell topology. Probes h1$\to$h2 and background traffic
 h11$\to$h22 share s1's egress port toward s2. That port is rate-limited
-inside BMv2.}
+inside BMv2. The background sender is iperf3 in Milestone~1 and the UDP
+multi-flow sender in Milestone~2.}
 \label{fig:topo}
 \end{figure}
 
