@@ -1,0 +1,223 @@
+{
+ "note": "Chosen on the 27 training runs only (analysis/ml/cv.py). Do not edit after the test evaluation.",
+ "labels": {
+  "Q": 20,
+  "k": 5,
+  "merge": 50,
+  "hop": "s1"
+ },
+ "horizons": [
+  5,
+  10,
+  25
+ ],
+ "features": [
+  "s1_qdepth_lag0",
+  "s1_qdepth_lag1",
+  "s1_qdepth_lag2",
+  "s1_qdepth_lag3",
+  "s1_qdepth_lag4",
+  "s1_qdepth_lag5",
+  "s1_qdepth_lag6",
+  "s1_qdepth_lag7",
+  "s1_qdepth_lag8",
+  "s1_qdepth_lag9",
+  "s1_qdepth_lag10",
+  "s1_qdepth_lag11",
+  "s1_qdepth_lag12",
+  "s1_qdepth_lag13",
+  "s1_qdepth_lag14",
+  "s1_qdepth_lag15",
+  "s1_qdepth_lag16",
+  "s1_qdepth_lag17",
+  "s1_qdepth_lag18",
+  "s1_qdepth_lag19",
+  "s1_qtime_lag0",
+  "s1_qtime_lag1",
+  "s1_qtime_lag2",
+  "s1_qtime_lag3",
+  "s1_qtime_lag4",
+  "s1_qtime_lag5",
+  "s1_qtime_lag6",
+  "s1_qtime_lag7",
+  "s1_qtime_lag8",
+  "s1_qtime_lag9",
+  "s1_qtime_lag10",
+  "s1_qtime_lag11",
+  "s1_qtime_lag12",
+  "s1_qtime_lag13",
+  "s1_qtime_lag14",
+  "s1_qtime_lag15",
+  "s1_qtime_lag16",
+  "s1_qtime_lag17",
+  "s1_qtime_lag18",
+  "s1_qtime_lag19",
+  "s2_qdepth_lag0",
+  "s2_qdepth_lag1",
+  "s2_qdepth_lag2",
+  "s2_qdepth_lag3",
+  "s2_qdepth_lag4",
+  "s2_qdepth_lag5",
+  "s2_qdepth_lag6",
+  "s2_qdepth_lag7",
+  "s2_qdepth_lag8",
+  "s2_qdepth_lag9",
+  "s2_qdepth_lag10",
+  "s2_qdepth_lag11",
+  "s2_qdepth_lag12",
+  "s2_qdepth_lag13",
+  "s2_qdepth_lag14",
+  "s2_qdepth_lag15",
+  "s2_qdepth_lag16",
+  "s2_qdepth_lag17",
+  "s2_qdepth_lag18",
+  "s2_qdepth_lag19",
+  "s2_qtime_lag0",
+  "s2_qtime_lag1",
+  "s2_qtime_lag2",
+  "s2_qtime_lag3",
+  "s2_qtime_lag4",
+  "s2_qtime_lag5",
+  "s2_qtime_lag6",
+  "s2_qtime_lag7",
+  "s2_qtime_lag8",
+  "s2_qtime_lag9",
+  "s2_qtime_lag10",
+  "s2_qtime_lag11",
+  "s2_qtime_lag12",
+  "s2_qtime_lag13",
+  "s2_qtime_lag14",
+  "s2_qtime_lag15",
+  "s2_qtime_lag16",
+  "s2_qtime_lag17",
+  "s2_qtime_lag18",
+  "s2_qtime_lag19",
+  "ewma_a0.1",
+  "ewma_a0.1_slope",
+  "ewma_a0.2",
+  "ewma_a0.2_slope",
+  "ewma_a0.5",
+  "ewma_a0.5_slope",
+  "slope_5",
+  "slope_10",
+  "slope_20",
+  "roll_mean_10",
+  "roll_std_10",
+  "roll_max_10",
+  "roll_mean_50",
+  "roll_std_50",
+  "roll_max_50",
+  "gap_ms",
+  "missing_10",
+  "missing_50",
+  "stall",
+  "since_Q"
+ ],
+ "baselines": {
+  "threshold": {
+   "thr": 10.0
+  },
+  "ewma_slope": {
+   "alpha": 0.2
+  }
+ },
+ "cv": {
+  "scheme": "GroupKFold by run",
+  "folds": 5,
+  "selection": "out-of-fold PR-AUC per h",
+  "threshold_rule": "max pooled event-based F1 on out-of-fold scores, alarm = score >= threshold"
+ },
+ "fixed": {
+  "logreg": {
+   "class_weight": "balanced",
+   "max_iter": 300,
+   "scaling": "StandardScaler on training rows"
+  },
+  "lgbm": {
+   "objective": "binary",
+   "min_child_samples": 100,
+   "feature_fraction": 0.8,
+   "metric": "average_precision",
+   "verbose": -1,
+   "seed": 0,
+   "num_threads": 8,
+   "deterministic": true,
+   "force_col_wise": true,
+   "scale_pos_weight": "negatives / positives of the training rows"
+  }
+ },
+ "models": {
+  "logreg": {
+   "5": {
+    "C": 0.01,
+    "threshold": 0.9789881358809275
+   },
+   "10": {
+    "C": 0.01,
+    "threshold": 0.9842223330150476
+   },
+   "25": {
+    "C": 1.0,
+    "threshold": 0.9892367017507138
+   }
+  },
+  "lgbm": {
+   "5": {
+    "num_leaves": 63,
+    "learning_rate": 0.05,
+    "rounds": 62,
+    "threshold": 0.9942538789171698
+   },
+   "10": {
+    "num_leaves": 63,
+    "learning_rate": 0.05,
+    "rounds": 149,
+    "threshold": 0.9914013194195047
+   },
+   "25": {
+    "num_leaves": 63,
+    "learning_rate": 0.1,
+    "rounds": 64,
+    "threshold": 0.9886653261960401
+   }
+  },
+  "gru": {
+   "5": {
+    "window": 32,
+    "hidden": 32,
+    "lr": 0.003,
+    "batch": 2048,
+    "max_epochs": 8,
+    "patience": 2,
+    "epochs": 7,
+    "threshold": 0.9955289489966257
+   },
+   "10": {
+    "window": 32,
+    "hidden": 32,
+    "lr": 0.003,
+    "batch": 2048,
+    "max_epochs": 8,
+    "patience": 2,
+    "epochs": 7,
+    "threshold": 0.9957789154756519
+   },
+   "25": {
+    "window": 32,
+    "hidden": 32,
+    "lr": 0.003,
+    "batch": 2048,
+    "max_epochs": 8,
+    "patience": 2,
+    "epochs": 7,
+    "threshold": 0.9897226274266913
+   }
+  }
+ },
+ "versions": {
+  "scikit-learn": "1.9.1",
+  "lightgbm": "4.7.0",
+  "numpy": "2.5.4",
+  "torch": "2.15.0+cpu"
+ }
+}
