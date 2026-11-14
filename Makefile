@@ -52,7 +52,13 @@ venv: .venv/bin/python
 	/usr/bin/python3 -m venv .venv
 	.venv/bin/pip install -q numpy pandas matplotlib
 
+# Milestone 3 (offline learned predictors). Versions are the ones the results
+# in data/m3-*.json were produced with.
+venv-ml: .venv/bin/python
+	.venv/bin/pip install -q scikit-learn==1.9.1 lightgbm==4.7.0 nbformat nbclient ipykernel
+	.venv/bin/pip install -q torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all p4 bpf collector run run-debug stop venv clean
+.PHONY: all p4 bpf collector run run-debug stop venv venv-ml clean
