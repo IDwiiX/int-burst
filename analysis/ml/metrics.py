@@ -75,9 +75,12 @@ def sample_pr_auc(runs, scores, h):
 
 
 def pr_curve(runs, scores, h, points=200):
-    """Sample-level PR curve, thinned to about `points` points."""
+    """Sample-level PR curve, thinned to about `points` points evenly spaced in
+    recall. (data/m3-test.json was written with an earlier version that spaced
+    them evenly over thresholds, which is coarse at low recall.)"""
     p, r, _ = precision_recall_curve(*_pooled(runs, scores, h))
-    i = np.unique(np.linspace(0, len(p) - 1, points).astype(int))
+    # r decreases from 1 to 0 along the arrays.
+    i = np.unique(np.searchsorted(-r, -np.linspace(1, 0, points)).clip(0, len(r) - 1))
     return {'precision': [round(float(x), 5) for x in p[i]],
             'recall': [round(float(x), 5) for x in r[i]]}
 
