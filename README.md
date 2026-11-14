@@ -241,7 +241,7 @@ git add analysis/ml/frozen.json data/m3-cv.json && git commit -m "Freeze M3 conf
 Phase D, the test runs. `evaluate_test.py` checks that `frozen.json` is committed and unmodified, retrains each frozen model on all 27 training runs and scores the 12 test runs. It refuses to run when `data/m3-test.json` exists; to reproduce the numbers from a clean checkout, pass `--force`.
 ```
 .venv/bin/python analysis/ml/evaluate_test.py     # data/m3-test.json, data/m3-test.csv (the CSV is git-ignored)
-.venv/bin/python analysis/ml/figures.py           # data/m3-*.png, report/m3_results.tex, report/m3-*.png
+.venv/bin/python analysis/ml/figures.py           # data/m3-*.png, report/m3_results.tex, report/m3_lag_results.tex, report/m3-*.png
 (cd report && latexmk -pdf report.tex)
 ```
 The PR curves stored in the committed `data/m3-test.json` are coarse at low recall (they were thinned evenly over thresholds). `metrics.pr_curve` now thins evenly in recall, so a `--force` run gives a smoother `m3-pr-curves.png`; all other numbers stay the same.

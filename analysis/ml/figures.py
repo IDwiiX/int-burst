@@ -8,8 +8,8 @@
 #   m3-intime-vs-h     share of bursts warned in time after the telemetry lag
 #   m3-lead-after-lag  distribution of the lead that is left after the lag
 #   m3-importance      LightGBM gain and permutation importance (cross-validation)
-# and for the report: report/m3_results.tex (the results table, \input by
-# report.tex) and copies of the two figures it uses.
+# and for the report: report/m3_results.tex and report/m3_lag_results.tex (the
+# two results tables, \input by report.tex) and copies of the two figures it uses.
 import json
 import shutil
 
@@ -206,6 +206,32 @@ def write_table(test, cv, path):
         fh.write('\n'.join(out) + '\n')
 
 
+def lag_prf(row):
+    """Precision, recall and F1 when an alarm is a true positive only if its
+    report is in hand before the onset probe is sent (required lead L = 0 in
+    telemetry_lag.lag_counts)."""
+    b = row['by_required_lead']['0']
+    p, r = b['precision'], b['recall']
+    f1 = None if p is None or r is None else (0.0 if p + r == 0 else 2 * p * r / (p + r))
+    return p, r, f1
+
+
+def write_lag_table(test, path):
+    """Lag-adjusted precision, recall and F1 on the test runs, all bursts."""
+    rows, hs = rows_of(test, 'all'), test['horizons']
+    f = lambda v: '--' if v is None else '%.3f' % v
+    out = ['\\begin{tabular}{@{}l' + 'ccc' * len(hs) + '@{}}', '\\toprule',
+           ' & ' + ' & '.join('\\multicolumn{3}{c}{$h=%d$}' % h for h in hs) + ' \\\\',
+           ' '.join('\\cmidrule(lr){%d-%d}' % (2 + 3 * i, 4 + 3 * i) for i in range(len(hs))),
+           'Predictor' + ' & Prec. & Rec. & F1' * len(hs) + ' \\\\', '\\midrule']
+    for m in present(test):
+        out.append(' & '.join([LABEL[m]] + [f(v) for h in hs for v in lag_prf(rows[m, h])])
+                   + ' \\\\')
+    out += ['\\bottomrule', '\\end{tabular}']
+    with open(path, 'w') as fh:
+        fh.write('\n'.join(out) + '\n')
+
+
 def main():
     with open('data/m3-test.json') as f:
         test = json.load(f)
@@ -218,10 +244,11 @@ def main():
     fig_lead(test, 'data/m3-lead-after-lag.png')
     fig_importance(cv, 'data/m3-importance.png')
     write_table(test, cv, 'report/m3_results.tex')
+    write_lag_table(test, 'report/m3_lag_results.tex')
     for name in REPORT_FIGURES:
         shutil.copy('data/%s.png' % name, 'report/%s.png' % name)
     print('wrote data/m3-{summary,pr-curves,f1-vs-h,intime-vs-h,lead-after-lag,importance}.png, '
-          'report/m3_results.tex and report/{%s}.png' % ','.join(REPORT_FIGURES))
+          'report/m3_results.tex, report/m3_lag_results.tex and report/{%s}.png' % ','.join(REPORT_FIGURES))
 
 
 if __name__ == '__main__':
