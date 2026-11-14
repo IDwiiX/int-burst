@@ -11,6 +11,8 @@
 #   and lead_after_lag = index lead - qtime(first alarm), i.e. how long before
 #   the onset probe is sent the alarm probe's report can be in hand. Path delay
 #   after s1 is ignored, so this is an upper bound.
+# lag_counts() and lag_summary() do the same for any alarm series (Milestone 3)
+# and add precision and recall against a required lead after lag, L samples.
 import argparse
 import json
 import os
@@ -35,6 +37,52 @@ def first_alarm_leads(alarm, onsets, qtime_samples, h):
             q = float(qtime_samples[a])
             out.append((int(o), a, int(o - a), q, float(o - a - q)))
     return out
+
+
+def in_time(lead_after_lag, L):
+    """Required lead L samples after lag; L = 0 means strictly before the onset
+    probe is sent."""
+    x = np.asarray(lead_after_lag, dtype=float)
+    return x > 0 if L == 0 else x >= L
+
+
+def lag_counts(alarm, onsets, qtime_samples, h, required=(0, 2, 5, 10)):
+    """Poolable counts for one run and any boolean alarm series (in-burst samples
+    already cleared). The s1 queue is FIFO, so the first alarm in [o-h, o) is
+    also the first whose report is in hand.
+    bursts_in_time[L]: bursts whose first alarm leaves a lead after lag of L.
+    alarms_in_time[L]: alarms followed by an onset within h that their own
+    report precedes by L."""
+    alarm = np.asarray(alarm, dtype=bool)
+    onsets = np.asarray(onsets, dtype=int)
+    leads = first_alarm_leads(alarm, onsets, qtime_samples, h)
+    after = np.array([x[4] for x in leads])
+    at = np.flatnonzero(alarm)
+    nxt = np.searchsorted(onsets, at, side='right')
+    ok = nxt < len(onsets)
+    idx = onsets[nxt[ok]] - at[ok]
+    a_after = (idx - np.asarray(qtime_samples, dtype=float)[at[ok]])[idx <= h]
+    return {'bursts': len(onsets), 'predicted': len(leads), 'alarms': len(at),
+            'index_lead': [x[2] for x in leads], 'lead_after_lag': [x[4] for x in leads],
+            'bursts_in_time': {L: int(in_time(after, L).sum()) for L in required},
+            'alarms_in_time': {L: int(in_time(a_after, L).sum()) for L in required}}
+
+
+def lag_summary(counts):
+    """Pool lag_counts() over runs."""
+    tot = {k: sum(c[k] for c in counts) for k in ('bursts', 'predicted', 'alarms')}
+    after = [x for c in counts for x in c['lead_after_lag']]
+    index = [x for c in counts for x in c['index_lead']]
+    div = lambda a, b: a / b if b else None
+    res = dict(tot, index_lead_samples=stats(index), lead_after_lag_samples=stats(after),
+               share_predicted_in_time=div(int(in_time(after, 0).sum()), tot['predicted']),
+               share_bursts_in_time=div(int(in_time(after, 0).sum()), tot['bursts']),
+               by_required_lead={})
+    for L in (counts[0]['bursts_in_time'] if counts else ()):
+        res['by_required_lead'][L] = {
+            'precision': div(sum(c['alarms_in_time'][L] for c in counts), tot['alarms']),
+            'recall': div(sum(c['bursts_in_time'][L] for c in counts), tot['bursts'])}
+    return res
 
 
 def stats(x):
