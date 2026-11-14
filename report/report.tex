@@ -690,6 +690,29 @@ models on both figures at every $L$ we report (0, 2, 5 and 10). The
 threshold baseline is in time for 77\% of the bursts it predicts at
 $h=10$, but with precision 0.09.
 
+\begin{table}[t]
+\caption{Test runs, all bursts: precision, recall and F1 after the telemetry
+lag. An alarm is a true positive only if an onset follows within $h$ samples
+and the alarm's report is in hand before the onset probe is sent. A burst is
+predicted only if its first alarm meets the same condition. This is the
+required lead $L=0$ of Section~\ref{sec:m3}.}
+\label{tab:m3lag}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\input{m3_lag_results.tex}
+\end{table}
+
+\textbf{Lag-adjusted F1.} Table~\ref{tab:m3lag} repeats the scoring of
+Table~\ref{tab:m3} with that stricter rule for a true positive. Every F1
+falls sharply: LightGBM's goes from 0.728, 0.785 and 0.821 to 0.000, 0.071
+and 0.238. At $h=5$ no predictor exceeds 0.003. At $h=10$ all are below 0.1;
+logistic regression is highest (0.093), then LightGBM (0.071), the GRU
+(0.063) and EWMA+slope (0.051). At $h=25$ EWMA+slope has the best
+lag-adjusted F1, 0.414, ahead of logistic regression (0.356), the GRU
+(0.327) and LightGBM (0.238), and ahead of all three on precision and recall
+as well.
+
 \textbf{Feature importance.} In cross-validation, LightGBM at $h=5$ and 10
 relies on two features: the maximum of s1's depth over the last 10 samples
 (67\% and 63\% of the total gain) and the current depth (18\% and 17\%). At
