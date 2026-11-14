@@ -208,3 +208,45 @@ Stop the collector with Ctrl-C and run the same four commands again. Afterwards,
 ### Stop
 
 Type `exit` in the Mininet CLI, then run `make stop`.
+
+## Milestone 3: learned predictors (offline)
+
+Everything here runs on the recorded Milestone 2 runs (`data/ds*.csv`, `data/split.json`). It needs no root and no Mininet.
+
+| path | what |
+|---|---|
+| `analysis/ml/features.py` | causal feature table (100 columns per probe sample) and the horizon targets |
+| `analysis/ml/metrics.py` | one evaluation for baselines and models, through `analyze.score` and `telemetry_lag.lag_counts` |
+| `analysis/ml/models.py`, `gru.py` | logistic regression, LightGBM, a small GRU |
+| `analysis/ml/cv.py` | cross-validation on the 27 training runs, thresholds, importances, `frozen.json` |
+| `analysis/ml/frozen.json` | the chosen configuration. It was committed before the test runs were read. Do not edit it |
+| `analysis/ml/evaluate_test.py` | the single evaluation on the 12 test runs |
+| `analysis/ml/figures.py` | figures from the result files |
+| `notebooks/m3_walkthrough.ipynb` | step-by-step walkthrough (EDA, labels, features, models, evaluation) |
+
+Setup and unit tests:
+```
+make venv-ml        # scikit-learn, lightgbm, CPU torch, notebook packages into .venv
+for t in tests/test_ml_*.py tests/test_telemetry_lag.py; do .venv/bin/python $t; done
+```
+
+Phase C, cross-validation on the training runs only (GroupKFold by run, 5 folds). Run the steps one after the other, not in parallel: they use all cores.
+```
+.venv/bin/python analysis/ml/cv.py --models logreg,lgbm,gru   # out-of-fold scores -> build/ml/
+.venv/bin/python analysis/ml/cv.py --perm                     # LightGBM permutation importance
+.venv/bin/python analysis/ml/cv.py --summary --freeze         # data/m3-cv.json, analysis/ml/frozen.json, CV table
+git add analysis/ml/frozen.json data/m3-cv.json && git commit -m "Freeze M3 configuration"
+```
+
+Phase D, the test runs. `evaluate_test.py` checks that `frozen.json` is committed and unmodified, retrains each frozen model on all 27 training runs and scores the 12 test runs. It refuses to run when `data/m3-test.json` exists; to reproduce the numbers from a clean checkout, pass `--force`.
+```
+.venv/bin/python analysis/ml/evaluate_test.py     # data/m3-test.json, data/m3-test.csv (the CSV is git-ignored)
+.venv/bin/python analysis/ml/figures.py           # data/m3-*.png, report/m3_results.tex, report/m3-*.png
+(cd report && latexmk -pdf report.tex)
+```
+The PR curves stored in the committed `data/m3-test.json` are coarse at low recall (they were thinned evenly over thresholds). `metrics.pr_curve` now thins evenly in recall, so a `--force` run gives a smoother `m3-pr-curves.png`; all other numbers stay the same.
+
+The notebook reads only the CSVs and `data/split.json`. Its last section repeats the test evaluation for logistic regression and LightGBM with the frozen settings (copied into a cell) and gets the same numbers as `data/m3-test.json`:
+```
+.venv/bin/jupyter-execute --inplace notebooks/m3_walkthrough.ipynb
+```
