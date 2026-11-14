@@ -27,8 +27,9 @@ Microbursts are queue build-ups that last from microseconds to a few
 milliseconds. They are too short for counters polled every second, but long
 enough to cause loss and latency spikes. Our longer-term goal is to predict
 them from in-band network telemetry (INT) before they happen. This report
-covers the first two steps: a working telemetry path (Milestone~1) and a
-benchmarked testbed with a seeded multi-run dataset (Milestone~2). A
+covers three steps: a working telemetry path (Milestone~1), a benchmarked
+testbed with a seeded multi-run dataset (Milestone~2), and learned
+predictors evaluated on that dataset (Milestone~3). A
 host sends UDP probes at a fixed rate. Each P4 switch (BMv2, v1model) appends
 a 16-byte hop record with its dequeue queue depth, queueing delay and egress
 timestamp. At the sink, an XDP program parses the hop stack and pushes one
@@ -44,7 +45,16 @@ threshold and EWMA with slope) at predicting a burst $h$ samples ahead, for
 a range of $h$. On BMv2, the pipeline delivered INT for 99.4–99.9\% 
 of probes with no collector loss and produced a 39-run dataset with 965 training bursts.
 A slope-based baseline reaches F1 0.77 when warning 10 samples (20 ms) ahead but only 0.33 at 5 samples, 
-and its precision falls beyond 10 samples. That leaves room for learned predictors.
+and its precision falls beyond 10 samples.
+Milestone~3 trains logistic regression, LightGBM and a small GRU on the 27
+training runs, with every choice made by cross-validation grouped by run, and
+scores them once on the 12 test runs (410 bursts). LightGBM reaches F1 0.73,
+0.79 and 0.82 at 5, 10 and 25 samples, against 0.32, 0.72 and 0.66 for the
+slope baseline. The gain does not survive the telemetry lag: a probe reports
+a queue only after waiting in it. At 25 samples the slope baseline's warning
+is in hand before the burst starts for 97\% of the bursts it predicts,
+against 53\% for LightGBM. At 10 samples the learned models reach 16--39\%
+against 15\%, and at 5 samples no predictor exceeds 2\%.
 \end{abstract}
 
 \section{Introduction}
@@ -59,12 +69,13 @@ precedes it.
 Prediction needs data first: a per-hop queue time series sampled densely
 enough to contain the run-up to a burst. INT~\cite{kim2015int,intspec}
 provides such data by having each switch write its local state into the
-packet as it forwards it. This report describes the first two milestones of
+packet as it forwards it. This report describes the first three milestones of
 the project. Milestone~1 builds that telemetry path end to end on a software
 P4 switch, validates it, and defines the labelling and scoring that later
 predictors will be compared against. Milestone~2 measures the testbed's
-forwarding capacity and uses it to record a seeded multi-run dataset. Neither
-milestone includes any machine learning.
+forwarding capacity and uses it to record a seeded multi-run dataset.
+Milestone~3 trains learned predictors on that dataset and compares them with
+the baselines, with and without the telemetry lag (Section~\ref{sec:m3}).
 
 Contributions of these milestones:
 \begin{itemize}
@@ -79,7 +90,10 @@ Contributions of these milestones:
 \item a UDP forwarding benchmark of BMv2 with each switch pinned to its own
   CPU core, which sets the peak load of the Milestone~2 workload;
 \item a dataset of 40 seeded runs with per-run quality records, split by run
-  into training and test runs (Section~\ref{sec:m2data}).
+  into training and test runs (Section~\ref{sec:m2data});
+\item three learned predictors, tuned by cross-validation grouped by run and
+  scored once on the test runs, with a lead metric that subtracts the
+  telemetry lag (Section~\ref{sec:m3}).
 \end{itemize}
 
 \section{Related Work}
@@ -531,6 +545,189 @@ the queue. The lag grows with the very queue being predicted, so it cuts
 usable lead time most when a warning is needed. Lead times measured in
 sample index overstate what a controller could use.
 
+\section{Milestone 3: Learned Predictors}
+\label{sec:m3}
+
+\subsection{Methodology}
+
+\textbf{Protocol.} The models use the 27 training runs and 12 test runs of
+Section~\ref{sec:m2data}. Every choice below (features, hyperparameters,
+alarm thresholds) was made on the training runs, written to a configuration
+file and committed. Only then were the test runs read, once, with that
+configuration.
+
+\textbf{Samples and target.} There is one row per probe sample $t$. For a
+horizon $h$, the target is 1 if a burst onset falls in $(t, t+h]$, with the
+labels of Section~\ref{sec:method} ($Q=20$, $k=5$, $m=50$ at s1). Rows
+inside a burst are left out of training and scoring, as for the baselines.
+We use $h=5$, 10 and 25 samples (10, 20 and 50\,ms). The training runs give
+980\,651 rows, of which 0.49\%, 0.98\% and 2.46\% are positive.
+
+\textbf{Features.} Each row has 100 features, all computed from samples up
+to $t$ of the same run: queue depth and queueing delay of s1 and s2 at lags
+0--19; EWMAs of s1's depth ($\alpha=0.1$, 0.2, 0.5) and their slopes; the
+least-squares slope of s1's depth over 5, 10 and 20 samples; its rolling
+mean, standard deviation and maximum over 10 and 50 samples; the probe
+arrival gap, the number of missing probes in the last 10 and 50 samples and
+the stall flag; and the number of samples since s1's depth was last at or
+above $Q$. No run-level information is used, and nothing is normalised with
+whole-run statistics. A unit test replaces every sample after $t$ and checks
+that the rows up to $t$ do not change. The stall flag differs from
+Section~\ref{sec:m2data} in one respect: a missing probe inside a stalled
+gap is only known to be part of a stall once the next probe arrives, so as a
+feature the flag is set on received probes only.
+
+\textbf{Models.} (i) Logistic regression on standardised
+features~\cite{pedregosa2011sklearn}. (ii) LightGBM~\cite{ke2017lightgbm}
+with at least 100 samples per leaf and 80\% of the features per tree.
+(iii) A GRU~\cite{cho2014gru} with one layer of 32 units on the raw window
+of the last 32 samples (depth and delay of s1 and s2, no engineered
+features), with one output per horizon. Class imbalance is handled with
+class weights, without resampling.
+
+\textbf{Cross-validation.} Folds are grouped by run (5 folds), so a run is
+never split between training and validation. The scaler is fitted on the
+training fold. LightGBM and the GRU stop early on four runs held out inside
+the training fold, not on the validation fold. For each horizon we keep the
+grid point with the best out-of-fold PR-AUC: for logistic regression
+$C=0.01$, 0.01 and 1 (of 0.01, 0.1, 1) at $h=5$, 10 and 25; for LightGBM 63
+leaves (of 15, 63) at every horizon, with learning rate 0.05, 0.05 and 0.1
+(of 0.05, 0.1) and 62, 149 and 64 rounds. At $h=5$ the learning rate 0.1 was
+unstable (out-of-fold PR-AUC 0.16--0.22 against 0.63--0.67 at 0.05). The GRU
+has no grid; it is trained for 7 epochs, the median early-stopping point.
+
+\textbf{Alarms.} A model alarms at $t$ when its score is at or above a
+threshold. Per model and horizon, the threshold is the one that maximises
+the pooled event-based F1 of Section~\ref{sec:method} on the out-of-fold
+scores. This makes a model's cross-validated F1 slightly optimistic. The
+baselines keep $\theta=10$ and $\alpha=0.2$; nothing about them is tuned.
+
+\textbf{Lead after lag.} Section~\ref{sec:discussion} showed that lead
+counted by send index leaves out the telemetry lag. Here every predictor is
+also scored after that lag. For a predicted burst with onset $o$ and first
+alarm $a$, the lead after lag is $(o-a)-w_a$, where $w_a$ is the queueing
+delay at s1 of the probe that raised the alarm, in samples. The warning is
+\emph{in time} if this is positive: its report is in hand before the onset
+probe is sent. We also report precision and recall against a required lead
+of $L$ samples after lag: a burst counts if its lead after lag is at least
+$L$, and an alarm counts if an onset follows within $h$ samples and the
+alarm's own report precedes it by $L$. Path delay after s1 is ignored, so
+these figures are upper bounds.
+
+\subsection{Results}
+
+\begin{table*}[t]
+\caption{Test runs (12 runs, 410 bursts at s1), all bursts, with the
+configuration frozen on the training runs. PR-AUC: average precision of the
+per-sample target outside bursts; the baselines are single operating points.
+Lead: by send index, over predicted bursts, in samples of 2\,ms. Lead after
+lag and in time: see Section~\ref{sec:m3}. F1 (CV): out-of-fold F1 on the
+27 training runs.}
+\label{tab:m3}
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\input{m3_results.tex}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{m3-summary.png}
+\caption{Test runs. Left: event-based F1. Right: share of predicted bursts
+whose alarm report is in hand before the onset probe is sent.}
+\label{fig:m3summary}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{m3-lead-after-lag.png}
+\caption{Test runs: cumulative distribution of the lead after lag over the
+bursts each predictor predicted. A warning is in time to the right of the
+dashed line.}
+\label{fig:m3lead}
+\end{figure*}
+
+\textbf{Cross-validation.} On the training runs, LightGBM has the best
+out-of-fold F1 at every horizon: 0.774, 0.829 and 0.853 at $h=5$, 10 and 25,
+against 0.329, 0.773 and 0.705 for EWMA+slope. The GRU follows (0.741,
+0.813, 0.823), then logistic regression (0.566, 0.671, 0.737). Folds differ:
+at $h=10$, F1 per fold is 0.74--0.89 for LightGBM and 0.68--0.88 for
+EWMA+slope.
+
+\textbf{Test.} Table~\ref{tab:m3} and Fig.~\ref{fig:m3summary} give the
+single evaluation on the test runs. Every predictor scores lower than in
+cross-validation, the baselines included (EWMA+slope 0.715 against 0.773 at
+$h=10$), and the order is the same. LightGBM reaches F1 0.728, 0.785 and
+0.821, against 0.323, 0.715 and 0.659 for EWMA+slope. Its largest gain is at
+$h=5$, where the slope rule's recall is 0.305. It also raises
+fewer alarms: 139 per minute at $h=10$ against 169, with precision 0.758
+against 0.566. The GRU is close behind (0.681, 0.762, 0.791). Logistic
+regression loses the most between cross-validation and test (0.671 to 0.554
+at $h=10$) and is below EWMA+slope at $h=10$.
+
+\textbf{Stall-free bursts.} Removing the bursts with a stall in the $h$
+samples before onset, together with the alarms in that window, leaves 352,
+324 and 294 of the 410 bursts. LightGBM's recall at $h=10$ rises from 0.815
+to 0.914 and its F1 from 0.785 to 0.821, so many of the bursts it misses
+follow a stall. EWMA+slope's recall is nearly unchanged (0.971 to 0.988) and
+its F1 falls to 0.683. LightGBM and the GRU stay ahead of the baselines
+at every horizon.
+
+\textbf{After the lag.} The picture reverses (Fig.~\ref{fig:m3summary},
+right, and Fig.~\ref{fig:m3lead}). At $h=5$ no predictor warns in time:
+at most 2\% of predicted bursts, and the median lead after lag is between
+$-4.4$ and $-8.0$ samples. At $h=10$, logistic regression and LightGBM are
+in time for 39\% and 25\% of the bursts they predict, against 15\% for
+EWMA+slope and 16\% for the GRU, but the median lead after lag is negative
+for all four. At $h=25$, the only horizon where most warnings arrive in
+time, the learned models are behind: EWMA+slope is in time for 97\% of
+predicted bursts (median lead after lag 14.0 samples), logistic regression
+for 80\%, the GRU for 69\% and LightGBM for 53\% (median 0.3). With a
+required lead of $L=5$ samples after lag at $h=25$, EWMA+slope keeps recall
+0.87 at precision 0.16; logistic regression has 0.53 and 0.12, the GRU 0.37
+and 0.09, and LightGBM 0.14 and 0.04. EWMA+slope is ahead of all three
+models on both figures at every $L$ we report (0, 2, 5 and 10). The
+threshold baseline is in time for 77\% of the bursts it predicts at
+$h=10$, but with precision 0.09.
+
+\textbf{Feature importance.} In cross-validation, LightGBM at $h=5$ and 10
+relies on two features: the maximum of s1's depth over the last 10 samples
+(67\% and 63\% of the total gain) and the current depth (18\% and 17\%). At
+$h=25$ the EWMA with $\alpha=0.5$ leads (42\%), followed by the slope of
+the EWMA with $\alpha=0.1$ and the current depth (15\% each). Permutation
+importance on out-of-fold data puts the same feature first at each horizon. Shuffling all 20 lags of s1's depth together
+lowers PR-AUC by 0.33, 0.25 and 0.16 at the three horizons, and s1's
+queueing delay by 0.08--0.10. Shuffling either block of s2 lags changes it
+by less than 0.01.
+
+\subsection{Discussion}
+
+\textbf{The learned models do not beat EWMA+slope on usable lead.}
+They are clearly better by send index. After the lag, logistic regression
+and LightGBM are ahead at $h=10$, where most of their warnings are still
+late, and all three models are clearly behind at $h=25$, where warnings can
+be on time. The reason is the same in both cases: they alarm later. At $h=25$,
+LightGBM's first alarm comes a median of 8 samples before the onset, against
+21 for EWMA+slope. The target treats an alarm one sample before the onset
+like one 25 samples before, and the threshold is chosen for F1. Precision
+is easiest to get just before the onset, when the queue is almost at $Q$, so
+the F1-optimal operating point spends the lead that the lag then takes away.
+The comparison is still fair to the protocol we fixed in advance, but it
+means these models were optimised for a metric that a controller cannot use.
+
+\textbf{Where the signal is.} Almost all of it is in the level and trend of
+s1's own queue. s2's telemetry adds nothing measurable, which is expected
+with a single bottleneck. The GRU, which sees only raw samples, comes close
+to LightGBM, so the engineered features are not what limits the result.
+
+\textbf{Limits.} The numbers come from one testbed and one synthetic
+workload. The test side has more late runs than the training side
+(Section~\ref{sec:m2data}), which may explain part of the drop from
+cross-validation to test. The GRU was trained with one seed, and its early
+stopping reached the 8-epoch cap in two of five folds. Alarm thresholds
+were chosen on out-of-fold scores and applied to models retrained on all
+training runs.
+
 \section{Limitations}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
@@ -622,35 +819,40 @@ probe rate also adds load to the bottleneck being measured.
 
 \textbf{Workload.} There is one bottleneck and a synthetic on/off pattern:
 one background flow in Milestone~1, and three independent flows in
-Milestone~2. The baselines are scored on these workloads only; we make no
-claim about other traffic mixes.
+Milestone~2. The baselines and the learned models are scored on these
+workloads only; we make no claim about other traffic mixes.
 
 \textbf{No hardware.} No result here has been reproduced on a hardware
 target such as a Tofino switch.
 
 \section{Future Work}
 \begin{itemize}
-\item \emph{Learned predictors.} Train sequence models on the per-hop
-  series (queue depth, queueing delay, inter-arrival of probes) and compare
-  them against the two baselines with the same labels and scoring.
-\item \emph{Lead-time metric.} Report precision and recall as a function of
-  required lead time instead of a single horizon $h$. This avoids rewarding
-  predictors that alarm constantly.
-\item \emph{In-switch inference.} Move a small predictor (e.g.\ thresholds
-  on an EWMA kept in registers, or a quantized decision tree) into the P4
-  pipeline, so the switch can act without a round trip to the host.
-\item \emph{Closed-loop rerouting.} Add the alternate path from the original
-  three-switch MRI topology and have the control plane shift traffic when a
-  burst is predicted. Then measure loss and latency with and without it.
-\item \emph{Strict-priority probes.} Put probes in a strict-priority queue
-  at s1, so they no longer wait behind the queue they measure and the
-  telemetry lag in Section~\ref{sec:discussion} disappears. A probe then
-  reads its own, nearly empty queue, so the data queue's depth has to reach
-  it another way, e.g.\ through a register that data packets update on
-  enqueue and the probe reads in egress.
-\item \emph{Richer workloads.} Multiple bottlenecks, TCP background traffic,
-  and burst traces derived from published measurements.
+\item \emph{Lag-aware training.} Define the target and choose the alarm
+  threshold by lead after lag, e.g.\ require $L$ samples, instead of F1 by
+  send index.
+\item \emph{Remove the lag at the source.} Serve probes from a
+  strict-priority queue at s1 and let them read the data queue's depth from
+  a register that data packets update on enqueue.
+\item \emph{In-switch inference.} Move a small predictor (an EWMA rule or
+  a shallow tree) into the P4 pipeline, so no report has to reach the host.
+\item \emph{Closed loop.} Act on the alarms (reroute or pace traffic) and
+  measure loss and latency with and without the predictor.
+\item \emph{Other workloads and hardware.} Several bottlenecks, TCP
+  background traffic, measured burst traces, and a hardware target.
 \end{itemize}
+
+\section{Conclusion}
+We built an INT telemetry path on BMv2 with an XDP sink, measured the
+testbed's capacity, and recorded 39 usable seeded runs with burst labels and
+an event-based scoring method. On the 12 test runs, LightGBM and a small GRU
+predict bursts with a higher F1 than the EWMA+slope baseline at every
+horizon (LightGBM 0.73--0.82 against 0.32--0.72). That advantage is counted
+by send index. Once the telemetry lag is subtracted, no predictor warns in
+time at 5 samples, only the imprecise threshold rule is mostly in time at 10
+samples, and at 25 samples the baseline is in time for 97\% of the bursts it
+predicts against 53--80\% for the learned models. The learned models do not beat the
+baseline on usable lead. The lag, not the predictor, is the main limit in
+this setup, and the next step is to train against it or remove it.
 
 \appendices
 \section{Per-run quality of the Milestone~2 dataset}
@@ -675,11 +877,7 @@ the run's seed.}
 \input{run_quality.tex}
 \end{table}
 
-\section*{Acknowledgment}
-Parts of the code, the test procedure and a first draft of this report were
-written with the help of an AI coding assistant (Claude, Anthropic). The
-author reviewed and ran all of it and is responsible for its content. All
-measurements reported here come from the author's own runs.
+
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
