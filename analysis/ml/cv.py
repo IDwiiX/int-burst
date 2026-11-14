@@ -237,7 +237,7 @@ def summarise(runs, g, folds, freeze):
             gain = pickle.load(fh)['gain']
         imp = {str(h): {'gain': dict(zip(FEATURE_NAMES, (gain[h] / gain[h].sum()).tolist()))}
                for h in HORIZONS}
-        if os.path.exists(cache('perm')):
+        if os.path.exists(cache('perm')) and os.path.getsize(cache('perm')):
             with open(cache('perm'), 'rb') as fh:
                 perm = pickle.load(fh)
             for h in HORIZONS:
@@ -335,8 +335,9 @@ def main():
     if a.perm:
         with open(cache('lgbm'), 'rb') as fh:
             res = pickle.load(fh)
+        perm = permutation(X, y, folds, res)
         with open(cache('perm'), 'wb') as fh:
-            pickle.dump(permutation(X, y, folds, res), fh)
+            pickle.dump(perm, fh)
     if a.summary:
         summarise(runs, g, folds, a.freeze)
 
