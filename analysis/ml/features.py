@@ -20,6 +20,7 @@
 #     SINCE_CAP so it cannot encode the position in the run
 # Time is the probe send index, as in analyze.py: a sample counts as known at
 # its own index. The telemetry lag is handled in the scoring (telemetry_lag.py).
+import json
 import os
 import sys
 from types import SimpleNamespace
@@ -112,6 +113,35 @@ def load(prefix):
             'qt': s1['qtime_us'].to_numpy() / (1000.0 * run['period_ms']),
             'in_burst': run['in_burst'], 'onsets': run['onsets'], 'stall': run['stall'],
             'period_ms': run['period_ms']}
+
+
+def load_part(part, split='data/split.json'):
+    """All runs of one part ('train' or 'test') of the split."""
+    with open(split) as f:
+        return [load(p) for p in json.load(f)[part]]
+
+
+def stack(runs):
+    """Out-of-burst rows of all runs: X, run index per row, {h: target}."""
+    keep = [~r['in_burst'] for r in runs]
+    X = np.concatenate([r['X'][k] for r, k in zip(runs, keep)])
+    g = np.concatenate([np.full(int(k.sum()), i) for i, k in enumerate(keep)])
+    y = {h: np.concatenate([horizon_target(r['onsets'], len(r['q']), h)[k]
+                            for r, k in zip(runs, keep)]) for h in HORIZONS}
+    return X, g, y
+
+
+def unstack(runs, s):
+    """Pooled out-of-burst scores back to one array per run, NaN inside bursts."""
+    out, i = [], 0
+    for r in runs:
+        k = ~r['in_burst']
+        a = np.full(len(k), np.nan)
+        a[k] = s[i:i + int(k.sum())]
+        i += int(k.sum())
+        out.append(a)
+    assert i == len(s)
+    return out
 
 
 if __name__ == '__main__':
