@@ -383,6 +383,13 @@ results, limitations) using numbers from the result files only.
 5. Analysis, freeze, one test evaluation.
 6. Report and README.
 
+## Phase 1 result (2026-11-15, before any Milestone 4 data)
+
+Holt's (alpha, beta), picked per horizon on the 27 Milestone 2 training runs
+to maximise pooled lag-adjusted F1 (`analysis/m4/holt_cv.py`,
+`data/m4-holt-cv.json`): h = 5: (0.7, 0.5); h = 10: (0.5, 0.3); h = 25:
+(0.5, 0.2). These are the values Milestone 4 uses in every cell.
+
 ## Changes after pre-registration
 
 (none)
