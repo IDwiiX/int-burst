@@ -67,6 +67,26 @@ def ewma_alarms(q, Q, h, alpha):
     return (e + h * s >= Q) & (s > 0)
 
 
+def holt(q, alpha, beta):
+    """Holt's linear method: level and trend per sample, starting at level
+    q[0], trend 0. An EWMA lags a steady ramp by (1 - alpha) / alpha samples
+    (4 at alpha = 0.2); the trend term removes that lag."""
+    x = np.asarray(q, dtype=float).tolist()         # plain floats: the loop is ~10x faster
+    lv, tr = x[0], 0.0
+    level, trend = [lv], [tr]
+    for v in x[1:]:
+        nxt = alpha * v + (1 - alpha) * (lv + tr)
+        tr = beta * (nxt - lv) + (1 - beta) * tr
+        lv = nxt
+        level.append(lv)
+        trend.append(tr)
+    return np.array(level), np.array(trend)
+
+
+def holt_alarms(q, Q, h, alpha, beta):
+    level, trend = holt(q, alpha, beta)
+    return (level + h * trend >= Q) & (trend > 0)
+
 def score(alarm, in_burst, onsets, h, dt_ms):
     alarm = alarm & ~in_burst
     at = np.flatnonzero(alarm)

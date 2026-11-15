@@ -7,8 +7,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'analysis'))
-from analyze import (flag_stalls, label_bursts, pool, score, stall_before,  # noqa: E402
-                     sweep_h)
+from analyze import (ewma_alarms, flag_stalls, holt, holt_alarms, label_bursts,  # noqa: E402
+                     pool, score, stall_before, sweep_h)
 
 #            0  1  2  3  4  5  6  7  8  9 10 11 12 13 14 15
 q = np.array([0, 0, 2, 5, 9, 9, 9, 0, 0, 9, 0, 3, 6, 9, 9, 9])
@@ -34,6 +34,24 @@ assert in_burst[4:16].all() and not in_burst[:4].any(), in_burst
 q2 = np.array([9, 9, 9, 0, 9, 9, 9] + [0] * 13 + [9, 9, 9])
 _, onsets, ends = label_bursts(q2, Q=9, k=3, merge=2)
 assert list(onsets) == [0, 20] and list(ends) == [7, 23], (onsets, ends)
+
+# Level + trend (Holt's linear method) against EWMA+slope on a steady ramp of
+# 2 per sample. An EWMA with alpha = 0.2 settles (1 - alpha) / alpha = 4 samples
+# behind the ramp; Holt's level settles on it and its trend on the slope.
+ramp = 2.0 * np.arange(200)
+level, trend = holt(ramp, alpha=0.5, beta=0.3)
+assert abs(level[-1] - ramp[-1]) < 1e-6 and abs(trend[-1] - 2.0) < 1e-6, (level[-1], trend[-1])
+# Alarm when the h-step forecast reaches Q = 301, h = 10: 2t + 20 >= 301 from
+# t = 141 for Holt; the EWMA forecast is 8 lower, so 4 samples later.
+first = lambda a: int(np.flatnonzero(a)[0])
+assert first(holt_alarms(ramp, 301, 10, 0.5, 0.3)) == 141
+assert first(ewma_alarms(ramp, 301, 10, 0.2)) == 145
+# Flat or falling series never alarm (trend must be positive), and the first
+# sample starts at level = q[0], trend = 0.
+assert not holt_alarms(np.full(50, 30.0), 20, 10, 0.5, 0.3).any()
+assert not holt_alarms(100.0 - np.arange(50), 20, 10, 0.5, 0.3).any()
+level, trend = holt(np.array([4.0, 6.0]), alpha=0.5, beta=0.5)
+assert (level[0], trend[0]) == (4.0, 0.0) and (level[1], trend[1]) == (5.0, 0.5), (level, trend)
 
 # Stalls: the arrival gap between consecutive *received* probes at h2 exceeds the
 # expected spacing, (missing seqs + 1) * period, by >= 4 ms. Seqs 5, 6 are
