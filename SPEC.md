@@ -186,3 +186,203 @@ before starting step 1.
   sender (ON lognormal median 100 ms sigma 1.0 in [10 ms, 2 s], OFF Exp(0.5 s),
   rate U(90, 300) per ON). Predicted with analysis/fluid.py (data/fluid/).
 - Dataset: 40 runs x 90 s, seeds 1-40, split by run with split.py (seed 0, 30% test).
+
+---
+
+# Milestone 4: "Sense the wave, not the crowd" (pre-registration, 2026-11-15)
+
+This section was committed before any Milestone 4 code or data. Nothing in it
+changes after the campaign (Phase 4) starts without a dated note under
+"Changes after pre-registration" saying what changed and why.
+
+## Question
+
+In Milestone 2 the probes ride in s1's FIFO, so a probe reporting depth 20
+waits about 13 samples and only 16% of EWMA+slope's predicted bursts were
+warned in time. Milestone 3 showed a better F1 does not fix this. Milestone 4
+tests whether the warning arrives in time when (a) probes stop waiting in the
+congested queue and (b) arrivals are sensed instead of queue depth.
+
+2 x 2 design, same seeds in both campaigns:
+
+| | queue-side signal | arrival-side signal |
+|---|---|---|
+| **FIFO** (probes in the data queue) | cell FQ | cell FA |
+| **prio** (probes in a strict-priority queue) | cell PQ | cell PA |
+
+Every probe carries both signals, so two recording campaigns (FIFO, prio) give
+all four cells. The Milestone 2 test runs are not evaluated again.
+
+## What was verified first (Phase 0, BMv2 1.15.6-0bf80968, p4c 1.2.5.17)
+
+- `--priority-queues N` after `--`; `standard_metadata.priority` picks the
+  queue; the highest value is served first (`simple_switch.h:34`,
+  `queueing.h:574`, `v1model.p4:102-104`).
+- Rate and depth are per priority queue, each queue with its own pacer; there
+  is no port-level limiter (`queueing.h:534, 657-667, 764-767`).
+- `enq_qdepth`, `deq_qdepth`, `deq_timedelta` describe the packet's own
+  priority queue (`simple_switch.cpp:411-413, 660-665`).
+- Registers work in ingress and egress and are writable over Thrift
+  (`v1model.p4:281-345`, `docs/simple_switch.md:931-945`).
+
+## Invariant (corrected)
+
+The original reasoning ("background gets 250 pkt/s in both modes, so data delay
+is comparable") was wrong. What holds: with the prio data queue paced at
+SHAPE_RATE - PROBE_RATE = 250 pkt/s, the backlog in packets of the queue that
+holds data follows the same path in both modes, because it grows at
+(background rate - 250) in each. Delay does not match: it is backlog/750 in
+FIFO and backlog/250 in prio (3x).
+
+Measured on the real switch (500 pkt/s probes + 550 pkt/s data for 150 ms):
+peak depth 45 (FIFO) vs 44 (prio); max data delay 59.6 ms vs 177.5 ms; data
+service during the burst 395 vs 250 pkt/s; probe own delay up to 60.1 ms vs
+median 0.115 ms.
+
+Queue settings (control/shape_queue.sh, s1 port 3, started with 2 queues):
+
+| | queue 0 (data; probes too in FIFO) | queue 1 (probes in prio) | `probe_prio` register |
+|---|---|---|---|
+| MODE=fifo | rate 750, depth 64 | rate 750, depth 64 (unused) | 0 |
+| MODE=prio | rate 250, depth 64 | rate 0 = unlimited, depth 64 | 1 |
+
+The register defaults to 0 (FIFO). After setting it, gen_dataset.sh reads it
+back over Thrift, writes the value read to `.run`, and aborts if it does not
+match MODE. Every `set_queue_*` command is logged into `.run`. Probe-queue
+drops are counted per run from switch registers (expected 0 in prio).
+
+## Ground truth (same labels for all four cells)
+
+Backlog W(t) = depth of the queue that holds data, on s1's clock, resampled to
+a 2 ms grid. FIFO: the probes' own `deq_qdepth` at their `egress_ts`. Prio:
+`last_data_qdepth` at `last_data_ts`. A burst is W >= 20 for >= 10 ms, with
+gaps < 100 ms merged. Deadline = onset time.
+
+(In FIFO the last-data registers go stale once data stops leaving: measured
+833 ms stuck at depth 30. That is why FIFO uses the probes' own depth.)
+
+## Wire format v2
+
+Probe payload: `int_shim {u16 count, u16 version = 2}`, `u32 seq`,
+`u64 send_ns` (sender CLOCK_MONOTONIC), then `count` hop records, newest
+first. MAX_HOPS = 4. Version 0 is the Milestone 1-3 format (u32 seq, 16-byte
+hops); the P4 program adds hops only to version-2 probes, and the XDP sink and
+collector parse both.
+
+Hop record v2, 32 bytes, big-endian, in this order:
+
+| offset | size | field | meaning |
+|---|---|---|---|
+| 0 | 1 | swid | switch id |
+| 1 | 1 | flags | bit 0 = the probe's own queue (1 = priority queue) |
+| 2 | 2 | qdepth | probe's own `deq_qdepth`, packets |
+| 4 | 4 | qtime | probe's own `deq_timedelta`, us |
+| 8 | 4 | egress_ts | probe's `egress_global_timestamp[31:0]`, us |
+| 12 | 4 | ingress_ts | probe's `ingress_global_timestamp[31:0]`, us |
+| 16 | 4 | arr_cnt | non-probe packets that entered ingress toward the probe's egress port, read at the probe's ingress |
+| 20 | 2 | last_data_qdepth | `deq_qdepth` of the last non-probe packet out of this port |
+| 22 | 2 | spare | 0 |
+| 24 | 4 | last_data_qtime | its `deq_timedelta`, us |
+| 28 | 4 | last_data_ts | its `egress_global_timestamp[31:0]`, us |
+
+Total 1+1+2+4+4+4+4+2+2+4+4 = 32 bytes. Narrowed against v1: swid 32 -> 8
+bits, depths 32 -> 16 bits (BMv2 depth is 19 bits; ours is at most 64).
+
+## Clocks and scoring
+
+- BMv2 us timestamps -> collector clock with a per-switch, per-run offset: the
+  minimum of (collector receive time - switch time) over the run, with u32
+  wraparound handled.
+- Samples are probes in send order (2 ms nominal). Alarm time = collector
+  receive time of the probe that raised it. Mininet hosts share one kernel
+  clock, so receive time - `send_ns` is the true one-way delay.
+- One scorer for everything (`telemetry_lag.lag_score`): an alarm counts if
+  its probe was sent outside a burst; it is a true positive only if the next
+  onset is within h after its send time and its report is in hand before that
+  onset. It reports lag-adjusted precision, recall and F1, in-time share
+  (bursts warned in time / bursts with an alarm in the window), and lead after
+  lag in ms.
+
+## Signals and predictors
+
+- Queue-side scalar: W as each probe reports it (FIFO: own `deq_qdepth`;
+  prio: `last_data_qdepth`), plus the matching delay.
+- Arrival-side scalar: virtual backlog V, from consecutive probes' `arr_cnt`
+  and `ingress_ts`: V <- clip(V + arrivals - 250 pkt/s x dt, 0, 64). Plus the
+  arrival rate itself.
+- Predictors in each cell: EWMA+slope (alpha = 0.2 as in Milestones 2-3),
+  Holt's linear method (alpha, beta fixed in Phase 1 on the Milestone 2
+  training runs), LightGBM (Milestone 3's frozen hyperparameters per h,
+  retrained on the Milestone 4 training seeds with that cell's features).
+  A steady-state constant-velocity Kalman filter is an alpha-beta filter,
+  which is Holt's method with trend gain alpha x beta, so it is not run
+  separately.
+- Horizons h = 5, 10, 25 samples; h = 10 (20 ms) is the primary one for the
+  hypothesis verdicts.
+- Alarm thresholds (the level the forecast must reach for the baselines, the
+  score threshold for LightGBM) are chosen per cell and h by GroupKFold by seed
+  on the 20 training seeds to maximise lag-adjusted F1. Everything is then
+  frozen in `analysis/m4/frozen.json`, committed, and evaluated once on the 10
+  test seeds.
+- Pre-registered ablation: arrival-side LightGBM at h = 10 with rate features
+  only (no virtual backlog and nothing derived from it), in both transports,
+  to show whether the gain comes from the rate or from rebuilding the queue.
+
+## Data
+
+- Calibration (Phase 3): two 60 s trials on one seed, one per mode.
+  Acceptance:
+  - prio: probes' own queueing delay has a median under 1 ms while W >= 20;
+  - `last_data_qtime` tracks the data queue (plot for both modes);
+  - the rate computed from `arr_cnt` matches the background sender's log
+    within 5%;
+  - burst counts on the ground truth within +-15% between modes;
+  - at least 85% of onsets matched across modes within 20 ms, aligned on the
+    background sender's start time;
+  - 0 ring-buffer failures, and the Milestone 2 probe-loss rules pass.
+  If a check fails, stop. If counts pass but onsets fail, stop and show it.
+- Campaign (Phase 4): seeds 101-130, 90 s each, both modes: 60 runs.
+- Split by seed: a seed is in train in both modes or in test in both
+  (20 train, 10 test). Milestone 2's exclusion rule (check_csv) applies; if
+  either run of a seed fails, both are excluded.
+
+## Hypotheses (tested, not assumed; verdicts at h = 10 on the test seeds)
+
+- **H1** The priority lane recovers most of the lost lead: with the
+  queue-side signal, in-time share and lag-adjusted F1 are higher in prio (PQ)
+  than in FIFO (FQ) for each predictor, and the in-time share in PQ is at
+  least 50%.
+- **H2** The arrival-side signal warns earlier but with more false alarms:
+  within each transport, the arrival-side cell has a larger median lead after
+  lag and a lower lag-adjusted precision than the queue-side cell.
+- **H3** LightGBM's advantage over the baselines (its lag-adjusted F1 minus
+  the better baseline's) is larger on the arrival-side signal than on the
+  queue-side signal, within each transport.
+- **H4** The arrival-side gain (arrival-side minus queue-side lag-adjusted F1,
+  same predictor) is larger in prio than in FIFO, because in FIFO `arr_cnt` is
+  read at the probe's ingress and then waits in the same queue.
+
+If a hypothesis fails, the report says so plainly.
+
+## Outputs
+
+The 2 x 2 table (lag-adjusted F1, in-time share, median lead after lag in ms,
+alarms per minute), lead-time distributions, one burst plotted in all four
+cells, and a Milestone 4 section in report.tex (motivation, design, invariant,
+results, limitations) using numbers from the result files only.
+
+## Phases
+
+0. Verify BMv2 behaviour and plan (done).
+1. Offline: Holt next to EWMA+slope, cross-validated on the 27 Milestone 2
+   training runs; one lag-adjusted scorer.
+2. Data plane and collector: P4 registers and v2 hops, probe sender, XDP sink,
+   collector, offline tests.
+3. Testbed and calibration (sudo steps run by the user).
+4. Campaign (run by the user).
+5. Analysis, freeze, one test evaluation.
+6. Report and README.
+
+## Changes after pre-registration
+
+(none)
