@@ -73,6 +73,10 @@ def pct(x, q):
 
 
 def load_run(prefix):
+    missing = [e for e in ('.csv', '.run', '.meta', '.bsent', '.sched') if not os.path.exists(prefix + e)]
+    if missing:
+        sys.exit('%s: no %s file; did scripts/gen_dataset.sh finish this trial?'
+                 % (prefix, ', '.join(missing)))
     run, meta, bsent = read_kv(prefix + '.run'), read_kv(prefix + '.meta'), read_kv(prefix + '.bsent')
     df = read_hops(prefix + '.csv')
     g = (df[(df['hop_index'] == 0) & (df['version'] == 2)].sort_values('probe_seq')
