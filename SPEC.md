@@ -392,4 +392,34 @@ to maximise pooled lag-adjusted F1 (`analysis/m4/holt_cv.py`,
 
 ## Changes after pre-registration
 
-(none)
+All dated before the campaign (Phase 4) and before any Milestone 4 data other
+than a 10 s FIFO smoke run (seed 99, not kept).
+
+**2026-11-16, clock offset is bounded, not assumed.** The pre-registered
+offset, min(collector receive time - switch egress time), assumes a zero delay
+from the switch's egress to the sink for the fastest probe. That delay is not
+zero (the smoke run showed a median send-to-sink delay of 3.8 ms with about
+0.3 ms of queueing), so every lead would look better by that floor. Probes now
+carry their send time, which bounds the offset from both sides, per switch and
+per run (offset = collector clock - switch clock):
+
+    max(send_ns - ingress_ts)  <=  offset  <=  min(sink receive time - egress_ts)
+
+Deadlines (onsets on s1's clock) are converted with both ends, and every
+lag-adjusted metric (precision, recall, F1, in-time share, lead after lag) is
+reported at both. The lower end puts the deadlines earliest and is the
+pessimistic one. A hypothesis verdict counts only if it holds at both ends.
+Thresholds are chosen in cross-validation at the lower (pessimistic) end.
+
+**2026-11-16, alarm episodes.** "Alarms per minute" counts alarm samples (one
+per probe whose forecast fires outside a burst), as in Milestones 2 and 3; it
+is kept for comparison. Added next to it: alarm episodes per minute, where
+alarm samples less than 100 ms apart are merged (the rule used for bursts).
+
+**2026-11-16, calibration details.** Calibration seed: 100, the same seed in
+both modes (outside 1-40 and 101-130). check_csv's rule is the same in both
+modes: in prio the probes never meet a full queue, so any probe loss is host
+loss, which is what the 1% rule is for. Added: in prio, probe-queue drops at
+s1 (probe_in - probe_out over the run) must be 0. The calibration summary also
+reports the send-to-sink delay per mode (min, median, p99): in prio that floor
+is the lag that remains.
