@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+# The arithmetic behind the Phase 3 acceptance checks (analysis/m4/calibrate.py).
+#   .venv/bin/python tests/test_m4_calibrate.py
+import os
+import sys
+
+import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'analysis', 'm4'))
+from calibrate import count_diff, match_share, scheduled_packets, slope_through_origin  # noqa: E402
+
+S = 1_000_000_000
+# Background sender's edge log: total rate from each edge on. 0 before the
+# first edge; 200 pkt/s from 1 s, 500 from 2 s, 300 from 2.5 s, 0 from 4 s.
+sched = pd.DataFrame({'t_mono_ns': [1 * S, 2 * S, 5 * S // 2, 4 * S],
+                      'bg_rate': [200.0, 500.0, 300.0, 0.0]})
+assert scheduled_packets(sched, 0, 10 * S) == 200 + 250 + 450
+# A window inside the log: 0.5 s at 200, 0.5 s at 500, 0.25 s at 300.
+assert scheduled_packets(sched, 3 * S // 2, 11 * S // 4) == 100 + 250 + 75
+# Before the first edge and after the last one nothing is scheduled.
+assert scheduled_packets(sched, 0, S // 2) == 0 and scheduled_packets(sched, 5 * S, 6 * S) == 0
+
+# Burst counts within +-15% of the fifo count.
+assert count_diff(20, 23) == 0.15 and count_diff(20, 17) == 0.15 and count_diff(20, 24) == 0.2
+assert count_diff(0, 0) == 0.0 and count_diff(0, 1) == float('inf')
+
+# Onsets matched across modes within 20 ms, as a share of the larger count.
+fifo = [100.0, 500.0, 900.0, 1500.0]
+prio = [112.0, 495.0, 930.0, 1500.0, 2000.0]
+n, share = match_share(fifo, prio, 20.0)
+assert n == 3 and share == 3 / 5, (n, share)
+assert match_share([], [], 20.0) == (0, 1.0)
+# Counts can agree while the onsets do not line up: 4 vs 4, none within 20 ms.
+assert count_diff(4, 4) == 0.0 and match_share(fifo, [x + 50 for x in fifo], 20.0) == (0, 0.0)
+
+# Delay per queued packet: 4 ms in prio (1 / 250 pkt/s).
+assert slope_through_origin([1, 5, 10], [4, 20, 40]) == 4.0
+assert slope_through_origin([], []) is None
+print('ok')
