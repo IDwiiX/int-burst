@@ -2,14 +2,14 @@
 # Timed offline check of p4/int_burst.p4 with real queueing, no root and no
 # Mininet: BMv2's --packet-in mode takes packets over a nanomsg socket, so this
 # script can send them on a schedule. One switch ("s1", out port 3), queues set
-# as control/shape_queue.sh sets them, probes at 500 pkt/s for 1.2 s and one
+# by control/shape_queue.sh itself and counters read by control/s1_state.sh
+# (the scripts the testbed uses), probes at 500 pkt/s for 1.2 s and one
 # data burst of 550 pkt/s from 0.30 to 0.45 s. The backlog then grows at
 # 550 - 250 = 300 pkt/s to about 45 packets in both modes.
 #   fifo  queue 0 at 750 pkt/s holds probes and data
 #   prio  queue 0 at 250 pkt/s holds data; probes take queue 1, unlimited
 # Run from the repo root:  ~/p4dev-python-venv/bin/python tests/p4_timed.py
 import os
-import re
 import statistics
 import struct
 import subprocess
@@ -25,18 +25,26 @@ THRIFT = 9191
 HOP = struct.Struct('!BBHIIIIHHII')
 FIELDS = ('swid', 'flags', 'qdepth', 'qtime', 'egress_ts', 'ingress_ts', 'arr_cnt',
           'last_data_qdepth', 'spare', 'last_data_qtime', 'last_data_ts')
-COUNTERS = ('MyIngress.arr_cnt', 'MyIngress.probe_in', 'MyEgress.data_out', 'MyEgress.probe_out')
 PROBE_PPS, DATA_PPS, T_ON, T_OFF, DUR = 500.0, 550.0, 0.30, 0.45, 1.2
 DRAIN = 250.0                      # SHAPE_RATE - PROBE_RATE
-MODES = {
-    'fifo': 'set_queue_rate 750 3 0\nset_queue_rate 750 3 1\nregister_write MyIngress.probe_prio 0 0\n',
-    'prio': 'set_queue_rate 250 3 0\nset_queue_rate 0 3 1\nregister_write MyIngress.probe_prio 0 1\n',
+SHAPE_RATE, DEPTH = 750, 64
+EXPECT = {   # what shape_queue.sh must send, and the register value it must read back
+    'fifo': (['set_queue_depth 64 3 0', 'set_queue_depth 64 3 1', 'set_queue_rate 750 3 0',
+              'set_queue_rate 750 3 1', 'register_write MyIngress.probe_prio 0 0'], '0'),
+    'prio': (['set_queue_depth 64 3 0', 'set_queue_depth 64 3 1', 'set_queue_rate 250 3 0',
+              'set_queue_rate 0 3 1', 'register_write MyIngress.probe_prio 0 1'], '1'),
 }
 
 
 def cli(cmds):
     return subprocess.run(['scripts/sswitch_cli.sh', '--thrift-port', str(THRIFT)], input=cmds,
                           text=True, check=True, stdout=subprocess.PIPE).stdout
+
+
+def script(path, *args, **env):
+    env = dict(os.environ, THRIFT=str(THRIFT), **env)
+    return subprocess.run([path] + list(args), env=env, text=True, check=True,
+                          stdout=subprocess.PIPE).stdout.strip().split('\n')
 
 
 def frame(dport, payload):
@@ -47,7 +55,8 @@ def frame(dport, payload):
 
 
 def run(mode):
-    """One trial -> (per-probe hop arrays in send order, counters at port 3)."""
+    """One trial -> (per-probe hop lists in send order, state read by the scripts,
+    number of probes back)."""
     addr = 'ipc://' + os.path.join(tempfile.mkdtemp(prefix='p4timed-'), 'bm.ipc')
     sw = subprocess.Popen(['simple_switch', '--packet-in', addr, '--thrift-port', str(THRIFT),
                            '--device-id', '7', JSON, '--', '--priority-queues', '2'],
@@ -55,8 +64,9 @@ def run(mode):
     try:
         time.sleep(1.5)
         cli('table_set_default MyEgress.swid MyEgress.add_hop 1\n'
-            'table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.2.0/24 => 08:00:00:00:02:00 3\n'
-            'set_queue_depth 64 3 0\nset_queue_depth 64 3 1\n' + MODES[mode])
+            'table_add MyIngress.ipv4_lpm MyIngress.ipv4_forward 10.0.2.0/24 => 08:00:00:00:02:00 3\n')
+        shape = script('control/shape_queue.sh', str(SHAPE_RATE), str(DEPTH), MODE=mode,
+                       PROBE_RATE='%d' % PROBE_PPS)
         ev = [(i / PROBE_PPS, 5000, i) for i in range(int(DUR * PROBE_PPS))]
         ev += [(T_ON + i / DATA_PPS, 6000, i) for i in range(int((T_OFF - T_ON) * DATA_PPS))]
         ev.sort()
@@ -91,13 +101,15 @@ def run(mode):
         stop.set()
         th.join()
         sock.close()
-        out = cli(''.join('register_read %s 3\n' % c for c in COUNTERS))
-        regs = dict(zip(COUNTERS, map(int, re.findall(r'\[3\]= (\d+)', out))))
+        state = {'cmds': [x[5:] for x in shape if x.startswith('cmd: ')],
+                 'readback': [x.split('=')[1] for x in shape if x.startswith('probe_prio=')],
+                 'mode': script('control/s1_state.sh', 'mode'),
+                 'counters': dict(x.split('=') for x in script('control/s1_state.sh', 'counters'))}
     finally:
         sw.terminate()
         sw.wait()
     rows = [hops[s] for s in sorted(hops)]
-    return {name: [r[i] for r in rows] for i, name in enumerate(FIELDS)}, regs, len(hops)
+    return {name: [r[i] for r in rows] for i, name in enumerate(FIELDS)}, state, len(hops)
 
 
 def virtual_backlog(arr_cnt, ingress_ts_us):
@@ -125,8 +137,12 @@ def main():
     peak = (DATA_PPS - DRAIN) * (T_OFF - T_ON)          # 45 packets
     res = {}
     for mode in ('fifo', 'prio'):
-        h, regs, got = run(mode)
+        h, state, got = run(mode)
         res[mode] = h
+        cmds, back = EXPECT[mode]
+        check(state['cmds'] == cmds, '%s: shape_queue.sh sent %s' % (mode, '; '.join(state['cmds'])))
+        check(state['readback'] == [back] and state['mode'] == [back],
+              '%s: probe_prio reads back as %s (shape_queue.sh and s1_state.sh)' % (mode, back))
         # The backlog as each mode's ground truth reads it (SPEC.md).
         w = h['qdepth'] if mode == 'fifo' else h['last_data_qdepth']
         v = virtual_backlog(h['arr_cnt'], h['ingress_ts'])
@@ -139,9 +155,9 @@ def main():
               % (mode, got, max(w), max(v), rate, statistics.median(h['qtime']) / 1e3,
                  max(h['qtime']) / 1e3, max(h['last_data_qtime']) / 1e3))
         check(got == n_probes, '%s: all %d probes come back with one hop' % (mode, n_probes))
-        check(regs == {'MyIngress.arr_cnt': n_data, 'MyIngress.probe_in': n_probes,
-                       'MyEgress.data_out': n_data, 'MyEgress.probe_out': n_probes},
-              '%s: counters show no queue drops: %s' % (mode, regs))
+        check(state['counters'] == {'data_in': str(n_data), 'probe_in': str(n_probes),
+                                    'data_out': str(n_data), 'probe_out': str(n_probes)},
+              '%s: s1_state.sh counters show no queue drops: %s' % (mode, state['counters']))
         check(all(x == (mode == 'prio') for x in h['flags']), '%s: flags = %d on every probe'
               % (mode, mode == 'prio'))
         check(abs(max(w) - peak) <= 6, '%s: backlog peaks at %d, expected about %.0f'
