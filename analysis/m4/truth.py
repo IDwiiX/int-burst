@@ -92,15 +92,22 @@ def truth(g, mode=None):
             'onsets_us': grid[onsets], 'ends_us': grid[0] + GRID_US * ends}
 
 
-def match_onsets(a, b, tol):
-    """Number of one-to-one pairs (x in a, y in b) with |x - y| <= tol; a, b ascending."""
-    i = j = n = 0
+def matched_pairs(a, b, tol):
+    """One-to-one pairs (i, j) with |a[i] - b[j]| <= tol; a, b ascending."""
+    i = j = 0
+    pairs = []
     while i < len(a) and j < len(b):
         d = a[i] - b[j]
         if abs(d) <= tol:
-            n, i, j = n + 1, i + 1, j + 1
+            pairs.append((i, j))
+            i, j = i + 1, j + 1
         elif d < 0:
             i += 1
         else:
             j += 1
-    return n
+    return pairs
+
+
+def match_onsets(a, b, tol):
+    """Number of one-to-one pairs (x in a, y in b) with |x - y| <= tol; a, b ascending."""
+    return len(matched_pairs(a, b, tol))

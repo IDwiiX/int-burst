@@ -76,6 +76,19 @@
   "last_data_qtime_corr_at_arrival": 0.9995499246241633
  },
  "cross": {
+  "matched_fifo_minus_prio_ms": {
+   "median": -2.2964450000008583,
+   "min": -18.29644499999995,
+   "max": 7.703555000000051
+  },
+  "unmatched_fifo_ms": [
+   18617.647994,
+   21987.647994
+  ],
+  "unmatched_prio_ms": [
+   18653.944439,
+   22021.944439
+  ],
   "matched": 30,
   "match_share": 0.9375,
   "count_diff": 0.0,

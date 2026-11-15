@@ -9,7 +9,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis', 'm4'))
-from truth import (U32, backlog_samples, match_onsets, mode_of, offset_bounds,  # noqa: E402
+from truth import (U32, backlog_samples, match_onsets, matched_pairs, mode_of, offset_bounds,  # noqa: E402
                    switch_times, truth, unwrap_u32)
 
 # u32 microsecond timestamps wrap after 71.6 minutes: shorter than the campaign.
@@ -97,4 +97,6 @@ assert list(tr2['onsets_us']) == list(tr['onsets_us']) and len(tr2['grid_us']) =
 # Onsets matched one to one within a tolerance (ms here).
 assert match_onsets([100, 500, 900], [108, 530, 895, 1200], tol=20) == 2
 assert match_onsets([100, 110], [105], tol=20) == 1 and match_onsets([], [5], tol=20) == 0
+# The pairs themselves, as indices into the two lists.
+assert matched_pairs([100, 500, 900], [108, 530, 895, 1200], tol=20) == [(0, 0), (2, 2)]
 print('ok')

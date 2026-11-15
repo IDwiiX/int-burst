@@ -9,7 +9,8 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis', 'm4'))
-from calibrate import backlog_at, count_diff, match_share, scheduled_packets, slope_through_origin  # noqa: E402
+from calibrate import (backlog_at, count_diff, match_share, onset_differences,  # noqa: E402
+                       scheduled_packets, slope_through_origin)
 
 S = 1_000_000_000
 # Background sender's edge log: total rate from each edge on. 0 before the
@@ -32,6 +33,12 @@ prio = [112.0, 495.0, 930.0, 1500.0, 2000.0]
 n, share = match_share(fifo, prio, 20.0)
 assert n == 3 and share == 3 / 5, (n, share)
 assert match_share([], [], 20.0) == (0, 1.0)
+# How far apart the matched onsets are (fifo - prio), and which ones found no partner.
+od = onset_differences(fifo, prio, 20.0)
+assert od == {'matched_fifo_minus_prio_ms': {'median': 0.0, 'min': -12.0, 'max': 5.0},
+              'unmatched_fifo_ms': [900.0], 'unmatched_prio_ms': [930.0, 2000.0]}, od
+assert onset_differences([], [7.0], 20.0) == {'matched_fifo_minus_prio_ms': None,
+                                              'unmatched_fifo_ms': [], 'unmatched_prio_ms': [7.0]}
 # Counts can agree while the onsets do not line up: 4 vs 4, none within 20 ms.
 assert count_diff(4, 4) == 0.0 and match_share(fifo, [x + 50 for x in fifo], 20.0) == (0, 0.0)
 

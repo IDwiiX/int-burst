@@ -36,9 +36,11 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 from check_csv import read_kv  # noqa: E402
 from hops import read_hops  # noqa: E402
-from truth import GRID_US, Q, U32, match_onsets, mode_of, offset_bounds, switch_times, truth  # noqa: E402
+from truth import (GRID_US, Q, U32, match_onsets, matched_pairs, mode_of, offset_bounds,  # noqa: E402
+                   switch_times, truth)
 
 TOL_MS, MIN_MATCH, MAX_COUNT_DIFF, MAX_RATE_ERR, MAX_PROBE_MS = 20.0, 0.85, 0.15, 0.05, 1.0
+MODES = ('fifo', 'prio')
 FRESH_US = 20000                # a last_data register read within 20 ms of its write
 BLUE, ORANGE, GRID, INK, MUTED = '#2a78d6', '#eb6834', '#e1e0d9', '#0b0b0b', '#898781'
 
@@ -68,6 +70,17 @@ def match_share(a_ms, b_ms, tol_ms):
     n = match_onsets(a_ms, b_ms, tol_ms)
     big = max(len(a_ms), len(b_ms))
     return n, (n / big if big else 1.0)
+
+
+def onset_differences(fifo_ms, prio_ms, tol_ms):
+    """Matched onsets: fifo - prio (median, min, max); and the onsets left without a partner."""
+    pairs = matched_pairs(fifo_ms, prio_ms, tol_ms)
+    d = [float(fifo_ms[i] - prio_ms[j]) for i, j in pairs]
+    used_f, used_p = {i for i, _ in pairs}, {j for _, j in pairs}
+    return {'matched_fifo_minus_prio_ms': ({'median': float(np.median(d)), 'min': min(d), 'max': max(d)}
+                                           if d else None),
+            'unmatched_fifo_ms': [float(x) for i, x in enumerate(fifo_ms) if i not in used_f],
+            'unmatched_prio_ms': [float(x) for j, x in enumerate(prio_ms) if j not in used_p]}
 
 
 def backlog_at(grid_us, W, t_us):
@@ -182,8 +195,9 @@ def evaluate(f, p):
     out.append(('recording', rec, 'rb_fail fifo %d prio %d; check_csv fifo %s prio %s; '
                 'prio probe-queue drops at s1: %s' % (fs['rb_fail'], ps['rb_fail'], fs['check_csv'],
                                                       ps['check_csv'], ps['s1_probe_queue_drops'])))
-    return out, {'matched': n, 'match_share': share, 'count_diff': d,
-                 'counts_pass_onsets_fail': bool(counts_ok and share < MIN_MATCH)}
+    return out, dict(onset_differences(f['onsets_ms'], p['onsets_ms'], TOL_MS),
+                     matched=n, match_share=share, count_diff=d,
+                     counts_pass_onsets_fail=bool(counts_ok and share < MIN_MATCH))
 
 
 def plot(f, p, path, window):
@@ -259,6 +273,13 @@ def main():
                   % (s['data_service_pps'], s['expected_ms_per_packet'],
                      s['last_data_qtime_ms_per_packet_at_arrival'], cor('last_data_qtime_corr_at_arrival'),
                      s['last_data_qtime_ms_per_packet'], cor('last_data_qtime_corr')))
+    md = extra['matched_fifo_minus_prio_ms']
+    if md:
+        print('matched onsets, fifo - prio: median %+.1f ms (%+.1f to %+.1f)' % (md['median'], md['min'], md['max']))
+    for mode in MODES:
+        if extra['unmatched_%s_ms' % mode]:
+            print('unmatched %s onsets at %s s' % (mode, ', '.join(
+                '%.3f' % (x / 1e3) for x in extra['unmatched_%s_ms' % mode])))
     plot(f, p, a.out + '.png', a.window)
     res = {'fifo': f['stats'], 'prio': p['stats'], 'cross': extra,
            'checks': [{'check': n, 'pass': bool(ok), 'detail': d} for n, ok, d in checks],
