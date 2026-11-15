@@ -1,14 +1,21 @@
 #!/bin/bash
 # Generate N seeded runs end to end: collector (h2) + sink (h22) + on/off UDP
 # background (h11) + INT probes (h1). Mininet must be up (make run).
-#   sudo scripts/gen_dataset.sh N [FIRST_SEED]
+#   sudo [MODE=fifo|prio] scripts/gen_dataset.sh N [FIRST_SEED]
 #   sudo DUR=30 PREFIX=try scripts/gen_dataset.sh 1        # quick trial
+# MODE (default fifo) picks the probe transport (control/shape_queue.sh):
+#   fifo  probes share s1's queue with the data, port at SHAPE_RATE
+#   prio  probes take a strict-priority queue, data paced at SHAPE_RATE - PROBE_RATE
+# Before every run the switch's probe_prio register is read back over Thrift
+# and written to .run; if it does not match MODE the script aborts (exit 3).
 # Run i uses seed FIRST_SEED+i-1 (default 1) for its burst schedule and is
 # written as data/<PREFIX><seed, 3 digits>.* (default data/ds001.*):
 #   .csv .meta     collector (.collector.log has its stderr: attach mode, counters)
 #   .sent          probe sender      .sched .bsent   background sender
 #   .recv .rxb     background sink   .check          check_csv.py output
-#   .run           key=value record: seed, rates, CPUs, git commit, check_csv=pass|fail
+#   .run           key=value record: seed, mode, queue commands, rates, CPUs, s1's
+#                  packet counters and queue drops, git commit, check_csv=pass|fail
+# In prio a run also fails if s1 dropped any probe at its queue (probe_in - probe_out).
 # Existing runs are skipped unless OVERWRITE=1. A failed run is recorded and
 # the next one starts; analysis/split.py excludes runs without check_csv=pass.
 #
@@ -36,6 +43,12 @@ if [ -n "$missing" ]; then
     exit 2
 fi
 DUR=${DUR:-60}
+MODE=${MODE:-fifo}
+case "$MODE" in
+fifo) want_prio=0 ;;
+prio) want_prio=1 ;;
+*) echo "gen_dataset.sh: MODE must be fifo or prio, not '$MODE'" >&2; exit 2 ;;
+esac
 PREFIX=${PREFIX:-ds}
 OUT=${OUT:-data}
 # Physical cores (lscpu -e): 0 = CPUs 0,1; 1 = 2,3 (s1); 2 = 4,5 (s2); 3 = 6,7.
@@ -53,7 +66,10 @@ VPY=${VPY:-.venv/bin/python}      # check_csv.py: pandas
 [ -x "$VPY" ] || { echo "gen_dataset.sh: $VPY missing, run make venv" >&2; exit 2; }
 mkdir -p "$OUT"
 
-control/shape_queue.sh "$SHAPE_RATE" "$DEPTH"
+# Every queue command goes into each .run as sent.
+shape_out=$(MODE="$MODE" PROBE_RATE="$PROBE_RATE" control/shape_queue.sh "$SHAPE_RATE" "$DEPTH")
+echo "$shape_out"
+queue_cmds=$(sed -n 's/^cmd: //p' <<<"$shape_out" | paste -sd'|' | sed 's/|/; /g')
 git_commit=$(git -c safe.directory="$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)
 git_dirty=$(git -c safe.directory="$REPO" diff --quiet HEAD 2>/dev/null && echo 0 || echo 1)
 sw_cpus() {   # affinity of the BMv2 with this device id, as taskset reports it
@@ -61,6 +77,15 @@ sw_cpus() {   # affinity of the BMv2 with this device id, as taskset reports it
     pid=$(pgrep -f "^simple_switch_grpc.*--device-id $1 " | head -1) || true
     if [ -n "$pid" ]; then taskset -cp "$pid" | awk '{print $NF}'; else echo none; fi
 }
+
+# s1's counters at the bottleneck port into the named associative array.
+read_counters() {
+    local -n into=$1
+    local k v out
+    out=$(control/s1_state.sh counters) || return 1
+    while IFS='=' read -r k v; do into[$k]=$v; done <<<"$out"
+}
+delta() { echo $(( ($2 - $1) & 0xFFFFFFFF )); }     # u32 counters wrap
 
 PIDS=()
 stop_all() {
@@ -72,8 +97,23 @@ trap 'echo "interrupted, stopping run processes" >&2; stop_all; exit 130' INT TE
 
 # One run. No set -e in here (bash ignores it inside "if f"), so every step is checked.
 run_one() {
-    local name=$1 seed=$2 base=$OUT/$1 fail="" cpid spid bpid
+    local name=$1 seed=$2 base=$OUT/$1 fail="" cpid spid bpid prio_read
+    local -A c0=() c1=()
     rm -f "$base".{csv,meta,collector.log,sent,sched,bsent,recv,rxb,check,run}
+
+    # The transport actually set in the switch, read back, not assumed.
+    prio_read=$(control/s1_state.sh mode) || prio_read=unreadable
+    if [ "$prio_read" != "$want_prio" ]; then
+        printf 'run=%s\nseed=%s\nmode=%s\nprobe_prio_readback=%s\nqueue_cmds=%s\ncheck_csv=fail\naborted=mode_mismatch\n' \
+            "$name" "$seed" "$MODE" "$prio_read" "$queue_cmds" >"$base.run"
+        [ -z "${SUDO_USER:-}" ] || chown "$SUDO_USER": "$base.run" 2>/dev/null || true
+        echo "gen_dataset.sh: s1 probe_prio reads back as $prio_read but MODE=$MODE needs $want_prio; aborting" >&2
+        exit 3
+    fi
+    if ! read_counters c0; then
+        echo "$name: could not read s1's counters" >&2
+        return 1
+    fi
 
     $INNS h2 taskset -c "$COLLECTOR_CPUS" build/collector -i eth0 -o "$base.csv" \
         2>"$base.collector.log" &
@@ -113,6 +153,32 @@ run_one() {
     wait "$spid" 2>/dev/null || true
     PIDS=()
 
+    # Packets into and out of s1's queues during this run. The queues are empty
+    # before and after, so in - out is what a full queue dropped.
+    local probe_in=unknown probe_out=unknown data_in=unknown data_out=unknown
+    local probe_drops=unknown data_drops=unknown drops_check=na
+    if read_counters c1; then
+        probe_in=$(delta "${c0[probe_in]}" "${c1[probe_in]}")
+        probe_out=$(delta "${c0[probe_out]}" "${c1[probe_out]}")
+        data_in=$(delta "${c0[data_in]}" "${c1[data_in]}")
+        data_out=$(delta "${c0[data_out]}" "${c1[data_out]}")
+        probe_drops=$(delta "$probe_out" "$probe_in")
+        data_drops=$(delta "$data_out" "$data_in")
+    else
+        echo "$name: could not read s1's counters after the run" >&2
+        fail=1
+    fi
+    # prio: the probe queue must never drop. (fifo drops probes when the shared queue is full.)
+    if [ "$MODE" = prio ]; then
+        if [ "$probe_drops" = 0 ]; then
+            drops_check=pass
+        else
+            drops_check=fail
+            echo "$name: s1 dropped $probe_drops probes at its queue in prio mode" >&2
+            fail=1
+        fi
+    fi
+
     local check=fail
     # check_csv: probe loss at a non-full queue <= 1%, total probe loss <= 10%.
     if [ -z "$fail" ] && "$VPY" analysis/check_csv.py "$base" --depth "$DEPTH" \
@@ -130,6 +196,9 @@ run_one() {
     cat >"$base.run" <<EOF
 run=$name
 seed=$seed
+mode=$MODE
+probe_prio_readback=$prio_read
+queue_cmds=$queue_cmds
 probe_rate=$PROBE_RATE
 shape_rate=$SHAPE_RATE
 depth=$DEPTH
@@ -154,6 +223,13 @@ t_end_real=$(date -Is)
 probe_loss=${probe_loss:-unknown}
 probe_loss_not_full=${probe_loss_nf:-unknown}
 bg_loss=$bg_loss
+s1_probe_in=$probe_in
+s1_probe_out=$probe_out
+s1_probe_queue_drops=$probe_drops
+s1_data_in=$data_in
+s1_data_out=$data_out
+s1_data_queue_drops=$data_drops
+probe_queue_drops_check=$drops_check
 check_csv=$check
 EOF
     if [ -n "${SUDO_USER:-}" ]; then
@@ -162,7 +238,7 @@ EOF
     [ "$check" = pass ]
 }
 
-echo "$N runs of ${DUR}s (~$(( N * (DUR + 6) / 60 )) min): probes $PROBE_RATE pps;" \
+echo "$N runs of ${DUR}s (~$(( N * (DUR + 8) / 60 )) min), mode $MODE: probes $PROBE_RATE pps;" \
      "background $BG_FLOWS flows, rate U($BG_RATE_MIN, $BG_RATE_MAX) pps per ON," \
      "ON lognormal(median $ON_MEDIAN s, sigma $ON_SIGMA) in [$ON_MIN, $ON_MAX] s," \
      "OFF Exp($OFF_MEAN s); s1 port 3 at $SHAPE_RATE pps depth $DEPTH"
