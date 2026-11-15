@@ -8,6 +8,9 @@
 # 550 - 250 = 300 pkt/s to about 45 packets in both modes.
 #   fifo  queue 0 at 750 pkt/s holds probes and data
 #   prio  queue 0 at 250 pkt/s holds data; probes take queue 1, unlimited
+# This is a real-time test: run it on an otherwise idle machine. If BMv2 or the
+# sender is starved of CPU the switch stalls and most checks fail together
+# (seen with six busy loops running, and once right after the ML tests).
 # Run from the repo root:  ~/p4dev-python-venv/bin/python tests/p4_timed.py
 import os
 import statistics
