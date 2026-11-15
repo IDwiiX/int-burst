@@ -390,6 +390,27 @@ to maximise pooled lag-adjusted F1 (`analysis/m4/holt_cv.py`,
 `data/m4-holt-cv.json`): h = 5: (0.7, 0.5); h = 10: (0.5, 0.3); h = 25:
 (0.5, 0.2). These are the values Milestone 4 uses in every cell.
 
+## Phase 3 result (2026-11-16, calibration, before the campaign)
+
+Two 60 s trials, seed 100, one per transport (`data/cal-fifo-100.*`,
+`data/cal-prio-100.*`; `analysis/m4/calibrate.py`, `data/m4-calibration.json`
+and `.png`). All six acceptance checks pass:
+
+- mode: the register read back and the hop flags match in both trials;
+- probe lane: in prio the probes' own queueing delay has a median of 0.122 ms
+  while the backlog is >= 20 (52.7 ms in fifo);
+- arrivals: `arr_cnt` is 1.6% above the sender's log in both modes (limit 5%);
+- bursts: 32 in each mode; 30 of 32 onsets match within 20 ms (94%, limit 85%);
+- recording: no ring-buffer failures, check_csv passes, no probe dropped at
+  s1's queue in prio.
+
+Reported without a verdict: send-to-sink delay min / median / p99 of 2.605 /
+5.829 / 90.051 ms in fifo and 2.519 / 4.229 / 8.586 ms in prio; the clock
+offset bounds are 1.80 and 1.82 ms apart; the data's delay per packet of
+backlog met on arrival is 1.36 ms in fifo (1/750 pkt/s = 1.33) and 4.08 ms in
+prio (1/250 pkt/s = 4.00). s1 dropped 374 data packets and 279 probes in fifo
+(653 together) and 647 data packets and no probe in prio.
+
 ## Changes after pre-registration
 
 All dated before the campaign (Phase 4) and before any Milestone 4 data other
@@ -423,3 +444,31 @@ loss, which is what the 1% rule is for. Added: in prio, probe-queue drops at
 s1 (probe_in - probe_out over the run) must be 0. The calibration summary also
 reports the send-to-sink delay per mode (min, median, p99): in prio that floor
 is the lag that remains.
+
+The notes below are dated after the two calibration trials (seed 100) and
+before the campaign.
+
+**2026-11-16, the split is drawn before the campaign.** The pre-registration
+says 20 training and 10 test seeds but not how they are drawn. Rule
+(`analysis/m4/seed_split.py`): shuffle seeds 101-130 with Python's
+`random.Random(0)`, the first 10 are test, as in Milestone 2. That gives the
+test seeds 101, 104, 106, 108, 111, 115, 118, 119, 127, 130; the other 20 are
+training seeds. The assignment depends on nothing but the seed list. A seed
+whose fifo or prio run is missing, was recorded in the wrong mode or fails
+check_csv is excluded in both modes and leaves its side; nothing is redrawn.
+
+**2026-11-16, campaign order.** `scripts/m4_campaign.sh` records the two runs
+of a seed back to back, fifo first for odd seeds and prio first for even
+seeds, so that slow drift of the machine over the campaign does not line up
+with the transport.
+
+**2026-11-16, onset times differ a little between the transports.** In the
+calibration the matched onsets are a median of 2.3 ms earlier in fifo than in
+prio (from 18.3 ms earlier to 7.7 ms later), and the two unmatched onsets are
+the same two bursts, 34 and 36 ms earlier in fifo. The two ground truths are
+not sampled alike: in fifo the backlog is read by every probe and includes the
+queued probes, in prio it is written by every departing data packet (one per
+4 ms while there is a backlog). Each cell is still scored against the onsets
+of its own run, as pre-registered. Added to the outputs, without a verdict
+rule: the paired onset difference fifo - prio over the campaign seeds, so the
+lead differences behind H1 and H4 can be read against it.
