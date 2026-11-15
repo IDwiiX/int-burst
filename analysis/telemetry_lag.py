@@ -11,8 +11,10 @@
 #   and lead_after_lag = index lead - qtime(first alarm), i.e. how long before
 #   the onset probe is sent the alarm probe's report can be in hand. Path delay
 #   after s1 is ignored, so this is an upper bound.
-# lag_counts() and lag_summary() do the same for any alarm series (Milestone 3)
-# and add precision and recall against a required lead after lag, L samples.
+# lag_score() is the one lag-adjusted scorer: an alarm is a true positive only
+# if its report is in hand before the deadline. lag_counts() / lag_summary()
+# (sample units, Milestone 3) and lag_report() (Milestone 4: lag-adjusted
+# precision, recall and F1, in-time share, lead after lag in ms) all use it.
 import argparse
 import json
 import os
@@ -26,46 +28,92 @@ sys.path.insert(0, HERE)
 from analyze import ewma_alarms, label_bursts, load_series, nominal_period_ms  # noqa: E402
 
 
-def first_alarm_leads(alarm, onsets, qtime_samples, h):
-    """Per predicted onset o: (o, first alarm a in [o-h, o), o-a, qtime[a], o-a-qtime[a])."""
-    out = []
-    for o in onsets:
-        lo = max(0, o - h)
-        w = np.flatnonzero(alarm[lo:o])
-        if len(w):
-            a = lo + int(w[0])
-            q = float(qtime_samples[a])
-            out.append((int(o), a, int(o - a), q, float(o - a - q)))
-    return out
-
-
 def in_time(lead_after_lag, L):
-    """Required lead L samples after lag; L = 0 means strictly before the onset
-    probe is sent."""
+    """Required lead L after lag; L = 0 means strictly before the deadline."""
     x = np.asarray(lead_after_lag, dtype=float)
     return x > 0 if L == 0 else x >= L
 
 
+def lag_score(sent, lag, onsets, h, required=(0,)):
+    """The lag-adjusted scorer; everything else in this file and in Milestones
+    3 and 4 goes through it. All times share one unit (samples or ms).
+      sent[j]  when alarm j's probe was sent, ascending; alarms whose probe was
+               sent inside a burst are already removed
+      lag[j]   how long that probe's report took to be in hand
+      onsets   burst onset times, ascending: the deadlines
+      h        horizon
+    An alarm is a send-index true positive if the next onset after it is at
+    most h away, and a lag-adjusted one only if its report is also in hand
+    before that onset: lead after lag = (onset - sent) - lag > 0, or >= L for a
+    required lead L. A burst is predicted if an alarm was sent in [onset-h,
+    onset); it goes by the first such alarm, which is also the first report in
+    hand because probes do not overtake each other.
+    Returns counts that lag_summary() and lag_report() pool over runs."""
+    sent = np.asarray(sent, dtype=float)
+    lag = np.asarray(lag, dtype=float)
+    onsets = np.asarray(onsets, dtype=float)
+    nxt = np.searchsorted(onsets, sent, side='right')       # next onset strictly after
+    ok = nxt < len(onsets)
+    lead = onsets[nxt[ok]] - sent[ok]
+    tp = lead <= h
+    a_after = (lead - lag[ok])[tp]
+    first, b_lead, b_after = [], [], []
+    for o in onsets:
+        j = int(np.searchsorted(sent, o - h, side='left'))
+        if j < len(sent) and sent[j] < o:
+            first.append(j)
+            b_lead.append(float(o - sent[j]))
+            b_after.append(float(o - sent[j] - lag[j]))
+    return {'bursts': len(onsets), 'alarms': len(sent), 'predicted': len(first),
+            'tp_alarms': int(tp.sum()), 'first_alarm': first, 'lead': b_lead,
+            'lead_after_lag': b_after,
+            'bursts_in_time': {L: int(in_time(b_after, L).sum()) for L in required},
+            'alarms_in_time': {L: int(in_time(a_after, L).sum()) for L in required}}
+
+
+def _f1(p, r):
+    return None if p is None or r is None else (0.0 if p + r == 0 else 2 * p * r / (p + r))
+
+
+def lag_report(counts, unit_ms):
+    """Pool lag_score() counts over runs into the reported metrics. unit_ms: ms
+    per time unit of the scores (the probe period for sample units, 1 for ms)."""
+    tot = {k: sum(c[k] for c in counts) for k in ('bursts', 'alarms', 'predicted', 'tp_alarms')}
+    div = lambda a, b: a / b if b else None
+    in_alarms = sum(c['alarms_in_time'][0] for c in counts)
+    in_bursts = sum(c['bursts_in_time'][0] for c in counts)
+    p, r = div(tot['tp_alarms'], tot['alarms']), div(tot['predicted'], tot['bursts'])
+    lp, lr = div(in_alarms, tot['alarms']), div(in_bursts, tot['bursts'])
+    ms = lambda key: stats([x * unit_ms for c in counts for x in c[key]])
+    return dict(tot, precision=p, recall=r, f1=_f1(p, r),
+                lag_precision=lp, lag_recall=lr, lag_f1=_f1(lp, lr),
+                bursts_in_time=in_bursts, in_time_share=div(in_bursts, tot['predicted']),
+                lead_ms=ms('lead'), lead_after_lag_ms=ms('lead_after_lag'))
+
+
+def first_alarm_leads(alarm, onsets, qtime_samples, h):
+    """Per predicted onset o: (o, first alarm a in [o-h, o), o-a, qtime[a], o-a-qtime[a]).
+    Sample units; the lag of a probe is its own queueing delay at s1."""
+    at = np.flatnonzero(alarm)
+    qt = np.asarray(qtime_samples, dtype=float)[at]
+    onsets = np.asarray(onsets, dtype=int)
+    c = lag_score(at, qt, onsets, h)
+    hit = [o for o in onsets if np.any((at >= o - h) & (at < o))]
+    return [(int(o), int(at[j]), int(o - at[j]), float(qt[j]), x)
+            for o, j, x in zip(hit, c['first_alarm'], c['lead_after_lag'])]
+
+
 def lag_counts(alarm, onsets, qtime_samples, h, required=(0, 2, 5, 10)):
-    """Poolable counts for one run and any boolean alarm series (in-burst samples
-    already cleared). The s1 queue is FIFO, so the first alarm in [o-h, o) is
-    also the first whose report is in hand.
+    """lag_score() for a boolean alarm series in sample units (in-burst samples
+    already cleared), with a probe's queueing delay at s1 as its lag: an upper
+    bound, the path after s1 is ignored (Milestones 2 and 3).
     bursts_in_time[L]: bursts whose first alarm leaves a lead after lag of L.
     alarms_in_time[L]: alarms followed by an onset within h that their own
     report precedes by L."""
-    alarm = np.asarray(alarm, dtype=bool)
-    onsets = np.asarray(onsets, dtype=int)
-    leads = first_alarm_leads(alarm, onsets, qtime_samples, h)
-    after = np.array([x[4] for x in leads])
-    at = np.flatnonzero(alarm)
-    nxt = np.searchsorted(onsets, at, side='right')
-    ok = nxt < len(onsets)
-    idx = onsets[nxt[ok]] - at[ok]
-    a_after = (idx - np.asarray(qtime_samples, dtype=float)[at[ok]])[idx <= h]
-    return {'bursts': len(onsets), 'predicted': len(leads), 'alarms': len(at),
-            'index_lead': [x[2] for x in leads], 'lead_after_lag': [x[4] for x in leads],
-            'bursts_in_time': {L: int(in_time(after, L).sum()) for L in required},
-            'alarms_in_time': {L: int(in_time(a_after, L).sum()) for L in required}}
+    at = np.flatnonzero(np.asarray(alarm, dtype=bool))
+    c = lag_score(at, np.asarray(qtime_samples, dtype=float)[at], np.asarray(onsets, dtype=int),
+                  h, required)
+    return dict(c, index_lead=[int(x) for x in c['lead']])
 
 
 def lag_summary(counts):

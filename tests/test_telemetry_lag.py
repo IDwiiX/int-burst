@@ -7,7 +7,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'analysis'))
-from telemetry_lag import first_alarm_leads, lag_counts, lag_summary  # noqa: E402
+from telemetry_lag import (first_alarm_leads, lag_counts, lag_report, lag_score,  # noqa: E402
+                           lag_summary)
 
 # Onset at 20; alarms (outside bursts) at 13 and 15; h = 10 -> first alarm 13,
 # index lead 7. The alarm probe waited 4.5 samples in the queue, so it is
@@ -50,4 +51,34 @@ assert s['lead_after_lag_samples']['median'] == 0.75, s
 e = lag_summary([lag_counts(np.zeros(50, dtype=bool), np.array([20]), qt, h=10)])
 assert e['predicted'] == 0 and e['share_predicted_in_time'] is None
 assert e['share_bursts_in_time'] == 0.0 and e['by_required_lead'][0]['precision'] is None
+
+# lag_score is the one scorer behind all of the above. It takes times in any one
+# unit: when each alarm's probe was sent, how long its report took, the onsets
+# (the deadlines) and the horizon. Same case as above in ms (2 ms per sample).
+sent = np.array([13, 15, 25, 33, 38]) * 2.0
+lag = np.array([4.5, 1, 0, 8, 1]) * 2.0
+k = lag_score(sent, lag, np.array([20, 40]) * 2.0, h=20.0, required=(0, 4, 10))
+assert (k['bursts'], k['alarms'], k['predicted'], k['tp_alarms']) == (2, 5, 2, 4), k
+assert k['first_alarm'] == [0, 3] and k['lead'] == [14.0, 14.0], k
+assert k['lead_after_lag'] == [5.0, -2.0], k
+assert k['bursts_in_time'] == {0: 1, 4: 1, 10: 0} and k['alarms_in_time'] == {0: 3, 4: 2, 10: 0}, k
+# A report that lands exactly on the deadline is not in time.
+k0 = lag_score(np.array([10.0]), np.array([6.0]), np.array([16.0]), h=10.0)
+assert k0['predicted'] == 1 and k0['bursts_in_time'] == {0: 0} and k0['alarms_in_time'] == {0: 0}
+# An alarm sent at the onset or later predicts nothing; one sent h before it does.
+k1 = lag_score(np.array([6.0, 16.0]), np.zeros(2), np.array([16.0]), h=10.0)
+assert (k1['tp_alarms'], k1['predicted'], k1['lead']) == (1, 1, [10.0]), k1
+# lag_report pools runs: send-index and lag-adjusted precision / recall / F1,
+# in-time share, and lead after lag converted to ms.
+rep = lag_report([k, k], unit_ms=1.0)
+assert rep['precision'] == 0.8 and rep['recall'] == 1.0, rep
+assert rep['lag_precision'] == 0.6 and rep['lag_recall'] == 0.5, rep
+assert abs(rep['lag_f1'] - 2 * 0.6 * 0.5 / 1.1) < 1e-12 and rep['in_time_share'] == 0.5, rep
+assert rep['lead_after_lag_ms']['median'] == 1.5 and rep['lead_after_lag_ms']['n'] == 4, rep
+rep2 = lag_report([lag_score(sent / 2, lag / 2, np.array([20, 40]), h=10)], unit_ms=2.0)
+assert rep2['lead_after_lag_ms']['median'] == 1.5 and rep2['lag_f1'] == rep['lag_f1'], rep2
+# Nothing alarmed: precision undefined, recall 0, F1 undefined.
+rep3 = lag_report([lag_score(np.array([]), np.array([]), np.array([16.0]), h=10.0)], unit_ms=1.0)
+assert rep3['lag_precision'] is None and rep3['lag_recall'] == 0.0 and rep3['lag_f1'] is None, rep3
+assert rep3['in_time_share'] is None and rep3['lead_after_lag_ms'] == {'n': 0}, rep3
 print('ok')
