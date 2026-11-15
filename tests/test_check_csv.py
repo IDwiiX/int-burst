@@ -7,7 +7,7 @@ import sys
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'analysis'))
-from check_csv import loss_by_queue_state  # noqa: E402
+from check_csv import data_queue_depth, loss_by_queue_state  # noqa: E402
 
 P = 2000   # probe period, us
 # Received hop-0 rows: (seq, qdepth, qtime_us, egress_ts_us); enqueue = egress - qtime.
@@ -42,4 +42,15 @@ assert r3['lost'] == 1 and r3['lost_not_full'] == 1, r3   # no departure before 
 # Nothing lost.
 r4 = loss_by_queue_state(frame(rows[:2]), n_sent=2, period_us=P, full_depth=60)
 assert r4['lost'] == 0 and r4['loss'] == 0.0, r4
+
+# Which column holds the depth of the queue with the data in it: the probe's
+# own qdepth when it shares that queue (v1 files, v2 fifo), last_data_qdepth
+# when every probe took the priority queue (v2 prio: flags bit 0 set).
+v1 = pd.DataFrame({'qdepth': [0, 5, 9]})
+fifo = pd.DataFrame({'qdepth': [0, 5, 9], 'flags': [0, 0, 0], 'last_data_qdepth': [30, 30, 30]})
+prio = pd.DataFrame({'qdepth': [0, 0, 0], 'flags': [1, 1, 1], 'last_data_qdepth': [0, 12, 40]})
+old_rows = pd.DataFrame({'qdepth': [3, 4], 'flags': [float('nan')] * 2,
+                         'last_data_qdepth': [float('nan')] * 2})     # v1 hops in a v2 file
+assert list(data_queue_depth(v1)) == [0, 5, 9] and list(data_queue_depth(fifo)) == [0, 5, 9]
+assert list(data_queue_depth(prio)) == [0, 12, 40] and list(data_queue_depth(old_rows)) == [3, 4]
 print('ok')

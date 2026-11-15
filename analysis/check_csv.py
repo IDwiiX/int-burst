@@ -73,6 +73,17 @@ def loss_by_queue_state(h0, n_sent, period_us, full_depth):
             'loss_not_full': (lost - lost_full) / n_sent if n_sent else 0.0}
 
 
+def data_queue_depth(s1):
+    """Depth of the queue that holds the data, per s1 hop row: the probe's own
+    qdepth when it shares that queue, last_data_qdepth when every probe took
+    the priority queue (v2 files, flags bit 0), where its own depth is ~0."""
+    if 'flags' in s1.columns and len(s1):
+        f = s1['flags'].to_numpy(dtype=float, na_value=np.nan)
+        if not np.isnan(f).any() and (f.astype(int) & 1).all():
+            return s1['last_data_qdepth'].to_numpy(dtype=float)
+    return s1['qdepth'].to_numpy()
+
+
 def qstats(q):
     if len(q) == 0:
         return 'n=0'
@@ -153,7 +164,8 @@ def main():
     if os.path.exists(a.run + '.sched'):
         sched = pd.read_csv(a.run + '.sched')
         m = on_mask(s1['ktime_ns'].to_numpy(), sched)
-        q_on, q_off = s1['qdepth'].to_numpy()[m], s1['qdepth'].to_numpy()[~m]
+        dq = data_queue_depth(s1)
+        q_on, q_off = dq[m], dq[~m]
         print('     s1 qdepth burst on : %s' % qstats(q_on))
         print('     s1 qdepth burst off: %s' % qstats(q_off))
         if len(q_on) and len(q_off):
@@ -161,7 +173,7 @@ def main():
                   np.percentile(q_off, 50) <= 1,
                   'mean on %.2f vs off %.2f' % (q_on.mean(), q_off.mean()))
     else:
-        print('     s1 qdepth (no schedule): %s' % qstats(s1['qdepth'].to_numpy()))
+        print('     s1 qdepth (no schedule): %s' % qstats(data_queue_depth(s1)))
 
     for hop, g in df.groupby('hop_index'):
         print('     hop %d swid %d qdepth %s' % (hop, g['swid'].iloc[0], qstats(g['qdepth'].to_numpy())))
