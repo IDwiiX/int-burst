@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'traffic'))
 from udp_burst import (build_events, flow_schedule, make_schedule, n_packets,  # noqa: E402
                        pack_payload, pct, unpack_payload, HDR_LEN)
 from udp_sink import RxStats  # noqa: E402
+from send_probes import INT_VERSION, probe_payload  # noqa: E402
 
 S = 1_000_000_000
 
@@ -97,4 +98,9 @@ rows = rx.burst_rows()
 assert [r[:2] for r in rows] == [(0, 4), (1, 2)], rows      # unique packets per burst
 assert rows[0][2:4] == (10, 50) and rows[1][2:4] == (40, 70), rows   # first/last rx
 assert rows[0][4] == 5.0 / 1000 and rows[0][5] == 5 / 1000, rows    # delay mean/max in us
+# Probe payload v2: shim {count = 0, version = 2}, seq, sender CLOCK_MONOTONIC
+# in ns; 16 bytes, big-endian. The switches append 32-byte hop records.
+assert INT_VERSION == 2
+assert probe_payload(7, 0x0102030405060708) == bytes.fromhex('0000' '0002' '00000007' '0102030405060708')
+assert len(probe_payload(2**32 - 1, 2**64 - 1)) == 16
 print('ok')

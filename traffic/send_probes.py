@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
 # INT probe sender, run on h1:
 #   sudo scripts/inns.sh h1 python3 traffic/send_probes.py --duration 30 --log data/r1.sent
-# Payload: shim {u16 count = 0, u16 rsvd = 0} + u32 seq, big-endian. The switches
-# append hop records after seq.
+# Payload v2, big-endian: shim {u16 count = 0, u16 version = 2}, u32 seq,
+# u64 send time (CLOCK_MONOTONIC, ns). The switches append 32-byte hop records.
+# Mininet hosts share one kernel clock and the collector stamps arrivals with
+# the same clock (bpf_ktime_get_ns), so receive time - send time is the
+# probe's one-way delay.
 import argparse
 import socket
 import struct
 import time
+
+INT_VERSION = 2
+
+
+def probe_payload(seq, send_ns):
+    return struct.pack('!HHIQ', 0, INT_VERSION, seq, send_ns)
 
 
 def main():
@@ -43,7 +52,7 @@ def main():
             if time.perf_counter() - deadline > period:
                 late += 1
             try:
-                sock.sendto(struct.pack('!HHI', 0, 0, seq), dst)
+                sock.sendto(probe_payload(seq, time.monotonic_ns()), dst)
                 sent += 1
             except OSError:
                 errors += 1
