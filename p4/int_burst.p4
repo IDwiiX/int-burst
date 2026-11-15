@@ -1,7 +1,14 @@
 /* -*- P4_16 -*- */
 // IPv4 forwarding plus INT hop insertion for UDP probes (dport 5000).
-// Probe payload on the wire:
-//   int_shim {count, rsvd} | probe {seq} | hop[count] (newest first) | rest
+// Probe payload on the wire, version 2 (SPEC.md, "Wire format v2"):
+//   int_shim {count, version = 2} | probe {seq, send_ns} | hop[count] (newest first) | rest
+// A hop carries the probe's own queueing data and two things the probe did
+// not experience itself: arr_cnt, the non-probe packets that entered ingress
+// toward its egress port (read at the probe's ingress), and the queueing data
+// of the last non-probe packet that left that port (read at its egress).
+// Probes of any other version (0 = Milestones 1-3) are forwarded untouched.
+// With --priority-queues 2 and register probe_prio = 1, probes take queue 1,
+// which is served before queue 0; probe_prio = 0 (the default) is plain FIFO.
 #include <core.p4>
 #include <v1model.p4>
 
@@ -10,7 +17,9 @@
 const bit<16> TYPE_IPV4 = 0x0800;
 const bit<8>  PROTO_UDP = 17;
 const bit<16> INT_PORT  = 5000;
-const bit<16> HOP_BYTES = 16;
+const bit<16> INT_VERSION = 2;
+const bit<16> HOP_BYTES = 32;
+const bit<32> PORTS     = 512;     // per-port registers, indexed by egress port
 
 typedef bit<9>  egressSpec_t;
 typedef bit<48> macAddr_t;
@@ -46,18 +55,28 @@ header udp_t {
 
 header int_shim_t {
     bit<16> count;
-    bit<16> rsvd;
+    bit<16> version;
 }
 
 header probe_t {
     bit<32> seq;
+    bit<64> send_ns;    // sender CLOCK_MONOTONIC, ns
 }
 
+// 32 bytes. "own" = of this probe; "last_data" = of the last non-probe packet
+// that left the same egress port.
 header hop_t {
-    bit<32> swid;
-    bit<32> qdepth;     // deq_qdepth, packets
-    bit<32> qtime;      // deq_timedelta, us
-    bit<32> egress_ts;  // egress_global_timestamp[31:0], us
+    bit<8>  swid;
+    bit<8>  flags;             // bit 0: own queue (1 = priority queue)
+    bit<16> qdepth;            // own deq_qdepth, packets
+    bit<32> qtime;             // own deq_timedelta, us
+    bit<32> egress_ts;         // own egress_global_timestamp[31:0], us
+    bit<32> ingress_ts;        // own ingress_global_timestamp[31:0], us
+    bit<32> arr_cnt;           // non-probe arrivals toward the egress port
+    bit<16> last_data_qdepth;  // deq_qdepth, packets
+    bit<16> spare;
+    bit<32> last_data_qtime;   // deq_timedelta, us
+    bit<32> last_data_ts;      // egress_global_timestamp[31:0], us
 }
 
 struct headers {
@@ -71,6 +90,8 @@ struct headers {
 
 struct metadata {
     bit<16> remaining;
+    bit<32> arr_cnt;     // read at ingress, written into the hop at egress
+    bit<32> ingress_ts;
 }
 
 parser MyParser(packet_in packet,
@@ -104,8 +125,17 @@ parser MyParser(packet_in packet,
         }
     }
 
+    // Every UDP packet to INT_PORT is a probe (hdr.int_shim valid); only
+    // version 2 has a layout this program can extend (hdr.probe valid).
     state parse_int {
         packet.extract(hdr.int_shim);
+        transition select(hdr.int_shim.version) {
+            INT_VERSION: parse_probe;
+            default: accept;
+        }
+    }
+
+    state parse_probe {
         packet.extract(hdr.probe);
         meta.remaining = hdr.int_shim.count;
         transition select(meta.remaining) {
@@ -159,9 +189,39 @@ control MyIngress(inout headers hdr,
         default_action = drop();
     }
 
+    // Arrival-side sensing. Counters wrap at 2^32; the analysis takes differences.
+    register<bit<32>>(PORTS) arr_cnt;     // non-probe packets toward each egress port
+    register<bit<32>>(PORTS) probe_in;    // probes toward each egress port
+    register<bit<8>>(1) probe_prio;       // 0 = FIFO, 1 = probes in priority queue 1
+
+    action count_data() {
+        bit<32> n;
+        arr_cnt.read(n, (bit<32>)standard_metadata.egress_spec);
+        arr_cnt.write((bit<32>)standard_metadata.egress_spec, n + 1);
+    }
+
+    action sense_arrivals() {
+        bit<32> n;
+        bit<8> prio;
+        arr_cnt.read(meta.arr_cnt, (bit<32>)standard_metadata.egress_spec);
+        meta.ingress_ts = (bit<32>)standard_metadata.ingress_global_timestamp;
+        probe_in.read(n, (bit<32>)standard_metadata.egress_spec);
+        probe_in.write((bit<32>)standard_metadata.egress_spec, n + 1);
+        probe_prio.read(prio, 0);
+        standard_metadata.priority = (bit<3>)(prio & 1);
+    }
+
     apply {
         if (hdr.ipv4.isValid()) {
-            ipv4_lpm.apply();
+            switch (ipv4_lpm.apply().action_run) {
+                ipv4_forward: {
+                    if (hdr.int_shim.isValid()) {
+                        sense_arrivals();
+                    } else {
+                        count_data();
+                    }
+                }
+            }
         }
     }
 }
@@ -170,14 +230,54 @@ control MyEgress(inout headers hdr,
                  inout metadata meta,
                  inout standard_metadata_t standard_metadata) {
 
+    // Queue-side sensing: what the last non-probe packet out of each port saw.
+    register<bit<32>>(PORTS) last_data_qdepth;
+    register<bit<32>>(PORTS) last_data_qtime;
+    register<bit<32>>(PORTS) last_data_ts;
+    register<bit<32>>(PORTS) data_out;    // non-probe packets dequeued per port
+    register<bit<32>>(PORTS) probe_out;   // probes dequeued per port
+    // Per port, arr_cnt - data_out and probe_in - probe_out are the packets
+    // dropped by a full queue once the queues are empty.
+
+    action note_data() {
+        bit<32> n;
+        last_data_qdepth.write((bit<32>)standard_metadata.egress_port,
+                               (bit<32>)standard_metadata.deq_qdepth);
+        last_data_qtime.write((bit<32>)standard_metadata.egress_port,
+                              standard_metadata.deq_timedelta);
+        last_data_ts.write((bit<32>)standard_metadata.egress_port,
+                           (bit<32>)standard_metadata.egress_global_timestamp);
+        data_out.read(n, (bit<32>)standard_metadata.egress_port);
+        data_out.write((bit<32>)standard_metadata.egress_port, n + 1);
+    }
+
+    action count_probe() {
+        bit<32> n;
+        probe_out.read(n, (bit<32>)standard_metadata.egress_port);
+        probe_out.write((bit<32>)standard_metadata.egress_port, n + 1);
+    }
+
     // swid comes from the control plane as this table's default action.
+    // Depths are bit<19> in BMv2; the 16-bit fields saturate.
     action add_hop(bit<32> swid) {
+        bit<32> d;
+        last_data_qdepth.read(d, (bit<32>)standard_metadata.egress_port);
         hdr.hops.push_front(1);
         hdr.hops[0].setValid();
-        hdr.hops[0].swid = swid;
-        hdr.hops[0].qdepth = (bit<32>)standard_metadata.deq_qdepth;
+        hdr.hops[0].swid = (bit<8>)swid;
+        hdr.hops[0].flags = (bit<8>)standard_metadata.priority;
+        hdr.hops[0].qdepth = standard_metadata.deq_qdepth > 65535
+            ? 16w65535 : (bit<16>)standard_metadata.deq_qdepth;
         hdr.hops[0].qtime = standard_metadata.deq_timedelta;
         hdr.hops[0].egress_ts = (bit<32>)standard_metadata.egress_global_timestamp;
+        hdr.hops[0].ingress_ts = meta.ingress_ts;
+        hdr.hops[0].arr_cnt = meta.arr_cnt;
+        hdr.hops[0].last_data_qdepth = d > 65535 ? 16w65535 : (bit<16>)d;
+        hdr.hops[0].spare = 0;
+        last_data_qtime.read(hdr.hops[0].last_data_qtime,
+                             (bit<32>)standard_metadata.egress_port);
+        last_data_ts.read(hdr.hops[0].last_data_ts,
+                          (bit<32>)standard_metadata.egress_port);
 
         hdr.int_shim.count = hdr.int_shim.count + 1;
         hdr.ipv4.totalLen = hdr.ipv4.totalLen + HOP_BYTES;
@@ -196,8 +296,13 @@ control MyEgress(inout headers hdr,
     }
 
     apply {
-        if (hdr.int_shim.isValid() && hdr.int_shim.count < MAX_HOPS) {
-            swid.apply();
+        if (hdr.int_shim.isValid()) {
+            count_probe();
+            if (hdr.probe.isValid() && hdr.int_shim.count < MAX_HOPS) {
+                swid.apply();
+            }
+        } else if (hdr.ipv4.isValid()) {
+            note_data();
         }
     }
 }
