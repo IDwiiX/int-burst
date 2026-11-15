@@ -20,7 +20,9 @@
 #   recording     0 ring-buffer failures, check_csv pass (the Milestone 2
 #                 probe-loss rules), and in prio 0 probes dropped at s1's queue
 # Reported without a verdict: send-to-sink delay (min, median, p99), the clock
-# offset bounds, and how last_data_qtime follows the backlog (the plot).
+# offset bounds, and how last_data_qtime follows the backlog: per queued packet
+# it should be 1 / the data's service rate, against the backlog the packet met
+# when it arrived (the plot shows it against the backlog at its departure).
 import argparse
 import json
 import os
@@ -68,6 +70,11 @@ def match_share(a_ms, b_ms, tol_ms):
     return n, (n / big if big else 1.0)
 
 
+def backlog_at(grid_us, W, t_us):
+    """W at the grid point at or before each time (clipped to the grid's ends)."""
+    return W[np.clip((np.asarray(t_us) - grid_us[0]) // GRID_US, 0, len(W) - 1)]
+
+
 def pct(x, q):
     return float(np.percentile(x, q))
 
@@ -89,8 +96,7 @@ def load_run(prefix):
     mid = (lo + hi) // 2
     t0 = int(bsent['t_start_mono_ns'])                      # background sender's start
     rel_s = lambda us: (1000.0 * np.asarray(us, dtype=float) + mid - t0) / 1e9
-    at = np.clip((eg - tr['grid_us'][0]) // GRID_US, 0, len(tr['W']) - 1)
-    w_at_probe = tr['W'][at]
+    w_at_probe = backlog_at(tr['grid_us'], tr['W'], eg)
     own_ms = g['qtime_us'].to_numpy(dtype=float) / 1e3
     delay_ms = (g['ktime_ns'].to_numpy(dtype=np.int64) - g['send_ns'].to_numpy(dtype=np.int64)) / 1e6
 
@@ -103,6 +109,10 @@ def load_run(prefix):
     ld_q = g['last_data_qdepth'].to_numpy(dtype=float)
     ld_ms = g['last_data_qtime_us'].to_numpy(dtype=float) / 1e3
     fresh = ((eg - ld) < FRESH_US) & (ld_q > 0)
+    # A packet's delay is set by the backlog it met when it arrived, one delay
+    # before it left; the depth the register holds is the one it left behind.
+    w_arr = backlog_at(tr['grid_us'], tr['W'], ld - g['last_data_qtime_us'].to_numpy(dtype=np.int64)
+                       ).astype(float)
     ints = lambda k: int(run[k]) if run.get(k, '').isdigit() else None
     return {
         'prefix': prefix, 'run': run, 'meta': meta, 'truth': tr, 'mode_flags': mode_of(g),
@@ -132,6 +142,9 @@ def load_run(prefix):
             'expected_ms_per_packet': 1000.0 / mu,
             'last_data_qtime_corr': (float(np.corrcoef(ld_q[fresh], ld_ms[fresh])[0, 1])
                                      if fresh.sum() > 2 else None),
+            'last_data_qtime_ms_per_packet_at_arrival': slope_through_origin(w_arr[fresh], ld_ms[fresh]),
+            'last_data_qtime_corr_at_arrival': (float(np.corrcoef(w_arr[fresh], ld_ms[fresh])[0, 1])
+                                                if fresh.sum() > 2 else None),
         }}
 
 
@@ -199,7 +212,8 @@ def plot(f, p, path, window):
         b.set_ylabel('data delay (ms)', fontsize=8)
         b.set_title('%s: delay of the last data packet out, against the delay the backlog implies'
                     % mode, fontsize=9, loc='left', color=INK)
-        b.legend(fontsize=8, frameon=False, loc='upper right', ncol=2)
+        b.set_ylim(top=1.3 * max(float(np.max(r['ld_ms'])), 1000.0 * tr['W'].max() / r['mu'], 1.0))
+        b.legend(fontsize=8, frameon=False, loc='upper right', ncol=2)     # in the headroom
         for ax in (a, b):
             ax.grid(color=GRID, lw=0.8)
             ax.set_axisbelow(True)
@@ -239,9 +253,12 @@ def main():
               'queue drops: data %s, probes %s' % (s['arrival_rate_pps'], s['s1_data_in'], s['bg_sent'],
                                                    s['s1_data_queue_drops'], s['s1_probe_queue_drops']))
         if s['last_data_qtime_ms_per_packet'] is not None:
-            print('  last_data_qtime: %.2f ms per queued packet (1/%d pkt/s = %.2f), correlation %s'
-                  % (s['last_data_qtime_ms_per_packet'], s['data_service_pps'], s['expected_ms_per_packet'],
-                     '%.3f' % s['last_data_qtime_corr'] if s['last_data_qtime_corr'] is not None else 'n/a'))
+            cor = lambda k: '%.3f' % s[k] if s[k] is not None else 'n/a'
+            print('  last_data_qtime per queued packet (1/%d pkt/s = %.2f ms): %.2f ms against the backlog '
+                  'the packet met on arrival (correlation %s), %.2f ms against the backlog it left behind (%s)'
+                  % (s['data_service_pps'], s['expected_ms_per_packet'],
+                     s['last_data_qtime_ms_per_packet_at_arrival'], cor('last_data_qtime_corr_at_arrival'),
+                     s['last_data_qtime_ms_per_packet'], cor('last_data_qtime_corr')))
     plot(f, p, a.out + '.png', a.window)
     res = {'fifo': f['stats'], 'prio': p['stats'], 'cross': extra,
            'checks': [{'check': n, 'pass': bool(ok), 'detail': d} for n, ok, d in checks],

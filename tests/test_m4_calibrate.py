@@ -4,11 +4,12 @@
 import os
 import sys
 
+import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis', 'm4'))
-from calibrate import count_diff, match_share, scheduled_packets, slope_through_origin  # noqa: E402
+from calibrate import backlog_at, count_diff, match_share, scheduled_packets, slope_through_origin  # noqa: E402
 
 S = 1_000_000_000
 # Background sender's edge log: total rate from each edge on. 0 before the
@@ -37,4 +38,10 @@ assert count_diff(4, 4) == 0.0 and match_share(fifo, [x + 50 for x in fifo], 20.
 # Delay per queued packet: 4 ms in prio (1 / 250 pkt/s).
 assert slope_through_origin([1, 5, 10], [4, 20, 40]) == 4.0
 assert slope_through_origin([], []) is None
+
+# The backlog on the 2 ms grid at given switch times: the grid point at or
+# before each time, clipped to the grid's ends. A data packet that left at
+# 5000 us after waiting 4100 us arrived at 900 us, when the backlog was 3.
+grid, W = np.array([0, 2000, 4000, 6000]), np.array([3, 7, 9, 1])
+assert list(backlog_at(grid, W, np.array([900, 2000, 5999, -50, 99999]))) == [3, 7, 9, 3, 1]
 print('ok')
