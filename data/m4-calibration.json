@@ -1,0 +1,123 @@
+{
+ "fifo": {
+  "mode": "fifo",
+  "probe_prio_readback": "0",
+  "queue_cmds": "set_queue_depth 64 3 0; set_queue_depth 64 3 1; set_queue_rate 750 3 0; set_queue_rate 750 3 1; register_write MyIngress.probe_prio 0 0",
+  "probes": 29721,
+  "bursts": 32,
+  "time_in_burst": 0.21314043801460048,
+  "backlog_max": 64,
+  "own_qtime_ms_median": 0.846,
+  "own_qtime_ms_median_backlog_ge_Q": 52.654,
+  "probes_with_backlog_ge_Q": 5917,
+  "send_to_sink_ms": {
+   "min": 2.604618,
+   "median": 5.828966,
+   "p99": 90.0514584
+  },
+  "offset_ns": {
+   "lo": 16602074139618,
+   "hi": 16602075942369,
+   "width_ms": 1.802751
+  },
+  "arrivals_counted": 9342,
+  "arrivals_scheduled": 9192.0567621347,
+  "arrival_rate_error": 0.016312261961106245,
+  "arrival_rate_pps": 155.70747914924846,
+  "s1_data_in": 9703,
+  "bg_sent": 9703,
+  "s1_data_queue_drops": 374,
+  "s1_probe_queue_drops": 279,
+  "rb_fail": 0,
+  "check_csv": "pass",
+  "data_service_pps": 750.0,
+  "last_data_qtime_ms_per_packet": 1.3474721577690603,
+  "expected_ms_per_packet": 1.3333333333333333,
+  "last_data_qtime_corr": 0.9724520538782221,
+  "last_data_qtime_ms_per_packet_at_arrival": 1.3582490496273634,
+  "last_data_qtime_corr_at_arrival": 0.9990937597054523
+ },
+ "prio": {
+  "mode": "prio",
+  "probe_prio_readback": "1",
+  "queue_cmds": "set_queue_depth 64 3 0; set_queue_depth 64 3 1; set_queue_rate 250 3 0; set_queue_rate 0 3 1; register_write MyIngress.probe_prio 0 1",
+  "probes": 30000,
+  "bursts": 32,
+  "time_in_burst": 0.21000700023334112,
+  "backlog_max": 64,
+  "own_qtime_ms_median": 0.125,
+  "own_qtime_ms_median_backlog_ge_Q": 0.122,
+  "probes_with_backlog_ge_Q": 6304,
+  "send_to_sink_ms": {
+   "min": 2.518942,
+   "median": 4.2290615,
+   "p99": 8.585508179999941
+  },
+  "offset_ns": {
+   "lo": 16602074128904,
+   "hi": 16602075948311,
+   "width_ms": 1.819407
+  },
+  "arrivals_counted": 9342,
+  "arrivals_scheduled": 9191.841624456398,
+  "arrival_rate_error": 0.016336049039844314,
+  "arrival_rate_pps": 155.70562097291713,
+  "s1_data_in": 9703,
+  "bg_sent": 9703,
+  "s1_data_queue_drops": 647,
+  "s1_probe_queue_drops": 0,
+  "rb_fail": 0,
+  "check_csv": "pass",
+  "data_service_pps": 250.0,
+  "last_data_qtime_ms_per_packet": 3.6948736688490884,
+  "expected_ms_per_packet": 4.0,
+  "last_data_qtime_corr": 0.793975593900038,
+  "last_data_qtime_ms_per_packet_at_arrival": 4.075713078048373,
+  "last_data_qtime_corr_at_arrival": 0.9995499246241633
+ },
+ "cross": {
+  "matched": 30,
+  "match_share": 0.9375,
+  "count_diff": 0.0,
+  "counts_pass_onsets_fail": false
+ },
+ "checks": [
+  {
+   "check": "mode",
+   "pass": true,
+   "detail": "fifo run: mode=fifo readback=0 flags=fifo; prio run: mode=prio readback=1 flags=prio"
+  },
+  {
+   "check": "probe lane",
+   "pass": true,
+   "detail": "prio: probes' own delay median 0.122 ms over 6304 probes with backlog >= 20 (limit 1); fifo: 52.7 ms"
+  },
+  {
+   "check": "arrivals",
+   "pass": true,
+   "detail": "arr_cnt vs sender log: fifo 9342 vs 9192 (+1.6%), prio 9342 vs 9192 (+1.6%); limit 5%"
+  },
+  {
+   "check": "burst count",
+   "pass": true,
+   "detail": "fifo 32, prio 32: 0.0% apart (limit 15%)"
+  },
+  {
+   "check": "onsets",
+   "pass": true,
+   "detail": "30 of 32 matched within 20 ms = 94% (limit 85%)"
+  },
+  {
+   "check": "recording",
+   "pass": true,
+   "detail": "rb_fail fifo 0 prio 0; check_csv fifo pass prio pass; prio probe-queue drops at s1: 0"
+  }
+ ],
+ "limits": {
+  "onset_tolerance_ms": 20.0,
+  "min_onset_match": 0.85,
+  "max_burst_count_diff": 0.15,
+  "max_arrival_rate_error": 0.05,
+  "max_probe_delay_ms": 1.0
+ }
+}

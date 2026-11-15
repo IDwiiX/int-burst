@@ -1,0 +1,9 @@
+dst=10.0.2.2:5000
+rate_target=500.0
+sent=30000
+send_errors=0
+late=41
+last_seq=29999
+elapsed_s=59.998
+rate_achieved=500.0
+t_start_mono_ns=16610878842180
