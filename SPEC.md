@@ -395,7 +395,7 @@ to maximise pooled lag-adjusted F1 (`analysis/m4/holt_cv.py`,
 All dated before the campaign (Phase 4) and before any Milestone 4 data other
 than a 10 s FIFO smoke run (seed 99, not kept).
 
-**2026-11-16, clock offset is bounded, not assumed.** The pre-registered
+**2026-11-15, clock offset is bounded, not assumed.** The pre-registered
 offset, min(collector receive time - switch egress time), assumes a zero delay
 from the switch's egress to the sink for the fastest probe. That delay is not
 zero (the smoke run showed a median send-to-sink delay of 3.8 ms with about
@@ -411,12 +411,12 @@ reported at both. The lower end puts the deadlines earliest and is the
 pessimistic one. A hypothesis verdict counts only if it holds at both ends.
 Thresholds are chosen in cross-validation at the lower (pessimistic) end.
 
-**2026-11-16, alarm episodes.** "Alarms per minute" counts alarm samples (one
+**2026-11-15, alarm episodes.** "Alarms per minute" counts alarm samples (one
 per probe whose forecast fires outside a burst), as in Milestones 2 and 3; it
 is kept for comparison. Added next to it: alarm episodes per minute, where
 alarm samples less than 100 ms apart are merged (the rule used for bursts).
 
-**2026-11-16, calibration details.** Calibration seed: 100, the same seed in
+**2026-11-15, calibration details.** Calibration seed: 100, the same seed in
 both modes (outside 1-40 and 101-130). check_csv's rule is the same in both
 modes: in prio the probes never meet a full queue, so any probe loss is host
 loss, which is what the 1% rule is for. Added: in prio, probe-queue drops at
