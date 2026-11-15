@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis'))
 sys.path.insert(0, os.path.join(HERE, '..', 'analysis', 'm4'))
 from analyze import label_bursts, load_series  # noqa: E402
-from hops import V1_COLS, V2_COLS, read_hops  # noqa: E402
+from hops import V1_COLS, V2_COLS, read_hops, summary  # noqa: E402
 
 # Probes 0..5 through s1 (hop 0) and s2 (hop 1); probe 3 is lost.
 V1 = 'ktime_ns,probe_seq,hop_index,swid,qdepth,qtime_us,egress_ts_us\n' + ''.join(
@@ -51,6 +51,12 @@ assert list(h0['last_data_qtime_us']) == [0, 12000, 36000, 36000, 8000]
 assert int(h0['send_ns'][0]) == 2**53 + 1 and int(h0['send_ns'][4]) == 2**53 + 6
 # In v2 the backlog a priority-queue probe reports is last_data_qdepth, not its own.
 assert np.array_equal(h0['last_data_qdepth'].to_numpy(dtype=float), [0, 3, 9, 9, 2])
+
+# The sanity summary lists v2 hops only; a v1 file has just the row count.
+assert summary(v1) == ['10 rows, versions [0]']
+lines = summary(v2)
+assert len(lines) == 3 and lines[1].startswith('hop 0 (swid [1]): 5 probes;'), lines
+assert 'arr_cnt 0 -> 35' in lines[1] and 'last_data_qdepth max 9' in lines[1], lines[1]
 
 try:
     read_hops(io.StringIO('a,b\n1,2\n'))

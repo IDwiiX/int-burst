@@ -35,9 +35,24 @@ def read_hops(path):
     return df[V1_COLS + V2_COLS]
 
 
+def summary(df):
+    """One line per hop of a run: enough to see that a v2 recording is sane."""
+    out = ['%d rows, versions %s' % (len(df), sorted(int(v) for v in df['version'].unique()))]
+    for hop, g in df[df['version'] == 2].groupby('hop_index'):
+        g = g.sort_values('probe_seq')
+        delay_ms = (g['ktime_ns'] - g['send_ns'].astype('int64')) / 1e6
+        out.append('hop %d (swid %s): %d probes; own qdepth max %d, own qtime median %d us; '
+                   'arr_cnt %d -> %d; last_data_qdepth max %d, last_data_qtime max %d us; '
+                   'flags %s; send -> sink delay median %.3f ms' % (
+                       hop, sorted(int(v) for v in g['swid'].unique()), len(g),
+                       g['qdepth'].max(), g['qtime_us'].median(), g['arr_cnt'].iloc[0],
+                       g['arr_cnt'].iloc[-1], g['last_data_qdepth'].max(),
+                       g['last_data_qtime_us'].max(), sorted(int(v) for v in g['flags'].unique()),
+                       delay_ms.median()))
+    return out
+
+
 if __name__ == '__main__':
     import sys
     for p in sys.argv[1:]:
-        d = read_hops(p)
-        print('%s: %d rows, versions %s, hops %s' % (
-            p, len(d), sorted(d['version'].unique()), sorted(d['hop_index'].unique())))
+        print('%s: %s' % (p, '\n  '.join(summary(read_hops(p)))))
