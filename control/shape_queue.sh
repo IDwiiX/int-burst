@@ -48,6 +48,17 @@ reset)
     esac ;;
 esac
 
+# A switch started with one queue answers the per-queue commands with a Thrift
+# exception, after applying some of them. Look at its command line first.
+sw=$(pgrep -af -- "--thrift-port $THRIFT( |\$)" | grep -E '^[0-9]+ +([^ ]*/)?simple_switch(_grpc)? ' | head -1) || true
+if [ -n "$sw" ] && ! grep -qE -- '--priority-queues +([2-9]|[1-9][0-9])' <<<"$sw"; then
+    echo "$0: the switch on Thrift port $THRIFT is running without --priority-queues 2:" >&2
+    echo "  $sw" >&2
+    echo "$0: it was started before topo/topology.json asked for two queues. Restart Mininet" >&2
+    echo "  (in its terminal: exit, then 'make stop' and 'make run') and run this again." >&2
+    exit 1
+fi
+
 cmds=(
     "set_queue_depth $depth $PORT 0"
     "set_queue_depth $depth $PORT 1"
