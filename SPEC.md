@@ -472,3 +472,32 @@ queued probes, in prio it is written by every departing data packet (one per
 of its own run, as pre-registered. Added to the outputs, without a verdict
 rule: the paired onset difference fifo - prio over the campaign seeds, so the
 lead differences behind H1 and H4 can be read against it.
+
+**2026-11-16, H1 must also hold with the fifo onsets moved later.** This
+replaces "without a verdict rule" in the note above; it is written before the
+campaign. The onset shift biases only comparisons across transports. H2, H3
+and H4 compare cells within one transport, which share the same onsets, so
+the shift mostly cancels there. H1 compares fifo with prio: the fifo onsets
+come earlier, so fifo leads look shorter and the priority lane looks better
+than it is. Rule for H1:
+
+- Per seed, the shift is the median of (prio onset - fifo onset) over the
+  onsets matched across the seed's two runs, matched as in the calibration
+  (one to one within 20 ms, on time since the background sender's start, with
+  the midpoint of the clock offset bounds). It is signed and not rounded to
+  the 2 ms grid. A seed with no matched onset takes the median shift of the
+  other seeds of its side (train or test).
+- The fifo queue-side cell is scored twice on the test seeds: against its own
+  onsets, and against its own onsets moved by that seed's shift. Only the
+  deadlines move; the burst labels, the predictors and the frozen thresholds
+  stay as they are.
+- H1 counts only if it holds both ways and, as already registered, at both
+  clock-offset bounds (four scorings of the fifo cell, two of the prio cell).
+
+Also registered, as a diagnostic that changes nothing whatever it shows: after
+the campaign, the two explanations of the shift are tested on the calibration
+runs (seed 100). If the shift comes from about one extra packet in the fifo
+count (the queued probes), shift x ramp slope at the onset (pkt/s above 250)
+is roughly constant, about one packet. If it comes from the 4 ms update
+interval of the prio ground truth, the shift stays under about 4 ms whatever
+the slope. The report says which one fits.
