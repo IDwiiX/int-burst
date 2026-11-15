@@ -23,7 +23,7 @@ from sklearn.model_selection import GroupKFold
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 from analyze import ewma_alarms, holt, label_bursts, load_series, nominal_period_ms  # noqa: E402
-from telemetry_lag import lag_report, lag_score  # noqa: E402
+from telemetry_lag import alarm_episodes, lag_report, lag_score  # noqa: E402
 
 Q, K, MERGE = 20, 5, 50
 HORIZONS = (5, 10, 25)
@@ -31,6 +31,7 @@ ALPHAS = (0.1, 0.2, 0.3, 0.5, 0.7, 0.9)
 BETAS = (0.05, 0.1, 0.2, 0.3, 0.5)
 EWMA_ALPHA = 0.2
 N_FOLDS = 5
+EPISODE_GAP = 50                # samples: alarm samples < 100 ms apart are one episode
 CRITERIA = ('lag_f1', 'f1')
 
 
@@ -45,14 +46,18 @@ def load(prefix):
 
 def counts(run, alarm, h):
     at = np.flatnonzero(alarm & ~run['in_burst'])
-    return lag_score(at, run['qt'][at], run['onsets'], h)
+    return dict(lag_score(at, run['qt'][at], run['onsets'], h),
+                episodes=alarm_episodes(at, EPISODE_GAP))
 
 
 def report(cs, runs):
     period = runs[0]['period_ms']
     r = lag_report(cs, unit_ms=period)
     minutes = sum(len(x['q']) for x in runs) * period / 60000.0
-    r['alarms_per_min'] = r['alarms'] / minutes
+    r['alarms_per_min'] = r['alarms'] / minutes             # alarm samples
+    r['episodes'] = sum(c['episodes'] for c in cs)
+    r['episodes_per_min'] = r['episodes'] / minutes
+    r['bursts_per_min'] = r['bursts'] / minutes
     return r
 
 
@@ -110,17 +115,21 @@ def main():
     f = lambda v: '   --' if v is None else '%5.3f' % v
     print('%d training runs, Q=%d; lag-adjusted: report in hand before the onset probe is sent'
           % (len(runs), Q))
-    print('%-34s %3s  %5s %6s %6s %6s %7s %9s %8s' % (
-        'predictor', 'h', 'F1', 'lag-P', 'lag-R', 'lag-F1', 'in-time', 'lead ms', 'alarms/m'))
+    print('alarms/m counts alarm samples; episodes/m merges samples < 100 ms apart; '
+          '%.1f bursts/min' % res['ewma_slope'][HORIZONS[0]]['bursts_per_min'])
+    print('%-34s %3s  %5s %6s %6s %6s %7s %9s %8s %10s' % (
+        'predictor', 'h', 'F1', 'lag-P', 'lag-R', 'lag-F1', 'in-time', 'lead ms', 'alarms/m',
+        'episodes/m'))
     for h in HORIZONS:
         rows = [('EWMA+slope a=0.2 (nothing fitted)', res['ewma_slope'][h])]
         for key in CRITERIA:
             x = res['holt'][h][key]
             rows.append(('Holt, CV, picked on %s' % key, x['cv']))
         for name, r in rows:
-            print('%-34s %3d  %s  %9.1f %8.0f' % (
+            print('%-34s %3d  %s  %9.1f %8.0f %10.1f' % (
                 name, h, ' '.join(' ' + f(r[k]) for k in cols),
-                r['lead_after_lag_ms'].get('median', float('nan')), r['alarms_per_min']))
+                r['lead_after_lag_ms'].get('median', float('nan')), r['alarms_per_min'],
+                r['episodes_per_min']))
         for key in CRITERIA:
             x = res['holt'][h][key]
             print('    picked on %-6s: alpha=%g beta=%g on all runs; folds %s' % (

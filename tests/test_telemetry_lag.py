@@ -7,8 +7,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'analysis'))
-from telemetry_lag import (first_alarm_leads, lag_counts, lag_report, lag_score,  # noqa: E402
-                           lag_summary)
+from telemetry_lag import (alarm_episodes, first_alarm_leads, lag_counts, lag_report,  # noqa: E402
+                           lag_score, lag_summary)
 
 # Onset at 20; alarms (outside bursts) at 13 and 15; h = 10 -> first alarm 13,
 # index lead 7. The alarm probe waited 4.5 samples in the queue, so it is
@@ -81,4 +81,9 @@ assert rep2['lead_after_lag_ms']['median'] == 1.5 and rep2['lag_f1'] == rep['lag
 rep3 = lag_report([lag_score(np.array([]), np.array([]), np.array([16.0]), h=10.0)], unit_ms=1.0)
 assert rep3['lag_precision'] is None and rep3['lag_recall'] == 0.0 and rep3['lag_f1'] is None, rep3
 assert rep3['in_time_share'] is None and rep3['lead_after_lag_ms'] == {'n': 0}, rep3
+# Alarm episodes: alarm samples less than `gap` apart are one episode (the rule
+# that merges bursts). Times in ms, gap 100: 0-2-4 | 104 (exactly 100 after 4
+# starts a new one) | 150 joins 104 | 400.
+assert alarm_episodes(np.array([0.0, 2, 4, 104, 150, 400]), gap=100.0) == 3
+assert alarm_episodes(np.array([]), gap=100.0) == 0 and alarm_episodes(np.array([5.0]), gap=100.0) == 1
 print('ok')

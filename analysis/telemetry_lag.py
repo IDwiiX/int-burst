@@ -71,6 +71,12 @@ def lag_score(sent, lag, onsets, h, required=(0,)):
             'alarms_in_time': {L: int(in_time(a_after, L).sum()) for L in required}}
 
 
+def alarm_episodes(sent, gap):
+    """Number of alarm episodes: alarm samples less than `gap` apart (same unit
+    as `sent`, ascending) count once. "Alarms" elsewhere are alarm samples."""
+    sent = np.asarray(sent, dtype=float)
+    return int(len(sent) > 0) + int(np.sum(np.diff(sent) >= gap))
+
 def _f1(p, r):
     return None if p is None or r is None else (0.0 if p + r == 0 else 2 * p * r / (p + r))
 
