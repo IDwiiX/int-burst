@@ -17,6 +17,7 @@
 
 #include "int_sink.h"
 #include "int_sink.skel.h"
+#include "csv_row.h"
 
 static const char *cnt_names[CNT_MAX] = {
 	[CNT_PKTS] = "pkts",
@@ -53,8 +54,7 @@ static int on_record(void *ctx, void *data, size_t len)
 	if (r->ktime_ns < last_ktime)
 		non_monotonic++;
 	last_ktime = r->ktime_ns;
-	fprintf(csv, "%llu,%u,%u,%u,%u,%u,%u\n", (unsigned long long)r->ktime_ns,
-		r->seq, r->hop_index, r->swid, r->qdepth, r->qtime_us, r->egress_ts_us);
+	csv_row(csv, r);
 	rows++;
 	return 0;
 }
@@ -167,7 +167,7 @@ int main(int argc, char **argv)
 		goto out;
 	}
 	setvbuf(csv, NULL, _IOFBF, 1 << 20);
-	fprintf(csv, "ktime_ns,probe_seq,hop_index,swid,qdepth,qtime_us,egress_ts_us\n");
+	fputs(CSV_HEADER, csv);
 
 	rb = ring_buffer__new(bpf_map__fd(skel->maps.events), on_record, NULL, NULL);
 	if (!rb) {

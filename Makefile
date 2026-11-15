@@ -25,8 +25,14 @@ $(BUILD)/int_sink.skel.h: $(BUILD)/int_sink.bpf.o
 
 collector: $(BUILD)/collector
 
-$(BUILD)/collector: collector/collector.c xdp/int_sink.h $(BUILD)/int_sink.skel.h
-	$(CC) -O2 -g -Wall -Wextra -I$(BUILD) -Ixdp $< -o $@ -lbpf -lelf -lz
+$(BUILD)/collector: collector/collector.c collector/csv_row.h xdp/int_sink.h $(BUILD)/int_sink.skel.h
+	$(CC) -O2 -g -Wall -Wextra -I$(BUILD) -Ixdp -Icollector $< -o $@ -lbpf -lelf -lz
+
+# The XDP program and the collector's CSV writer compiled as a normal program
+# with stubbed BPF helpers, for tests/test_parser.py (no root, no kernel).
+$(BUILD)/parse_harness: tests/parse_harness.c tests/stubs/bpf/bpf_helpers.h xdp/int_sink.bpf.c \
+		xdp/int_sink.h collector/csv_row.h | $(BUILD)
+	$(CC) -O1 -g -Wall -Wextra -Itests/stubs -I/usr/include/x86_64-linux-gnu -Ixdp -Icollector $< -o $@
 
 $(BUILD):
 	mkdir -p $@
