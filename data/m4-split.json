@@ -1,0 +1,47 @@
+{
+ "train": [
+  103,
+  105,
+  107,
+  110,
+  112,
+  113,
+  114,
+  116,
+  117,
+  120,
+  121,
+  122,
+  124,
+  125,
+  126,
+  128,
+  129
+ ],
+ "test": [
+  101,
+  104,
+  106,
+  108,
+  111,
+  115,
+  118,
+  119,
+  127,
+  130
+ ],
+ "excluded": {
+  "102": "prio: check_csv=fail",
+  "109": "prio: check_csv=fail",
+  "123": "prio: check_csv=fail"
+ },
+ "seeds": [
+  101,
+  130
+ ],
+ "shuffle_seed": 0,
+ "prefixes": {
+  "fifo": "data/m4-fifo-",
+  "prio": "data/m4-prio-"
+ }
+}
