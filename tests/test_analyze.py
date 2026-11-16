@@ -74,6 +74,34 @@ ms2 = np.array([0, 2, 2, 2, 8.5, 10.5, 17.5])
 filled2 = np.array([0, 0, 1, 1, 0, 0, 0], dtype=bool)
 _, stall2 = flag_stalls(ms2 * 1_000_000, filled2, period_ms=2.0, thr_ms=4.0)
 assert list(np.flatnonzero(stall2)) == [6], stall2
+# Correction (2026-11-16): probes lost behind a gap. When the switch halts, the
+# probes already queued in it still come out after the gap; the ones sent during
+# the halt are lost behind them. after_gap = W also flags the first run of
+# missing probes that starts within W samples after the probe ending a gap, up
+# to the number of probes sent during the gap (its excess over the expected
+# spacing, in periods, rounded up).
+#   seq:          0  1  2   3   4   5   6   7   8   9  10  11  12  13  14  15
+ms3 = np.array([0, 2, 4, 26, 28, 30, 30, 30, 30, 30, 30, 30, 44, 46, 46, 50.])
+lost3 = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0], dtype=bool)
+# 2 -> 3: 22 ms against 2 expected: a 20 ms stall, 10 probes were sent in it.
+# 5 -> 12: 14 ms against 14 expected (6 missing): no stall, the old rule skips them.
+_, old3 = flag_stalls(ms3 * 1_000_000, lost3, period_ms=2.0, thr_ms=4.0)
+assert list(np.flatnonzero(old3)) == [3], old3
+_, new3 = flag_stalls(ms3 * 1_000_000, lost3, period_ms=2.0, thr_ms=4.0, after_gap=4)
+assert list(np.flatnonzero(new3)) == [3, 6, 7, 8, 9, 10, 11], new3     # the run starts 3 samples after seq 3
+# Only the first run behind the gap (seq 14 is a second one), and only if it starts inside the window.
+_, far3 = flag_stalls(ms3 * 1_000_000, lost3, period_ms=2.0, thr_ms=4.0, after_gap=2)
+assert list(np.flatnonzero(far3)) == [3], far3
+# Not more probes than the halt can have cost: a 6 ms stall is 3 probes.
+ms4 = np.array([0, 2, 10, 12, 12, 12, 12, 12, 22, 24.])
+lost4 = np.array([0, 0, 0, 0, 1, 1, 1, 1, 0, 0], dtype=bool)
+_, new4 = flag_stalls(ms4 * 1_000_000, lost4, period_ms=2.0, thr_ms=4.0, after_gap=64)
+assert list(np.flatnonzero(new4)) == [2, 4, 5, 6], new4
+# Missing probes inside the gap are flagged as before and do not use up the run behind it.
+ms5 = np.array([0, 2, 2, 2, 16, 18, 18, 18, 24, 26.])
+lost5 = np.array([0, 0, 1, 1, 0, 0, 1, 1, 0, 0], dtype=bool)
+_, new5 = flag_stalls(ms5 * 1_000_000, lost5, period_ms=2.0, thr_ms=4.0, after_gap=64)
+assert list(np.flatnonzero(new5)) == [2, 3, 4, 6, 7], new5              # 1 -> 4: 14 ms against 6: 8 ms, 4 probes
 # A stall in [onset-h, onset) marks the burst.
 assert list(stall_before(np.array([2, 4, 9]), stall, h=2)) == [False, True, True]
 

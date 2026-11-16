@@ -19,6 +19,14 @@
 # at 1 kHz with nothing lost this is the M1 rule "gap >= 5 ms". The probe that
 # ends the gap and any missing probes inside it are flagged. A burst is "after a
 # stall" if a flagged sample falls in [onset-h, onset).
+# Correction (2026-11-16): --stall-after W (default 64, the queue's depth) also
+# flags the probes lost behind a gap: the first run of missing probes starting
+# within W samples after the probe that ends the gap, up to as many as were sent
+# during the gap. A halted switch drops the probes sent while it is halted, but
+# they are missing after the probes it had already queued, not inside the gap
+# (ds040: a 675 ms gap, then 46 queued probes, then 331 missing ones).
+# --stall-after 0 is the rule as first written. analysis/ml loads runs without
+# this option and keeps that rule.
 #
 # --h-sweep [2,5,10,25,50]: h in samples. Each row also gives h in ms, using the
 # nominal probe period (1000 / rate_target from <run>.sent, or --period-ms); that
@@ -115,10 +123,15 @@ def score(alarm, in_burst, onsets, h, dt_ms):
     }
 
 
-def flag_stalls(ktime_ns, filled, period_ms, thr_ms=4.0):
+def flag_stalls(ktime_ns, filled, period_ms, thr_ms=4.0, after_gap=0):
     """Arrival gap (ms, NaN on filled samples and the first one) and a stall mask:
     the received probe ending a gap that exceeds (missing + 1) * period_ms by
-    >= thr_ms, plus the filled samples inside it."""
+    >= thr_ms, plus the filled samples inside it.
+    after_gap = W > 0 (correction of 2026-11-16) also flags the probes lost
+    behind the gap: the first run of filled samples that starts within W samples
+    after the probe ending the gap, up to ceil(excess / period_ms) of them, the
+    number of probes sent during the halt. W is the queue's depth: the probes
+    queued when the halt began still come out first."""
     kt = np.asarray(ktime_ns).astype(np.int64)
     filled = np.asarray(filled, dtype=bool)
     gap = np.full(len(kt), np.nan)
@@ -129,8 +142,18 @@ def flag_stalls(ktime_ns, filled, period_ms, thr_ms=4.0):
     g = np.diff(kt[idx]) / 1e6
     gap[idx[1:]] = g
     excess = g - np.diff(idx) * period_ms
+    n = len(kt)
     for j in np.flatnonzero(excess >= thr_ms - 1e-9):
-        stall[idx[j] + 1:idx[j + 1] + 1] = True
+        end = idx[j + 1]
+        stall[idx[j] + 1:end + 1] = True
+        if after_gap > 0:
+            lost = np.flatnonzero(filled[end + 1:end + 1 + after_gap])
+            if len(lost):
+                a = end + 1 + int(lost[0])
+                b, limit = a, a + int(np.ceil(excess[j] / period_ms - 1e-9))
+                while b < n and b < limit and filled[b]:
+                    b += 1
+                stall[a:b] = True
     return gap, stall
 
 
@@ -216,7 +239,7 @@ def load_run(csv, a):
         print('%s: no .sent rate_target, using median arrival dt %.3f ms as the period'
               % (csv, period))
     gap, stall = flag_stalls(series['ktime_ns'].to_numpy(), series['filled'].to_numpy(),
-                             period, a.stall_ms)
+                             period, a.stall_ms, getattr(a, 'stall_after', 0))
     return {'csv': csv, 'df': df, 'series': series, 'filled': filled, 'q': q,
             'in_burst': in_burst, 'onsets': onsets, 'ends': ends, 'gap': gap, 'stall': stall,
             'period_ms': period}
@@ -326,7 +349,7 @@ def run_sweep(csvs, a, out):
     runs = [load_run(c, a) for c in csvs]
     rows = sweep_h(runs, h_list, a.Q, thr, a.alpha)
     res = {'runs': csvs, 'Q': a.Q, 'k': a.k, 'merge': a.merge, 'thr': thr, 'alpha': a.alpha,
-           'hop_index': a.hop, 'stall_ms': a.stall_ms,
+           'hop_index': a.hop, 'stall_ms': a.stall_ms, 'stall_after': a.stall_after,
            'period_ms': {r['csv']: r['period_ms'] for r in runs},
            'stall_samples_frac': float(np.mean(np.concatenate([r['stall'] for r in runs]))),
            'rows': rows}
@@ -364,7 +387,8 @@ def run_single(csv, a, out):
         'samples': len(q), 'filled_samples': run['filled'], 'median_dt_ms': dt_ms,
         'bursts': len(onsets), 'burst_samples_frac': float(in_burst.mean()),
         'mean_burst_len_samples': float(np.mean(ends - onsets)) if len(onsets) else None,
-        'stall_ms': a.stall_ms, 'stalls': int(np.sum(stall & ~series['filled'].to_numpy())),
+        'stall_ms': a.stall_ms, 'stall_after': a.stall_after,
+        'stalls': int(np.sum(stall & ~series['filled'].to_numpy())),
         'stall_samples_frac': float(stall.mean()),
         'max_arrival_gap_ms': float(np.nanmax(gap)) if np.isfinite(gap).any() else None,
         'bursts_stall_before': int(sb.sum()),
@@ -416,6 +440,9 @@ def main():
     ap.add_argument('--hop', type=int, default=0, help='hop_index to analyse (0 = s1)')
     ap.add_argument('--stall-ms', type=float, default=4.0,
                     help='arrival gap beyond the expected spacing that counts as a stall')
+    ap.add_argument('--stall-after', type=int, default=64,
+                    help='also flag the first run of missing probes starting within this many '
+                         'samples after a gap (0 = off)')
     ap.add_argument('--period-ms', type=float,
                     help='probe period, for h in ms in --h-sweep (default from .sent)')
     ap.add_argument('--sched', help='burst schedule CSV, only used for the plot')

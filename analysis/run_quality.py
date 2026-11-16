@@ -5,7 +5,9 @@
 #       [--fluid data/fluid/m2-dataset-40x90s.csv] [--csv data/m2-runs.csv]
 #       [--tex report/run_quality.tex]
 # Runs are those in split.json (train, test and excluded). Per run:
-#   stall        share of s1 samples flagged by analyze.flag_stalls (hop 0)
+#   stall        share of s1 samples flagged by analyze.flag_stalls (hop 0),
+#                with the probes lost behind a gap (--stall-after, correction
+#                of 2026-11-16)
 #   bursts       analyze.label_bursts on s1's qdepth (Q, k, merge)
 #   predicted    fluid.py's burst count for the run's seed (from <run>.run)
 #   edge_p99_ms, late_max_ms   background sender (.bsent): ON/OFF edge error
@@ -66,7 +68,7 @@ def run_row(prefix, side, fluid, a):
     s, _ = load_series(pd.read_csv(prefix + '.csv'), 0)
     _, onsets, _ = label_bursts(s['qdepth'].to_numpy(), a.Q, a.k, a.merge)
     _, stall = flag_stalls(s['ktime_ns'].to_numpy(), s['filled'].to_numpy(),
-                           nominal_period_ms(prefix + '.csv'), a.stall_ms)
+                           nominal_period_ms(prefix + '.csv'), a.stall_ms, a.stall_after)
     b = read_kv(prefix + '.bsent')
     seed = int(read_kv(prefix + '.run')['seed'])
     return dict(run=os.path.basename(prefix), side=side, seed=seed, stall=float(np.mean(stall)),
@@ -87,6 +89,8 @@ def main():
     ap.add_argument('--k', type=int, default=5)
     ap.add_argument('--merge', type=int, default=50)
     ap.add_argument('--stall-ms', type=float, default=4.0)
+    ap.add_argument('--stall-after', type=int, default=64,
+                    help='also flag probes lost behind a gap (analyze.flag_stalls after_gap; 0 = the first rule)')
     ap.add_argument('--late-ms', type=float, default=1.0)
     a = ap.parse_args()
 
