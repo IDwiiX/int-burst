@@ -11,6 +11,12 @@
 #                 prio: last_data_qdepth / last_data_qtime
 #   arrival-side  virtual backlog V and the arrival rate, from consecutive
 #                 received probes' arr_cnt and ingress_ts
+# Milestone 5 adds a third signal, used in fifo only (cell "FA-egress"):
+#   egress        the same two, Ve and rate_e, from the arrival counter at each
+#                 probe's egress and the egress times. The changed program
+#                 reports that counter (arr_cnt + arr_since); for a recording
+#                 without the field it is interpolated from the readings at
+#                 ingress (egress_counter).
 # Samples are the probes sent, in send order (2 ms nominal). A probe that did
 # not arrive holds the previous sample's values, raises no alarm and is not a
 # training row.
@@ -52,7 +58,7 @@ SLOPE_W = (5, 10, 20)
 ROLL_W = (10, 50)
 SINCE_CAP = 1000
 SIDES = ('queue', 'arrival')
-SIGNALS = {'queue': ('W', 'delay'), 'arrival': ('V', 'rate')}
+SIGNALS = {'queue': ('W', 'delay'), 'arrival': ('V', 'rate'), 'egress': ('Ve', 'rate_e')}
 
 
 def s1_rows(csv):
@@ -78,6 +84,21 @@ def virtual_backlog(arr_cnt, ingress_us):
     return np.array(V), np.concatenate(([0.0], a / dt))
 
 
+def egress_counter(arr_cnt, ingress_us, egress_us, arr_since=None):
+    """The arrival counter at each received probe's egress, counted from the
+    first probe's ingress reading. arr_since (the changed program's field: data
+    arrivals between the probe's ingress and its egress): arr_cnt + arr_since.
+    Without it: the readings (ingress time, arr_cnt) of all received probes,
+    interpolated linearly at the egress time and rounded to the nearest
+    integer; after the last reading its value is held."""
+    arr = np.concatenate(([0], np.cumsum(np.diff(np.asarray(arr_cnt, dtype=np.int64)) % U32)))
+    if arr_since is not None:
+        return arr + np.asarray(arr_since, dtype=np.int64)
+    ing = np.asarray(ingress_us, dtype=np.int64)
+    last = np.concatenate((np.diff(ing) > 0, [True]))      # of probes sharing a stamp, the later reading
+    return np.rint(np.interp(np.asarray(egress_us, dtype=float), ing[last], arr[last])).astype(np.int64)
+
+
 def fill(values, seq, n):
     """Values of the received probes (at their seq) -> all n samples; a missing
     probe holds the previous value, the ones before the first received its value."""
@@ -88,9 +109,12 @@ def fill(values, seq, n):
     return np.asarray(values, dtype=float)[np.maximum(pos, 0)]
 
 
-def prepare(g, n_sent, period_ms, bsent_t0_ns=None):
+def prepare(g, n_sent, period_ms, bsent_t0_ns=None, egress_from=None):
     """s1's hop rows of one run -> signals, labels and times. Arrays named
-    *_s have one entry per sample (probe sent); the others are noted."""
+    *_s have one entry per sample (probe sent); the others are noted.
+    egress_from: 'read' takes the egress counter from the arr_since column,
+    'interp' interpolates it; None reads it if the column is there and
+    complete, and interpolates otherwise."""
     seq = g['probe_seq'].to_numpy(dtype=np.int64)
     keep = seq < n_sent
     if not keep.all():
@@ -98,7 +122,12 @@ def prepare(g, n_sent, period_ms, bsent_t0_ns=None):
     mode = mode_of(g)
     tr = truth(g, mode)
     off = dict(zip(BOUNDS, offset_bounds(g)))
-    _, ing, _ = switch_times(g)
+    eg, ing, _ = switch_times(g)
+    has_field = 'arr_since' in g.columns and not g['arr_since'].isna().any()
+    if egress_from is None:
+        egress_from = 'read' if has_field else 'interp'
+    if egress_from == 'read' and not has_field:
+        raise ValueError('no arr_since column: this run was not recorded with the changed program')
     send_ns = g['send_ns'].to_numpy(dtype=np.int64)
     t0 = int(send_ns[0]) - int(seq[0]) * int(round(period_ms * 1e6))    # when sample 0 was sent
     recv = np.zeros(n_sent, dtype=bool)
@@ -114,7 +143,10 @@ def prepare(g, n_sent, period_ms, bsent_t0_ns=None):
         W = g['last_data_qdepth'].to_numpy(dtype=float)
         delay = g['last_data_qtime_us'].to_numpy(dtype=float) / 1e3
     V, rate = virtual_backlog(g['arr_cnt'], ing)
-    sig = {k: fill(v, seq, n_sent) for k, v in (('W', W), ('delay', delay), ('V', V), ('rate', rate))}
+    ce = egress_counter(g['arr_cnt'], ing, eg, g['arr_since'].to_numpy(dtype=np.int64) if egress_from == 'read' else None)
+    Ve, rate_e = virtual_backlog(np.maximum.accumulate(ce), eg)
+    sig = {k: fill(v, seq, n_sent) for k, v in (('W', W), ('delay', delay), ('V', V), ('rate', rate),
+                                                ('Ve', Ve), ('rate_e', rate_e))}
 
     to_ms = lambda us, b: (1000.0 * np.asarray(us, dtype=float) + off[b] - t0) / 1e6
     onsets = {b: to_ms(tr['onsets_us'], b) for b in BOUNDS}
@@ -126,7 +158,7 @@ def prepare(g, n_sent, period_ms, bsent_t0_ns=None):
         in_burst[b] = inside & recv
     out = {'mode': mode, 'n': n_sent, 'period_ms': period_ms, 'recv_s': recv, 'send_s': send_s,
            'lag_s': lag_s, 'sig': sig, 'onsets_ms': onsets, 'ends_ms': ends, 'in_burst_s': in_burst,
-           'offset_ns': off, 't0_ns': t0, 'minutes': n_sent * period_ms / 60000.0,
+           'egress_from': egress_from, 'offset_ns': off, 't0_ns': t0, 'minutes': n_sent * period_ms / 60000.0,
            'bursts': len(tr['onsets_us'])}
     if bsent_t0_ns is not None:
         # Onsets on time since the background sender's start, with the midpoint
@@ -136,11 +168,11 @@ def prepare(g, n_sent, period_ms, bsent_t0_ns=None):
     return out
 
 
-def load_run(prefix):
+def load_run(prefix, egress_from=None):
     """One recorded run (data/m4-fifo-103 ...) -> prepare()."""
     run, sent, bsent = (read_kv(prefix + e) for e in ('.run', '.sent', '.bsent'))
     r = prepare(s1_rows(prefix + '.csv'), int(sent['sent']), 1000.0 / float(sent['rate_target']),
-                int(bsent['t_start_mono_ns']))
+                int(bsent['t_start_mono_ns']), egress_from)
     if r['mode'] != run['mode']:
         raise ValueError('%s: recorded as %s but the probes took the %s lane' % (prefix, run['mode'], r['mode']))
     return dict(r, name=prefix, seed=int(run['seed']))
@@ -176,9 +208,10 @@ def _since(x, name):
 
 
 def feature_names(side):
-    """side: 'queue', 'arrival', or 'rate' (the ablation: arrival rate alone)."""
+    """side: 'queue', 'arrival', 'egress', or 'rate' (the ablation: arrival
+    rate alone)."""
     z = np.zeros(2)
-    return features({'W': z, 'delay': z, 'V': z, 'rate': z}, side)[1]
+    return features({'W': z, 'delay': z, 'V': z, 'rate': z, 'Ve': z, 'rate_e': z}, side)[1]
 
 
 def features(sig, side):

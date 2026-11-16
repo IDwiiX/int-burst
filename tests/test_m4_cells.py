@@ -85,6 +85,43 @@ assert p['mode'] == 'prio' and p['bursts'] == 1 and p['sig']['W'][110] == 30
 assert p['sig']['delay'][110] == 120.0 and r['sig']['delay'][110] == 40.0     # ms
 assert abs(p['lag_s'][110] - 3.4) < 1e-6                                       # probes do not wait
 
+# ---- FA-egress: the arrival counter at the probe's egress -------------------
+# Readings (ingress time, counter): (0, 0), (2000, 4), (4000, 8), (6000, 8).
+# Interpolated at the egress times and rounded; held after the last reading.
+ce = C.egress_counter([0, 4, 8, 8], [0, 2000, 4000, 6000], [1000, 2400, 4000, 9000])
+assert list(ce) == [2, 5, 8, 8], ce
+# The changed program reports the arrivals since the ingress reading itself.
+assert list(C.egress_counter([0, 4, 8, 8], [0, 2000, 4000, 6000], [1000, 2400, 4000, 9000],
+                             arr_since=[3, 1, 0, 2])) == [3, 5, 8, 10]
+# The counter may wrap, and two probes may share an ingress stamp (the later
+# reading stands).
+assert list(C.egress_counter([U32 - 2, 2, 6], [0, 2000, 4000], [2000, 4000, 4000])) == [4, 8, 8]
+assert list(C.egress_counter([0, 3, 9], [0, 2000, 2000], [2000, 2100, 2200])) == [9, 9, 9]
+# One fifo run: 2 data packets per probe gap from sample 100 to 149, and the
+# probes from 100 on wait 20 ms (10 probe gaps). At ingress, probe 100 has seen
+# 2 of those packets; when it leaves, 20 more have arrived.
+dp = np.where((np.arange(n) >= 100) & (np.arange(n) < 150), 2, 0)
+ge = hops(n, 0, np.zeros(n, dtype=int), own_qt_us=np.where(np.arange(n) >= 100, 20_000, 0), data_per_probe=dp)
+e = C.prepare(ge, n, 2.0)
+assert e['sig']['V'][100] == 1.5 and e['sig']['V'][99] == 0                    # 2 arrivals - 0.5 drained
+assert e['sig']['Ve'][99] == 0 and 15 <= e['sig']['Ve'][100] <= 17, e['sig']['Ve'][98:102]
+assert e['sig']['rate_e'][99] == 0 and e['sig']['rate_e'][101] == 1000.0       # 2 packets per 2 ms
+# With the field of the changed program the counter is read, not interpolated.
+ge2 = ge.assign(arr_since=np.where(np.arange(n) == 100, 40, 0))
+e2 = C.prepare(ge2, n, 2.0)
+assert e2['sig']['Ve'][100] > 30 and np.array_equal(e2['sig']['V'], e['sig']['V'])
+assert np.array_equal(C.prepare(ge2, n, 2.0, egress_from='interp')['sig']['Ve'], e['sig']['Ve'])
+assert np.array_equal(C.prepare(ge, n, 2.0, egress_from='interp')['sig']['Ve'], e['sig']['Ve'])
+try:
+    C.prepare(ge, n, 2.0, egress_from='read')
+    raise AssertionError('reading a field the file does not have must fail')
+except ValueError:
+    pass
+# Features of the egress side: the same columns as the arrival side, on Ve and rate_e.
+Xe, names_e = C.features(e['sig'], 'egress')
+assert names_e == [x.replace('rate_', 'rate_e_').replace('V_', 'Ve_') for x in C.feature_names('arrival')]
+assert C.feature_names('egress') == names_e and Xe.shape == (n, len(names_e))
+
 # ---- target: an onset within (send, send + h samples] -----------------------
 on = r['onsets_ms']['lo'][0]
 y = C.target(r, 10)
