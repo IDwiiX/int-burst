@@ -1210,7 +1210,10 @@ switches and the sink. In Milestone~2, pinning keeps our own processes on
 separate cores, but WSL2 cannot reserve those cores, so Windows and other
 VM work can still take them. The late runs in Section~\ref{sec:m2data} and
 the failure of \texttt{ds035} fit such interference, but we have no
-host-side trace to confirm it. The kernel is the WSL2 build (5.15), and
+host-side trace to confirm it. The switches can also halt outright: in
+\texttt{ds040} the clocks of both switches fell 0.67\,s behind the
+collector's while the probe sender kept its schedule, and the 331 probes
+sent in that time were lost. The kernel is the WSL2 build (5.15), and
 native XDP was only tested on veth interfaces.
 
 \textbf{Probe resolution.} With 1\,kHz probes (Milestone~1) the series has
