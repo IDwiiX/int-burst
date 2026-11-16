@@ -662,3 +662,52 @@ count fit, 5.10 ms with a constant shift and 5.62 ms with no shift at all, so
 most of the difference between the two ground truths is scatter of about
 5 ms that neither explains. As registered, this changes nothing: H1 is still
 scored with the fifo onsets as they are and moved by each seed's median shift.
+
+## Phase 5, cross-validation and freeze (2026-11-16, training seeds only)
+
+`analysis/m4/crossval.py` on the 17 training seeds, 5 folds by seed, each fold
+scored with the threshold picked on the other four; `data/m4-cv.json`;
+frozen in `analysis/m4/frozen.json` before any test seed was read. Lag-adjusted
+F1 at h = 10, lower offset bound (upper bound in brackets):
+
+| | queue-side | arrival-side |
+|---|---|---|
+| **fifo**, EWMA+slope | 0.001 (0.000) | 0.000 (0.000) |
+| **fifo**, Holt | 0.004 (0.000) | 0.000 (0.000) |
+| **fifo**, LightGBM | 0.001 (0.000) | 0.000 (0.000) |
+| **prio**, EWMA+slope | 0.711 (0.712) | 0.752 (0.764) |
+| **prio**, Holt | 0.715 (0.710) | 0.747 (0.736) |
+| **prio**, LightGBM | 0.735 (0.727) | 0.769 (0.770) |
+
+Ablation at h = 10, arrival rate alone: 0.000 in fifo, 0.570 (0.561) in prio.
+
+What the fifo row means. With the registered scorer an alarm is a true
+positive only if it is sent within h of the onset and in hand before it. In
+fifo a probe sent in the last 20 ms before the queue reaches 20 is still in
+that queue at the onset: the last probe sent before an onset takes a median of
+30.5 ms to be in hand (3.1 ms in prio). Counting the bursts for which any
+probe at all was sent in the window and was in hand in time gives the ceiling
+of the lag-adjusted recall, whatever the predictor:
+
+| | h = 5 | h = 10 | h = 25 |
+|---|---|---|---|
+| fifo | 0 of 540 | 2 of 540 (0 at the upper bound) | 536 of 540 |
+| prio | 519 of 524 | 520 of 524 | 521 of 524 |
+
+So at the primary horizon the fifo cells cannot score, by the arithmetic of
+the queue (20 packets at 750 pkt/s are 26.7 ms, more than the 20 ms horizon),
+not by any weakness of a predictor. Consequences, stated before the test:
+
+- H1 at h = 10 is decided by this ceiling. It measures that the fifo lane
+  cannot deliver a 20 ms warning at all, not how much lead a predictor loses.
+- The fifo thresholds at h = 5 and 10 are not meaningful: every threshold
+  scores 0 at h = 5 (the tie rule then takes the lowest one, 1), and at h = 10
+  the choice hangs on the two bursts above, both in one fold. The fifo alarm
+  rates at these horizons mean nothing.
+- H2 and H4 compare, in fifo at h = 10, two cells that are both at 0.
+- At h = 25 both transports can warn (fifo queue-side 0.496 to 0.519, prio
+  0.775 to 0.803, lower bound), so that horizon is where fifo and prio can be
+  compared as predictors. It is a secondary horizon in the pre-registration.
+
+Nothing is changed here: the frozen file follows the registered rule as it
+stands.
