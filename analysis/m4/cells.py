@@ -256,13 +256,14 @@ def holt_forecast(x, h, alpha, beta):
 
 # ---- scoring --------------------------------------------------------------
 
-def score(run, alarm_s, h, bound):
+def score(run, alarm_s, h, bound, required=(0,)):
     """lag_score() counts for a boolean alarm series over the samples, in ms.
     Alarms of probes that did not arrive or were sent inside a burst (as placed
-    with this bound) do not count."""
+    with this bound) do not count. required: leads after lag, in ms, for which
+    the in-time counts are kept (0 = strictly before the onset)."""
     at = np.flatnonzero(np.asarray(alarm_s, dtype=bool) & run['recv_s'] & ~run['in_burst_s'][bound])
     sent = run['send_s'][at]
-    c = lag_score(sent, run['lag_s'][at], run['onsets_ms'][bound], h * run['period_ms'])
+    c = lag_score(sent, run['lag_s'][at], run['onsets_ms'][bound], h * run['period_ms'], required)
     return dict(c, episodes=alarm_episodes(sent, EPISODE_GAP_MS), minutes=run['minutes'])
 
 
