@@ -52,7 +52,9 @@ struct int_hop_v2 {
 	__be32 ingress_ts;	/* own ingress timestamp, us */
 	__be32 arr_cnt;		/* non-probe arrivals toward the egress port */
 	__be16 last_data_qdepth;
-	__be16 spare;
+	__be16 arr_since;	/* non-probe arrivals between own ingress and egress
+				 * (Milestone 5 variant); the Milestone 4 program
+				 * writes 0 here (its spare field) */
 	__be32 last_data_qtime;	/* us */
 	__be32 last_data_ts;	/* us */
 };
@@ -63,7 +65,8 @@ _Static_assert(sizeof(struct int_hop_v2) == 32, "hop v2 is 32 bytes");
 
 /* One ring-buffer record per hop, host byte order. hop_index is path order:
  * 0 = first switch. A v1 hop has only the fields up to egress_ts_us; send_ns,
- * the fields from ingress_ts_us to last_data_ts_us and flags are then 0. */
+ * the fields from ingress_ts_us to last_data_ts_us, arr_since and flags are
+ * then 0. */
 struct hop_rec {
 	__u64 ktime_ns;		/* arrival at the sink, CLOCK_MONOTONIC */
 	__u64 send_ns;
@@ -78,9 +81,9 @@ struct hop_rec {
 	__u32 last_data_qdepth;
 	__u32 last_data_qtime_us;
 	__u32 last_data_ts_us;
-	__u16 version;
+	__u16 arr_since;
+	__u8 version;
 	__u8 flags;
-	__u8 pad;
 };
 
 _Static_assert(sizeof(struct hop_rec) == 64, "hop_rec is 64 bytes, no holes");

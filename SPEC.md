@@ -890,3 +890,26 @@ sent during the gap (`analyze.flag_stalls(..., after_gap=64)`,
   view. With the wording "immediately following the gap" taken literally (a
   missing probe directly after the probe ending the gap), ds040's 331 probes
   would stay unflagged, because 46 received probes come first.
+
+## Milestone 5: the egress variant of the program and the `arr_since` field (2026-11-17)
+
+Confirmed by the user after the Step 2 feasibility check; the rules are in
+`data/m5-prereg.md` (amendment of 2026-11-17).
+
+- Two programs. `p4/int_burst.p4` is the Milestone 4 program and is not
+  edited. The variant is that file with `p4/arr_at_egress.patch` applied
+  (`make p4-egress`, `make run-egress`): the `arr_cnt` register is declared at
+  the top level, keeps its control-plane name `MyIngress.arr_cnt`, and is read
+  once more in `add_hop`, at the probe's egress.
+- Hop record v2, offset 22, 2 bytes: `spare` (0) in the Milestone 4 program;
+  `arr_since` in the variant: non-probe packets that entered ingress toward
+  the probe's egress port between the probe's ingress reading (`arr_cnt`) and
+  its egress, saturating at 65535. The record stays 32 bytes. The counter at
+  egress is `arr_cnt + arr_since`.
+- Collector CSV: one more column at the end, `arr_since` (empty for v1 hops).
+  The XDP sink and the collector copy the field whatever the program, so a
+  run of the Milestone 4 program has 0 in it. `analysis/m4/hops.py` keeps the
+  column when a file has it.
+- Analysis: `analysis/m4/cells.py`, side `egress` (signals `Ve`, `rate_e`),
+  from the counter read (`arr_since` present) or interpolated from the
+  readings at ingress (older recordings).

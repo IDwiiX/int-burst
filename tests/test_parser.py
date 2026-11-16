@@ -37,8 +37,9 @@ def v1(seq, hops):
     return udp_frame(struct.pack('!HHI', len(hops), 0, seq) + b''.join(struct.pack('!IIII', *h) for h in hops))
 
 
-# swid, flags, qdepth, qtime, egress_ts, ingress_ts, arr_cnt, ld_qdepth, spare, ld_qtime, ld_ts
-S1 = (1, 1, 65535, 115, 4000000001, 4000000000, 0xFFFFFFFE, 44, 0, 177500, 3999999000)
+# swid, flags, qdepth, qtime, egress_ts, ingress_ts, arr_cnt, ld_qdepth, arr_since (the spare
+# field of the Milestone 4 program, which writes 0), ld_qtime, ld_ts
+S1 = (1, 1, 65535, 115, 4000000001, 4000000000, 0xFFFFFFFE, 44, 37, 177500, 3999999000)
 S2 = (2, 0, 3, 50, 5000000, 4999000, 12, 0, 0, 0, 0)
 FRAMES = [
     v2(7, [S2, S1]),                                        # 0: two v2 hops
@@ -73,14 +74,14 @@ assert cnt == {'pkts': 9, 'int_pkts': 5, 'records': 9, 'rb_fail': 0}, cnt
 lines = csv.strip().split('\n')
 assert lines[0] == ('ktime_ns,probe_seq,hop_index,swid,qdepth,qtime_us,egress_ts_us,version,flags,'
                     'send_ns,ingress_ts_us,arr_cnt,last_data_qdepth,last_data_qtime_us,'
-                    'last_data_ts_us'), lines[0]
+                    'last_data_ts_us,arr_since'), lines[0]
 # Frame 0: the wire order is newest first; hop_index is path order (s1 = 0).
-assert lines[1] == '1000,7,1,2,3,50,5000000,2,0,%d,4999000,12,0,0,0' % SEND_NS, lines[1]
+assert lines[1] == '1000,7,1,2,3,50,5000000,2,0,%d,4999000,12,0,0,0,0' % SEND_NS, lines[1]
 assert lines[2] == ('1000,7,0,1,65535,115,4000000001,2,1,%d,4000000000,4294967294,44,177500,'
-                    '3999999000' % SEND_NS), lines[2]
+                    '3999999000,37' % SEND_NS), lines[2]
 # Frame 1: a v1 hop keeps its seven columns; the v2 columns stay empty.
-assert lines[3] == '2000,8,1,2,0,651,347841705,0,,,,,,,', lines[3]
-assert lines[4] == '2000,8,0,1,20,26700,348357759,0,,,,,,,', lines[4]
+assert lines[3] == '2000,8,1,2,0,651,347841705,0,,,,,,,,', lines[3]
+assert lines[4] == '2000,8,0,1,20,26700,348357759,0,,,,,,,,', lines[4]
 # Frame 2: only the hop that is fully there; frame 3: MAX_HOPS = 4 records.
 assert lines[5].startswith('3000,9,1,2,') and lines[6].startswith('4000,10,5,2,'), lines[5:7]
 assert [x.split(',')[2] for x in lines[6:10]] == ['5', '4', '3', '2'], lines[6:10]
@@ -93,7 +94,8 @@ a = d.iloc[1]
 assert (a['swid'], a['flags'], a['qdepth'], a['arr_cnt'], a['last_data_qdepth'],
         a['last_data_qtime_us'], a['last_data_ts_us'], a['ingress_ts_us'], a['send_ns']) == (
         1, 1, 65535, 0xFFFFFFFE, 44, 177500, 3999999000, 4000000000, SEND_NS), a
-assert d.iloc[2:4][['flags', 'send_ns', 'arr_cnt', 'last_data_ts_us']].isna().all().all()
+assert d.iloc[2:4][['flags', 'send_ns', 'arr_cnt', 'last_data_ts_us', 'arr_since']].isna().all().all()
+assert list(d['arr_since'].iloc[:2]) == [0, 37]              # the last column, kept by the reader
 
 # A full ring buffer loses that record only, and is counted.
 csv2, verdicts2, cnt2 = run(FRAMES, {'RB_FAIL_AT': '2'})

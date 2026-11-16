@@ -105,7 +105,7 @@ int int_sink(struct xdp_md *ctx)
 			r->last_data_ts_us = bpf_ntohl(hop[i].last_data_ts);
 			r->version = INT_V2;
 			r->flags = hop[i].flags;
-			r->pad = 0;
+			r->arr_since = bpf_ntohs(hop[i].arr_since);
 			bpf_ringbuf_submit(r, 0);
 			inc(CNT_RECORDS);
 		}

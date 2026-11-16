@@ -39,6 +39,12 @@ assert list(onsets) == [2]
 # read_hops gives one layout for both formats.
 v1, v2 = read_hops(io.StringIO(V1)), read_hops(io.StringIO(V2))
 assert list(v1.columns) == list(v2.columns) == V1_COLS + V2_COLS
+# A file of the Milestone 5 collector has one more column, arr_since; it is kept
+# as it is, and files without it do not get one.
+V3 = '\n'.join(line + (',arr_since' if i == 0 else ',%d' % (i % 3)) for i, line in enumerate(V2.strip().split('\n'))) + '\n'
+v3 = read_hops(io.StringIO(V3))
+assert list(v3.columns) == V1_COLS + V2_COLS + ['arr_since'] and v3[V1_COLS + V2_COLS].equals(v2)
+assert list(v3['arr_since']) == [i % 3 for i in range(1, 11)] and str(v3['arr_since'].dtype) == 'Int64'
 assert len(v1) == len(v2) == 10
 assert (v1['version'] == 0).all() and v1[V2_COLS[1:]].isna().all().all()
 assert (v2['version'] == 2).all() and not v2[V2_COLS[1:]].isna().any().any()
