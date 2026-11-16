@@ -486,6 +486,25 @@
    "threshold_from": "out-of-fold scores of the 17 training seeds"
   }
  },
+ "better_baseline": {
+  "FQ": {
+   "25": "holt"
+  },
+  "FA": {
+   "25": "holt"
+  },
+  "PQ": {
+   "5": "holt",
+   "10": "holt",
+   "25": "ewma_slope"
+  },
+  "PA": {
+   "5": "holt",
+   "10": "ewma_slope",
+   "25": "ewma_slope"
+  },
+  "rule": "higher cross-validated lag-adjusted F1 at the lower offset bound, training seeds; used by H3"
+ },
  "ablation": {
   "cells": [
    "FA-rate",
