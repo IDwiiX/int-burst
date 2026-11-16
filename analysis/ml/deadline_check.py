@@ -179,34 +179,24 @@ def evaluate(runs, alarms, h):
             'new': {b: pooled(v) for b, v in new.items()}}
 
 
-def log(msg):
-    print('[%s] %s' % (time.strftime('%H:%M:%S'), msg), file=sys.stderr, flush=True)
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--parts', default='train,test')
-    ap.add_argument('--no-gru', action='store_true')
-    a = ap.parse_args()
-    import metrics as M
+def frozen_scores(parts, names, frozen):
+    """(training runs, test runs or None, scores) for Milestone 3's frozen
+    models. scores[part, model, h]: one array per run. Training runs: the
+    out-of-fold scores of the cross-validation. Test runs: each model fitted
+    again on all training runs exactly as evaluate_test.py does."""
     import models
-    from cv import LABEL, windows
+    from cv import windows
     from features import HORIZONS, load_part, stack, unstack
-    with open(os.path.join(HERE, 'frozen.json')) as f:
-        frozen = json.load(f)
-    names = [m for m in frozen['models'] if not (a.no_gru and m == 'gru')]
-    out = {'exploratory': True, 'note': 'not part of the Milestone 3 protocol; recorded results unchanged', 'parts': {}}
-
     train = load_part('train')
     scores = {}                                            # (part, model, h) -> one array per run
-    if 'train' in a.parts:
+    if 'train' in parts:
         for name in names:
             with open('build/ml/cv_%s.pkl' % name, 'rb') as fh:
                 oof = pickle.load(fh)['oof']
             for h in HORIZONS:
                 scores['train', name, h] = unstack(train, oof[h])
     test = None
-    if 'test' in a.parts:
+    if 'test' in parts:
         Xtr, _, ytr = stack(train)
         wtr = windows(train) if 'gru' in names else None
         test = load_part('test')
@@ -227,6 +217,27 @@ def main():
                     scores['test', name, h] = unstack(test, models.predict(name, models.fit(name, Xtr, ytr[h], cfg), Xte))
             log('%s fitted as in evaluate_test.py, %.0f s' % (name, time.time() - t))
         del Xtr, Xte
+    return train, test, scores
+
+
+def log(msg):
+    print('[%s] %s' % (time.strftime('%H:%M:%S'), msg), file=sys.stderr, flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--parts', default='train,test')
+    ap.add_argument('--no-gru', action='store_true')
+    a = ap.parse_args()
+    import metrics as M
+    from cv import LABEL
+    from features import HORIZONS
+    with open(os.path.join(HERE, 'frozen.json')) as f:
+        frozen = json.load(f)
+    names = [m for m in frozen['models'] if not (a.no_gru and m == 'gru')]
+    out = {'exploratory': True, 'note': 'not part of the Milestone 3 protocol; recorded results unchanged', 'parts': {}}
+
+    train, test, scores = frozen_scores(a.parts, names, frozen)
 
     recorded = {'train': 'data/m3-cv.json', 'test': 'data/m3-test.json'}
     for part, runs in (('train', train), ('test', test)):

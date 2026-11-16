@@ -97,4 +97,28 @@ offs = np.full(n, off)
 offs[30:] += 7_000_000
 c = D.deadline_counts(alarm, onsets, kt, eg_us, recv, offs, h=10)
 assert np.allclose(c['lead_ms'], [15.5 + 7.0])
+
+
+# stall_rule_check.both_rules: the same alarms scored with the runs' own stall
+# flag and with another one; the runs themselves are not modified.
+def _test_both_rules():
+    import metrics as M
+    import stall_rule_check as S
+    n = 400
+    q = np.zeros(n)
+    in_burst = np.zeros(n, dtype=bool)
+    in_burst[100:120] = in_burst[300:320] = True
+    run = {'q': q, 'qt': np.zeros(n), 'in_burst': in_burst, 'onsets': np.array([100, 300]),
+           'stall': np.zeros(n, dtype=bool), 'period_ms': 2.0}
+    alarm = np.zeros(n, dtype=bool)
+    alarm[95] = True                                   # predicts the first burst only
+    flag = np.zeros(n, dtype=bool)
+    flag[295] = True                                   # a stall just before the second burst
+    r = S.both_rules([run], [alarm], 10, [flag], M.evaluate)
+    assert r['first']['bursts'] == 2 and r['first']['recall'] == 0.5
+    assert r['corrected']['bursts'] == 1 and r['corrected']['recall'] == 1.0
+    assert not run['stall'].any()
+
+
+_test_both_rules()
 print('ok')

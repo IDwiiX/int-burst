@@ -1,0 +1,520 @@
+{
+ "note": "not part of the Milestone 3 protocol; recorded results unchanged",
+ "after_gap": 64,
+ "parts": {
+  "train": [
+   {
+    "first": {
+     "bursts": 878,
+     "recall": 0.9965831435079726,
+     "precision": 0.04635655606529393,
+     "f1": 0.08859220218514423
+    },
+    "corrected": {
+     "bursts": 877,
+     "recall": 0.9965792474344356,
+     "precision": 0.04630568151507069,
+     "f1": 0.08849927725528024
+    },
+    "model": "threshold",
+    "h": 5,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 878,
+     "recall": 0.3052391799544419,
+     "precision": 0.31957928802589,
+     "f1": 0.31224467523427196
+    },
+    "corrected": {
+     "bursts": 877,
+     "recall": 0.3055872291904219,
+     "precision": 0.31957928802589,
+     "f1": 0.31242667815713715
+    },
+    "model": "ewma_slope",
+    "h": 5,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 878,
+     "recall": 0.8496583143507973,
+     "precision": 0.40274599542334094,
+     "f1": 0.5464632801281918
+    },
+    "corrected": {
+     "bursts": 877,
+     "recall": 0.8506271379703535,
+     "precision": 0.40274599542334094,
+     "f1": 0.5466635023336955
+    },
+    "model": "logreg",
+    "h": 5,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 878,
+     "recall": 0.835990888382688,
+     "precision": 0.7395431622663898,
+     "f1": 0.7848149584145371
+    },
+    "corrected": {
+     "bursts": 877,
+     "recall": 0.8369441277080958,
+     "precision": 0.7395431622663898,
+     "f1": 0.7852347567680648
+    },
+    "model": "lgbm",
+    "h": 5,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 878,
+     "recall": 0.8200455580865603,
+     "precision": 0.6877801015835077,
+     "f1": 0.7481117112270018
+    },
+    "corrected": {
+     "bursts": 877,
+     "recall": 0.8209806157354618,
+     "precision": 0.6877801015835077,
+     "f1": 0.7485005737583134
+    },
+    "model": "gru",
+    "h": 5,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 820,
+     "recall": 0.998780487804878,
+     "precision": 0.0864451283817231,
+     "f1": 0.15911844727153374
+    },
+    "corrected": {
+     "bursts": 819,
+     "recall": 0.9987789987789988,
+     "precision": 0.0863468078694735,
+     "f1": 0.1589518520032273
+    },
+    "model": "threshold",
+    "h": 10,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 820,
+     "recall": 0.9963414634146341,
+     "precision": 0.6102733270499529,
+     "f1": 0.7569214765912116
+    },
+    "corrected": {
+     "bursts": 819,
+     "recall": 0.9963369963369964,
+     "precision": 0.6102120974076983,
+     "f1": 0.7568730898133408
+    },
+    "model": "ewma_slope",
+    "h": 10,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 820,
+     "recall": 0.8768292682926829,
+     "precision": 0.5028125358741821,
+     "f1": 0.6391234979795144
+    },
+    "corrected": {
+     "bursts": 819,
+     "recall": 0.8778998778998779,
+     "precision": 0.5028125358741821,
+     "f1": 0.6394076846805353
+    },
+    "model": "logreg",
+    "h": 10,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 820,
+     "recall": 0.9439024390243902,
+     "precision": 0.7678039085789997,
+     "f1": 0.8467947589431986
+    },
+    "corrected": {
+     "bursts": 819,
+     "recall": 0.945054945054945,
+     "precision": 0.7678039085789997,
+     "f1": 0.8472582304089492
+    },
+    "model": "lgbm",
+    "h": 10,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 820,
+     "recall": 0.8975609756097561,
+     "precision": 0.7580931263858093,
+     "f1": 0.8219528527145455
+    },
+    "corrected": {
+     "bursts": 819,
+     "recall": 0.8974358974358975,
+     "precision": 0.7580394766023508,
+     "f1": 0.8218688705915491
+    },
+    "model": "gru",
+    "h": 10,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 764,
+     "recall": 1.0,
+     "precision": 0.1649656871370755,
+     "f1": 0.28321123782191676
+    },
+    "corrected": {
+     "bursts": 763,
+     "recall": 1.0,
+     "precision": 0.16473603731450007,
+     "f1": 0.28287274032376886
+    },
+    "model": "threshold",
+    "h": 25,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 764,
+     "recall": 1.0,
+     "precision": 0.49729939938642354,
+     "f1": 0.6642618030705298
+    },
+    "corrected": {
+     "bursts": 763,
+     "recall": 1.0,
+     "precision": 0.49727767695099817,
+     "f1": 0.6642424242424243
+    },
+    "model": "ewma_slope",
+    "h": 25,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 764,
+     "recall": 0.8926701570680629,
+     "precision": 0.5546315356113627,
+     "f1": 0.6841738975548346
+    },
+    "corrected": {
+     "bursts": 763,
+     "recall": 0.8938401048492791,
+     "precision": 0.5546315356113627,
+     "f1": 0.6845172471390858
+    },
+    "model": "logreg",
+    "h": 25,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 764,
+     "recall": 0.943717277486911,
+     "precision": 0.8154220779220779,
+     "f1": 0.874891350720117
+    },
+    "corrected": {
+     "bursts": 763,
+     "recall": 0.944954128440367,
+     "precision": 0.8154220779220779,
+     "f1": 0.8754224877261764
+    },
+    "model": "lgbm",
+    "h": 25,
+    "reproduces_recorded": null
+   },
+   {
+    "first": {
+     "bursts": 764,
+     "recall": 0.9358638743455497,
+     "precision": 0.7064992232004143,
+     "f1": 0.8051655583767239
+    },
+    "corrected": {
+     "bursts": 763,
+     "recall": 0.9357798165137615,
+     "precision": 0.7064612197332643,
+     "f1": 0.8051097688885674
+    },
+    "model": "gru",
+    "h": 25,
+    "reproduces_recorded": null
+   }
+  ],
+  "test": [
+   {
+    "first": {
+     "bursts": 352,
+     "recall": 0.9943181818181818,
+     "precision": 0.04120090186305921,
+     "f1": 0.07912322713379756
+    },
+    "corrected": {
+     "bursts": 351,
+     "recall": 0.9943019943019943,
+     "precision": 0.04108711132209827,
+     "f1": 0.07891332158270248
+    },
+    "model": "threshold",
+    "h": 5,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 352,
+     "recall": 0.29545454545454547,
+     "precision": 0.29300567107750475,
+     "f1": 0.29422501277652036
+    },
+    "corrected": {
+     "bursts": 351,
+     "recall": 0.2962962962962963,
+     "precision": 0.29300567107750475,
+     "f1": 0.29464179636450044
+    },
+    "model": "ewma_slope",
+    "h": 5,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 352,
+     "recall": 0.7954545454545454,
+     "precision": 0.2589108910891089,
+     "f1": 0.3906650162199078
+    },
+    "corrected": {
+     "bursts": 351,
+     "recall": 0.7948717948717948,
+     "precision": 0.25799256505576207,
+     "f1": 0.3895487796045484
+    },
+    "model": "logreg",
+    "h": 5,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 352,
+     "recall": 0.7869318181818182,
+     "precision": 0.7164518574677786,
+     "f1": 0.7500397562761192
+    },
+    "corrected": {
+     "bursts": 351,
+     "recall": 0.7863247863247863,
+     "precision": 0.716236722306525,
+     "f1": 0.7496461001968029
+    },
+    "model": "lgbm",
+    "h": 5,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 352,
+     "recall": 0.7670454545454546,
+     "precision": 0.6126855600539811,
+     "f1": 0.6812308615697542
+    },
+    "corrected": {
+     "bursts": 351,
+     "recall": 0.7663817663817664,
+     "precision": 0.6121621621621621,
+     "f1": 0.6806455847155388
+    },
+    "model": "gru",
+    "h": 5,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 324,
+     "recall": 1.0,
+     "precision": 0.07597457118867698,
+     "f1": 0.1412200124855079
+    },
+    "corrected": {
+     "bursts": 323,
+     "recall": 1.0,
+     "precision": 0.07577502639408773,
+     "f1": 0.14087522862113575
+    },
+    "model": "threshold",
+    "h": 10,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 324,
+     "recall": 0.9876543209876543,
+     "precision": 0.5223988439306358,
+     "f1": 0.6833527288623192
+    },
+    "corrected": {
+     "bursts": 323,
+     "recall": 0.9876160990712074,
+     "precision": 0.5215345638798408,
+     "f1": 0.6826037242731133
+    },
+    "model": "ewma_slope",
+    "h": 10,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 324,
+     "recall": 0.8364197530864198,
+     "precision": 0.35636679704476315,
+     "f1": 0.49979139747945184
+    },
+    "corrected": {
+     "bursts": 323,
+     "recall": 0.8359133126934984,
+     "precision": 0.3549651567944251,
+     "f1": 0.49832137822490696
+    },
+    "model": "logreg",
+    "h": 10,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 324,
+     "recall": 0.9135802469135802,
+     "precision": 0.7447257383966245,
+     "f1": 0.8205563146900374
+    },
+    "corrected": {
+     "bursts": 323,
+     "recall": 0.913312693498452,
+     "precision": 0.7445101351351351,
+     "f1": 0.8203175214056051
+    },
+    "model": "lgbm",
+    "h": 10,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 324,
+     "recall": 0.8549382716049383,
+     "precision": 0.701888718734048,
+     "f1": 0.7708904480424392
+    },
+    "corrected": {
+     "bursts": 323,
+     "recall": 0.8544891640866873,
+     "precision": 0.7015840572304548,
+     "f1": 0.7705241197993923
+    },
+    "model": "gru",
+    "h": 10,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 294,
+     "recall": 1.0,
+     "precision": 0.1429630544915359,
+     "f1": 0.2501621621621622
+    },
+    "corrected": {
+     "bursts": 294,
+     "recall": 1.0,
+     "precision": 0.1429630544915359,
+     "f1": 0.2501621621621622
+    },
+    "model": "threshold",
+    "h": 25,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 294,
+     "recall": 1.0,
+     "precision": 0.4243668720054757,
+     "f1": 0.5958673714560307
+    },
+    "corrected": {
+     "bursts": 294,
+     "recall": 1.0,
+     "precision": 0.4243668720054757,
+     "f1": 0.5958673714560307
+    },
+    "model": "ewma_slope",
+    "h": 25,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 294,
+     "recall": 0.9047619047619048,
+     "precision": 0.43288418898174996,
+     "f1": 0.5855915480129937
+    },
+    "corrected": {
+     "bursts": 294,
+     "recall": 0.9047619047619048,
+     "precision": 0.43288418898174996,
+     "f1": 0.5855915480129937
+    },
+    "model": "logreg",
+    "h": 25,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 294,
+     "recall": 0.9319727891156463,
+     "precision": 0.7695614789337919,
+     "f1": 0.8430160607227324
+    },
+    "corrected": {
+     "bursts": 294,
+     "recall": 0.9319727891156463,
+     "precision": 0.7695614789337919,
+     "f1": 0.8430160607227324
+    },
+    "model": "lgbm",
+    "h": 25,
+    "reproduces_recorded": true
+   },
+   {
+    "first": {
+     "bursts": 294,
+     "recall": 0.9149659863945578,
+     "precision": 0.6628589070700833,
+     "f1": 0.7687714349797572
+    },
+    "corrected": {
+     "bursts": 294,
+     "recall": 0.9149659863945578,
+     "precision": 0.6628589070700833,
+     "f1": 0.7687714349797572
+    },
+    "model": "gru",
+    "h": 25,
+    "reproduces_recorded": true
+   }
+  ]
+ }
+}
