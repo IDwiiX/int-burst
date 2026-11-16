@@ -35,8 +35,42 @@
   10,
   25
  ],
- "primary_h": 10,
  "period_ms": 2.0,
+ "horizon_roles": {
+  "across_transports": 25,
+  "within_transport": {
+   "prio": [
+    10,
+    25
+   ],
+   "fifo": [
+    25
+   ]
+  },
+  "ceiling": [
+   5,
+   10,
+   25
+  ],
+  "pq_in_time_share_50pct": [
+   10,
+   25
+  ]
+ },
+ "not_applicable": {
+  "cells": [
+   "FQ",
+   "FA",
+   "FA-rate"
+  ],
+  "horizons": [
+   5,
+   10
+  ],
+  "reported_as": "n/a (no in-time warning possible)",
+  "why": "training seeds: a probe sent in the window was in hand before the onset for 0 (h = 5) and 2 (h = 10) of 540 bursts",
+  "instead": "the ceiling (cells.warnable); thresholds are null"
+ },
  "cells": {
   "FQ": {
    "transport": "fifo",
@@ -137,13 +171,13 @@
    ],
    "threshold": {
     "FQ": {
-     "5": 1.0,
-     "10": 23.0,
+     "5": null,
+     "10": null,
      "25": 24.0
     },
     "FA": {
-     "5": 1.0,
-     "10": 16.0,
+     "5": null,
+     "10": null,
      "25": 20.0
     },
     "PQ": {
@@ -180,13 +214,13 @@
    ],
    "threshold": {
     "FQ": {
-     "5": 1.0,
-     "10": 32.0,
+     "5": null,
+     "10": null,
      "25": 25.0
     },
     "FA": {
-     "5": 1.0,
-     "10": 20.0,
+     "5": null,
+     "10": null,
      "25": 21.0
     },
     "PQ": {
@@ -421,13 +455,13 @@
    "alarm": "score >= threshold",
    "threshold": {
     "FQ": {
-     "5": 0.0001937503257067874,
-     "10": 0.0005225854534067856,
+     "5": null,
+     "10": null,
      "25": 0.9357080229631727
     },
     "FA": {
-     "5": 0.000151019063196145,
-     "10": 0.023583498004623716,
+     "5": null,
+     "10": null,
      "25": 0.9033676562924343
     },
     "PQ": {
@@ -441,10 +475,12 @@
      "25": 0.9902247171389679
     },
     "FA-rate": {
-     "10": 0.9837743760814434
+     "10": null,
+     "25": 0.9579000434866364
     },
     "PA-rate": {
-     "10": 0.9859919513315638
+     "10": 0.9859919513315638,
+     "25": 0.9782393322141578
     }
    },
    "threshold_from": "out-of-fold scores of the 17 training seeds"
@@ -455,7 +491,10 @@
    "FA-rate",
    "PA-rate"
   ],
-  "h": 10,
+  "horizons": [
+   10,
+   25
+  ],
   "features": "rate",
   "what": "arrival-side LightGBM on the arrival rate alone"
  },
