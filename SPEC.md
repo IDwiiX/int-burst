@@ -411,6 +411,39 @@ backlog met on arrival is 1.36 ms in fifo (1/750 pkt/s = 1.33) and 4.08 ms in
 prio (1/250 pkt/s = 4.00). s1 dropped 374 data packets and 279 probes in fifo
 (653 together) and 647 data packets and no probe in prio.
 
+## Phase 4 result (2026-11-16, campaign, before any analysis)
+
+60 runs (`data/m4-fifo-<seed>.*`, `data/m4-prio-<seed>.*`), recorded between
+11:28 and 13:05 from commit 18d63c4 with a clean tree. The mode read back
+matches in all 60. 57 runs pass.
+
+- fifo: all 30 pass. Probe loss 0.20% to 1.02% in total and at most 0.30% with
+  the queue not full (limits 10% and 1%).
+- prio: 27 pass, each with no probe lost at all. Seeds 102, 109 and 123 fail
+  the rule added on 2026-11-15: s1 dropped 12, 29 and 6 probes at the priority
+  queue. gen_dataset.sh does not run check_csv on a run that has already
+  failed, so these three have no `.check` file.
+- Split (`data/m4-split.json`): seeds 102, 109 and 123 are excluded in both
+  transports. All three were training seeds, so there are 17 training seeds
+  and the 10 test seeds drawn before the campaign. Nothing is redrawn. Where
+  this file says "the 20 training seeds", it is now these 17.
+
+What the three failed runs show (their data is not used any further). The
+losses sit in one or two short windows per run: 51.9-56.4 s in 102, 49.1-49.8 s
+and 62.25 s in 109, 61.24-61.28 s in 123. In those windows the priority queue,
+which has no rate limit, held up to 63 or 64 probes and a probe waited up to
+157, 189 and 174 ms in it. The sink misses 392, 106 and 6 probes: 334, 55 and
+0 never reached s1's ingress counter, 12, 29 and 6 were dropped at its queue,
+and 46, 22 and 0 were lost after s1. Probes lost on both sides of s1 while a
+queue with no rate limit backs up look like the machine not keeping up for a
+moment, not like the experiment's own queueing; that reading is not tested.
+
+One kept run has the same pattern without a drop: prio seed 114 (training).
+From 84.9 to 85.9 s its priority queue reached 54 and a probe waited up to
+170 ms (474 probes, 1.05% of the run, at depth 5 or more). It passes the
+registered rule and stays in. In the other 26 kept prio runs the priority
+queue never held more than 18 probes (`.check`, "hop 0 swid 1 qdepth").
+
 ## Changes after pre-registration
 
 All dated before the campaign (Phase 4) and before any Milestone 4 data other
