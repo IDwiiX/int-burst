@@ -868,3 +868,25 @@ suggested. Those analyses were not pre-registered and change no verdict above:
 
 Thresholds and models for Milestone 5 are frozen in `data/m5-thresholds.json`
 and `data/m5-models/`.
+
+## Correction to the Milestone 2 stall rule (2026-11-17, at the user's request)
+
+Step 4's rule flags the probe that ends an arrival gap and the missing probes
+inside the gap. A halted switch drops the probes sent while it is halted, but
+they are missing behind the probes it had already queued, not inside the gap
+(ds040: a 675 ms gap, 46 queued probes, then 331 missing ones). The rule now
+also flags the first run of missing probes that starts within 64 samples (the
+queue's depth) after the probe ending the gap, up to as many probes as were
+sent during the gap (`analyze.flag_stalls(..., after_gap=64)`,
+`--stall-after`).
+
+- Recomputed: `report/run_quality.tex` (and `data/m2-runs.csv`),
+  `data/m2-train.hsweep.*`, `data/m2-test.hsweep.*`. Only stall fields
+  change; before and after are in `data/m2-stall-correction.txt`.
+- Not changed: every other Milestone 2 number, and Milestone 3, whose stall
+  flag and stall-free subsets keep the first rule (`analysis/ml` loads runs
+  without the option).
+- The window (64 samples) and the cap were chosen now, with the data in
+  view. With the wording "immediately following the gap" taken literally (a
+  missing probe directly after the probe ending the gap), ds040's 331 probes
+  would stay unflagged, because 46 received probes come first.

@@ -20,6 +20,7 @@
   "alpha": 0.2,
   "hop_index": 0,
   "stall_ms": 4.0,
+  "stall_after": 64,
   "period_ms": {
     "data/ds001.csv": 2.0,
     "data/ds006.csv": 2.0,
@@ -34,7 +35,7 @@
     "data/ds038.csv": 2.0,
     "data/ds039.csv": 2.0
   },
-  "stall_samples_frac": 0.010125925925925925,
+  "stall_samples_frac": 0.010853703703703704,
   "rows": [
     {
       "alarms": 42392,
@@ -52,8 +53,8 @@
       "precision_max": 0.023782125047947834,
       "recall_min": 0.9333333333333333,
       "recall_max": 1.0,
-      "bursts_stall_before": 27,
-      "recall_no_stall": 0.9895561357702349
+      "bursts_stall_before": 28,
+      "recall_no_stall": 0.9895287958115183
     },
     {
       "alarms": 53,
@@ -71,8 +72,8 @@
       "precision_max": 1.0,
       "recall_min": 0.0,
       "recall_max": 0.03333333333333333,
-      "bursts_stall_before": 27,
-      "recall_no_stall": 0.0026109660574412533
+      "bursts_stall_before": 28,
+      "recall_no_stall": 0.002617801047120419
     },
     {
       "alarms": 42392,
@@ -90,8 +91,8 @@
       "precision_max": 0.05868814729574223,
       "recall_min": 0.9375,
       "recall_max": 1.0,
-      "bursts_stall_before": 58,
-      "recall_no_stall": 0.9943181818181818
+      "bursts_stall_before": 59,
+      "recall_no_stall": 0.9943019943019943
     },
     {
       "alarms": 569,
@@ -109,8 +110,8 @@
       "precision_max": 0.75,
       "recall_min": 0.22448979591836735,
       "recall_max": 0.40625,
-      "bursts_stall_before": 58,
-      "recall_no_stall": 0.29545454545454547
+      "bursts_stall_before": 59,
+      "recall_no_stall": 0.2962962962962963
     },
     {
       "alarms": 42392,
@@ -128,7 +129,7 @@
       "precision_max": 0.11507479861910241,
       "recall_min": 0.9666666666666667,
       "recall_max": 1.0,
-      "bursts_stall_before": 86,
+      "bursts_stall_before": 87,
       "recall_no_stall": 1.0
     },
     {
@@ -147,8 +148,8 @@
       "precision_max": 0.8417721518987342,
       "recall_min": 0.9,
       "recall_max": 1.0,
-      "bursts_stall_before": 86,
-      "recall_no_stall": 0.9876543209876543
+      "bursts_stall_before": 87,
+      "recall_no_stall": 0.9876160990712074
     },
     {
       "alarms": 42392,

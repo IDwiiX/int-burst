@@ -482,18 +482,34 @@ because the burst labels come from the measured queue depth, not from the
 schedule. They still matter for interpreting results. In runs that kept
 time, the measured burst count follows the fluid model's prediction for
 the same seed closely (22 runs, 1.09$\times$ the prediction, correlation
-0.90 across runs, 0.36\% of samples in a stall). In late runs it does not
-(17 runs, 1.22$\times$, correlation 0.45, 1.36\% in a stall). The extreme
-case is \texttt{ds037}: 66 bursts against 34 predicted and 4.1\% of
+0.90 across runs, 0.42\% of samples in a stall). In late runs it does not
+(17 runs, 1.22$\times$, correlation 0.45, 1.45\% in a stall). The extreme
+case is \texttt{ds037}: 66 bursts against 34 predicted and 4.6\% of
 samples in a stall. Some of the bursts in late runs probably come from the
 switch pausing rather than from background traffic.
 
 \emph{The two sides differ in this respect.} The test side holds a larger
 share of late runs than the training side: 7 of 12 test runs (58\%)
-against 10 of 27 training runs (37\%), and stalls cover 1.01\% of test
-samples against 0.70\% of training samples. The split was made before
+against 10 of 27 training runs (37\%), and stalls cover 1.09\% of test
+samples against 0.78\% of training samples. The split was made before
 lateness was looked at and is kept as it is. Test results should be read
 with this difference in mind.
+
+\emph{Correction to the stall rule.} A stall was first flagged as the probe
+that ends an arrival gap at least 4\,ms longer than expected, together with
+the probes missing inside the gap. That misses the probes a halted switch
+drops: they are missing behind the probes it had already queued, not inside
+the gap. In \texttt{ds040}, a 675\,ms gap is followed by 46 queued probes
+and then by 331 missing ones. The rule now also flags the first run of
+missing probes that starts within 64 samples (the queue's depth) after the
+gap, up to as many probes as were sent during the gap. The stall shares in
+this section and in Table~\ref{tab:runs}, and the count of bursts after a
+stall given with Table~\ref{tab:sweep}, are the corrected ones. Before the
+correction they were 0.36\% and 1.36\% (on-time and late runs), 4.1\%
+(\texttt{ds037}), 1.01\% and 0.70\% (test and training runs), and 145
+bursts instead of 146; \texttt{ds040} itself goes from 0.37\% to 1.11\%.
+No other Milestone~2 number changes. The stall flag and the stall-free
+subsets of Milestone~3 keep the first rule.
 
 \subsection{Milestone 2 baselines}
 
@@ -537,7 +553,7 @@ easily: its alarms grow from 61 at $h=2$ to 51\,413 at $h=50$. Recall is 0.004
 at $h=2$ and 0.312 at $h=5$, then 0.978 at $h=10$. F1 and precision both peak
 at $h=10$ (0.773 and 0.639). Beyond that, precision falls to 0.472 at $h=50$.
 EWMA+slope has the higher F1 from $h=5$ on. Precision varies between runs:
-0.34--0.88 at $h=10$. At that horizon, 145 of the 965 bursts have a stall in
+0.34--0.88 at $h=10$. At that horizon, 146 of the 965 bursts have a stall in
 the 10 samples before onset, and recall on the other bursts is 0.996. Lead is
 counted by send index, so it leaves out the telemetry lag discussed in
 Section~\ref{sec:discussion}.
@@ -1287,7 +1303,8 @@ fluid-model predictions.
 \begin{table}[!t]
 \caption{Per-run quality of the Milestone 2 dataset at s1. Part: tr = train,
 te = test, ex = excluded by \texttt{check\_csv}. $^\dagger$: late run
-(background edge error p99 $>$ 1\,ms). Stall: share of samples in a stall.
+(background edge error p99 $>$ 1\,ms). Stall: share of samples in a stall,
+with the corrected rule of Section~\ref{sec:m2data}.
 Edge p99 and max late: background sender. Probe late: probes sent more than
 one period late (of 45\,000). Bursts: measured / fluid-model prediction for
 the run's seed.}

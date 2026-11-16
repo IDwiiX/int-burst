@@ -35,6 +35,7 @@
   "alpha": 0.2,
   "hop_index": 0,
   "stall_ms": 4.0,
+  "stall_after": 64,
   "period_ms": {
     "data/ds002.csv": 2.0,
     "data/ds003.csv": 2.0,
@@ -64,7 +65,7 @@
     "data/ds037.csv": 2.0,
     "data/ds040.csv": 2.0
   },
-  "stall_samples_frac": 0.0069613168724279835,
+  "stall_samples_frac": 0.007776131687242799,
   "rows": [
     {
       "alarms": 94106,
@@ -82,8 +83,8 @@
       "precision_max": 0.024291497975708502,
       "recall_min": 0.8636363636363636,
       "recall_max": 1.0,
-      "bursts_stall_before": 36,
-      "recall_no_stall": 0.9903121636167922
+      "bursts_stall_before": 37,
+      "recall_no_stall": 0.990301724137931
     },
     {
       "alarms": 61,
@@ -101,8 +102,8 @@
       "precision_max": 1.0,
       "recall_min": 0.0,
       "recall_max": 0.029411764705882353,
-      "bursts_stall_before": 36,
-      "recall_no_stall": 0.004305705059203444
+      "bursts_stall_before": 37,
+      "recall_no_stall": 0.004310344827586207
     },
     {
       "alarms": 94106,
@@ -120,8 +121,8 @@
       "precision_max": 0.06072874493927125,
       "recall_min": 0.9242424242424242,
       "recall_max": 1.0,
-      "bursts_stall_before": 87,
-      "recall_no_stall": 0.9965831435079726
+      "bursts_stall_before": 88,
+      "recall_no_stall": 0.9965792474344356
     },
     {
       "alarms": 1291,
@@ -139,8 +140,8 @@
       "precision_max": 0.7619047619047619,
       "recall_min": 0.17142857142857143,
       "recall_max": 0.5,
-      "bursts_stall_before": 87,
-      "recall_no_stall": 0.3052391799544419
+      "bursts_stall_before": 88,
+      "recall_no_stall": 0.3055872291904219
     },
     {
       "alarms": 94106,
@@ -158,8 +159,8 @@
       "precision_max": 0.12010796221322537,
       "recall_min": 0.9545454545454546,
       "recall_max": 1.0,
-      "bursts_stall_before": 145,
-      "recall_no_stall": 0.998780487804878
+      "bursts_stall_before": 146,
+      "recall_no_stall": 0.9987789987789988
     },
     {
       "alarms": 6880,
@@ -177,8 +178,8 @@
       "precision_max": 0.8795180722891566,
       "recall_min": 0.8333333333333334,
       "recall_max": 1.0,
-      "bursts_stall_before": 145,
-      "recall_no_stall": 0.9963414634146341
+      "bursts_stall_before": 146,
+      "recall_no_stall": 0.9963369963369964
     },
     {
       "alarms": 94106,
@@ -196,7 +197,7 @@
       "precision_max": 0.23762723762723761,
       "recall_min": 0.972972972972973,
       "recall_max": 1.0,
-      "bursts_stall_before": 201,
+      "bursts_stall_before": 202,
       "recall_no_stall": 1.0
     },
     {
@@ -215,7 +216,7 @@
       "precision_max": 0.7333333333333333,
       "recall_min": 0.9848484848484849,
       "recall_max": 1.0,
-      "bursts_stall_before": 201,
+      "bursts_stall_before": 202,
       "recall_no_stall": 1.0
     },
     {
