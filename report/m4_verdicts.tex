@@ -1,0 +1,39 @@
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Comparison (hypothesised sign) & EWMA+slope & Holt & LightGBM \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{H1 ceiling, $h=10$: supported}} \\
+\quad ceiling share, prio $-$ fifo ($>0$) & \multicolumn{3}{c}{\textbf{$+0.978$ to $+0.984$ [$+0.959$, $+0.994$]}} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H1 PQ in-time share $\geq$ 50\%, $h=10$: supported} (EWMA+slope: yes, Holt: yes, LightGBM: yes)} \\
+\quad pooled in-time share of PQ ($\geq 0.5$) & \textbf{0.939 to 0.952} & \textbf{0.930 to 0.960} & \textbf{0.952 to 0.958} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H1 predictors, $h=25$: not supported} (EWMA+slope: no, Holt: yes, LightGBM: no)} \\
+\quad lag-adjusted F1, PQ $-$ FQ ($>0$) & \textbf{$+0.281$ to $+0.314$ [$+0.256$, $+0.345$]} & \textbf{$+0.277$ to $+0.297$ [$+0.246$, $+0.329$]} & \textbf{$+0.285$ to $+0.306$ [$+0.251$, $+0.344$]} \\
+\quad in-time share, PQ $-$ FQ ($>0$) & $+0.006$ to $+0.014$ [$-0.021$, $+0.052$] & \textbf{$+0.044$ to $+0.063$ [$+0.015$, $+0.100$]} & $+0.006$ to $+0.014$ [$-0.017$, $+0.052$] \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H2, prio, $h=10$: not supported} (EWMA+slope: no, Holt: no, LightGBM: no)} \\
+\quad median lead after lag (ms), arrival $-$ queue ($>0$) & $+0.1$ to $+0.2$ [$-0.4$, $+0.8$] & \textbf{$+2.9$ to $+3.5$ [$+1.9$, $+4.6$]} & $-0.9$ to $-0.5$ [$-1.5$, $+0.2$] \\
+\quad lag-adjusted precision, arrival $-$ queue ($<0$) & $+0.043$ to $+0.051$ [$+0.021$, $+0.076$] & $-0.001$ to $+0.011$ [$-0.023$, $+0.035$] & $+0.035$ to $+0.051$ [$+0.018$, $+0.069$] \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H2, prio, $h=25$: not supported} (EWMA+slope: no, Holt: no, LightGBM: no)} \\
+\quad median lead after lag (ms), arrival $-$ queue ($>0$) & \textbf{$+4.9$ to $+5.3$ [$+3.9$, $+6.7$]} & $+0.5$ [$-0.9$, $+1.9$] & $-1.0$ [$-2.3$, $+0.3$] \\
+\quad lag-adjusted precision, arrival $-$ queue ($<0$) & $+0.009$ to $+0.016$ [$-0.003$, $+0.028$] & $+0.030$ to $+0.035$ [$+0.015$, $+0.048$] & $+0.020$ to $+0.023$ [$+0.004$, $+0.037$] \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H2, fifo, $h=25$: not supported} (EWMA+slope: no, Holt: no, LightGBM: no)} \\
+\quad median lead after lag (ms), arrival $-$ queue ($>0$) & $-2.4$ to $-2.1$ [$-2.8$, $-1.4$] & $-2.6$ to $-2.5$ [$-4.0$, $-0.9$] & $-1.4$ to $-1.0$ [$-2.4$, $+0.1$] \\
+\quad lag-adjusted precision, arrival $-$ queue ($<0$) & \textbf{$-0.079$ [$-0.094$, $-0.059$]} & \textbf{$-0.056$ to $-0.053$ [$-0.073$, $-0.033$]} & \textbf{$-0.070$ to $-0.069$ [$-0.088$, $-0.048$]} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H3, prio, $h=10$: not supported}} \\
+\quad F1 gain of LightGBM over the better baseline, arrival $-$ queue ($>0$) & \multicolumn{3}{c}{$+0.003$ to $+0.009$ [$-0.012$, $+0.024$]} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H3, prio, $h=25$: not supported}} \\
+\quad F1 gain of LightGBM over the better baseline, arrival $-$ queue ($>0$) & \multicolumn{3}{c}{$+0.007$ to $+0.009$ [$-0.003$, $+0.019$]} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H3, fifo, $h=25$: not supported}} \\
+\quad F1 gain of LightGBM over the better baseline, arrival $-$ queue ($>0$) & \multicolumn{3}{c}{$-0.024$ to $-0.019$ [$-0.029$, $-0.012$]} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{H4, $h=25$: supported} (EWMA+slope: yes, Holt: yes, LightGBM: yes)} \\
+\quad lag-adjusted F1, (PA $-$ PQ) $-$ (FA $-$ FQ) ($>0$) & \textbf{$+0.104$ to $+0.106$ [$+0.082$, $+0.126$]} & \textbf{$+0.075$ to $+0.077$ [$+0.052$, $+0.096$]} & \textbf{$+0.101$ [$+0.078$, $+0.122$]} \\
+\bottomrule
+\end{tabular}
