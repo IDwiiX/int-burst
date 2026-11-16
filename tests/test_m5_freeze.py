@@ -95,4 +95,30 @@ with tempfile.TemporaryDirectory() as d:
     assert np.array_equal(al, F.model_scores(booster, views[0], 'queue') >= res['lgbm']['threshold'])
 al = F.alarms(views[0], 'queue', 10, 'holt', res['holt']['threshold'], holt)
 assert np.array_equal(al, (fc[0][0] >= res['holt']['threshold']) & fc[0][1])
+
+# ---- FA-egress (amendment of 2026-11-17): seeds of Campaign B, one cell -----
+import freeze_egress as E  # noqa: E402
+assert E.CAL == 200 and E.FRESH == list(range(231, 251)) and E.RESERVE == list(range(251, 261))
+assert E.TRAIN == list(range(261, 281))
+b = E.campaign_b_seeds()
+assert len(b) == 51 and not set(b) & used and not set(b) & set(F.FRESH + F.RESERVE)
+F.check_fresh(b + F.FRESH + F.RESERVE, used)
+# The egress side goes through the same freeze: thresholds, model, alarms.
+assert all(v['egress_from'] == 'interp' for v in views)
+rese, be, _ = F.freeze_cell(views, 'egress', 10, [[0], [1], [2]], holt, cfg)
+assert list(rese) == ['lgbm', 'ewma_slope', 'holt'] and rese['holt']['threshold'] in CV.LEVELS
+fe = CV.baseline_forecasts(views, 'egress', 10, holt)['ewma_slope']
+al = F.alarms(views[1], 'egress', 10, 'ewma_slope', rese['ewma_slope']['threshold'], holt)
+assert np.array_equal(al, (fe[1][0] >= rese['ewma_slope']['threshold']) & fe[1][1])
+assert F.model_scores(be, views[0], 'egress').shape == (views[0]['n'],)
+# The fallback's training seeds: all recorded, and enough of them usable.
+st = {s: None for s in E.TRAIN}
+st[263] = 'fifo: check_csv=fail'
+assert E.recorded_training_seeds(st) == [s for s in E.TRAIN if s != 263]
+for bad in ({**st, 270: 'missing'}, {s: (None if s < 270 else 'x') for s in E.TRAIN}):
+    try:
+        E.recorded_training_seeds(bad)
+        raise AssertionError('accepted')
+    except ValueError:
+        pass
 print('ok')
