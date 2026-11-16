@@ -711,3 +711,37 @@ not by any weakness of a predictor. Consequences, stated before the test:
 
 Nothing is changed here: the frozen file follows the registered rule as it
 stands.
+
+**2026-11-16, amendment after the cross-validation, before any test seed is
+read (decided by the user).** It uses the training seeds only: their
+cross-validation showed that the fifo ceiling at h = 10 is 2 of 540 bursts, so
+h = 10 cannot compare predictors across transports. Nothing registered is
+dropped; h = 10 is still reported.
+
+1. *The ceiling is a result of its own for H1, free of any predictor.* On the
+   test seeds: the share of bursts for which some received probe, sent outside
+   a burst within the h-window before the onset, is in hand before the onset.
+   Per transport, at h = 5, 10 and 25, at both clock-offset bounds and with
+   both onset versions of the fifo runs (own, and moved by the seed's shift).
+   The per-seed paired difference prio - fifo gets the bootstrap interval of
+   the note 'what "holds" means'.
+2. *h = 25 is the horizon for comparing predictors across transports:* H1
+   with predictors (in-time share and lag-adjusted F1, PQ - FQ, per predictor,
+   both onset versions, both bounds) and H4. The pooled in-time share of PQ
+   >= 50% is a statement about PQ alone and stays at h = 10; it is also given
+   at h = 25. H1 is reported in two parts, each with its own verdict: the
+   ceiling (item 1, at h = 10), and the predictors at h = 25.
+3. *Within a transport (H2, H3):* prio at h = 10 as registered, and both
+   transports at h = 25. Each (transport, h) gets its own verdict. The
+   ablation follows the same rule: arrival rate alone in prio at h = 10 as
+   registered, and in both transports at h = 25 (the h = 25 ablation is added
+   here).
+4. *The fifo cells at h = 5 and 10* (FQ, FA and the fifo ablation at h = 10)
+   report the ceiling. Their predictor metrics, thresholds and alarm rates are
+   "n/a (no in-time warning possible)": no threshold is chosen or frozen for
+   them and no model is fitted. The tie-broken numbers of the first freeze are
+   withdrawn; they stay in the history (commit f1a69eb).
+
+`analysis/m4/frozen.json` is frozen again under this note. For every cell and
+horizon that keeps its predictors the thresholds are those of the first
+freeze: the rule that chose them has not changed.
