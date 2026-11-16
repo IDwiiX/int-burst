@@ -1,0 +1,330 @@
+{
+ "part": "train",
+ "limit_ms": 4.0,
+ "by_mode": {
+  "fifo": {
+   "runs": 17,
+   "stall_ms": 1529.0963333333332,
+   "share": 0.0009993058355351721,
+   "stalls": 168,
+   "longest_ms": 44.38366666666666,
+   "median_run_ms": 4.121666666666667
+  },
+  "prio": {
+   "runs": 17,
+   "stall_ms": 717.612,
+   "share": 0.0004690381441303957,
+   "stalls": 71,
+   "longest_ms": 18.899,
+   "median_run_ms": 0.0
+  }
+ },
+ "runs": [
+  {
+   "stall_ms": 154.94300000000004,
+   "stalls": 20,
+   "longest_ms": 18.282666666666668,
+   "recorded_ms": 90082.472,
+   "run": "m4-fifo-103",
+   "mode": "fifo",
+   "seed": 103
+  },
+  {
+   "stall_ms": 39.465,
+   "stalls": 7,
+   "longest_ms": 8.27,
+   "recorded_ms": 89998.041,
+   "run": "m4-prio-103",
+   "mode": "prio",
+   "seed": 103
+  },
+  {
+   "stall_ms": 598.8396666666666,
+   "stalls": 58,
+   "longest_ms": 26.06266666666667,
+   "recorded_ms": 89997.754,
+   "run": "m4-fifo-105",
+   "mode": "fifo",
+   "seed": 105
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.836,
+   "run": "m4-prio-105",
+   "mode": "prio",
+   "seed": 105
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 90001.369,
+   "run": "m4-fifo-107",
+   "mode": "fifo",
+   "seed": 107
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.969,
+   "run": "m4-prio-107",
+   "mode": "prio",
+   "seed": 107
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.026,
+   "run": "m4-fifo-110",
+   "mode": "fifo",
+   "seed": 110
+  },
+  {
+   "stall_ms": 4.215,
+   "stalls": 1,
+   "longest_ms": 4.215,
+   "recorded_ms": 89997.892,
+   "run": "m4-prio-110",
+   "mode": "prio",
+   "seed": 110
+  },
+  {
+   "stall_ms": 91.666,
+   "stalls": 12,
+   "longest_ms": 11.418666666666667,
+   "recorded_ms": 89997.812,
+   "run": "m4-fifo-112",
+   "mode": "fifo",
+   "seed": 112
+  },
+  {
+   "stall_ms": 43.915,
+   "stalls": 7,
+   "longest_ms": 7.52,
+   "recorded_ms": 89997.674,
+   "run": "m4-prio-112",
+   "mode": "prio",
+   "seed": 112
+  },
+  {
+   "stall_ms": 41.111666666666665,
+   "stalls": 5,
+   "longest_ms": 10.098666666666666,
+   "recorded_ms": 89998.368,
+   "run": "m4-fifo-113",
+   "mode": "fifo",
+   "seed": 113
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.104,
+   "run": "m4-prio-113",
+   "mode": "prio",
+   "seed": 113
+  },
+  {
+   "stall_ms": 4.121666666666667,
+   "stalls": 1,
+   "longest_ms": 4.121666666666667,
+   "recorded_ms": 89998.14,
+   "run": "m4-fifo-114",
+   "mode": "fifo",
+   "seed": 114
+  },
+  {
+   "stall_ms": 597.9839999999999,
+   "stalls": 51,
+   "longest_ms": 18.899,
+   "recorded_ms": 89997.962,
+   "run": "m4-prio-114",
+   "mode": "prio",
+   "seed": 114
+  },
+  {
+   "stall_ms": 5.210333333333334,
+   "stalls": 1,
+   "longest_ms": 5.210333333333334,
+   "recorded_ms": 90015.259,
+   "run": "m4-fifo-116",
+   "mode": "fifo",
+   "seed": 116
+  },
+  {
+   "stall_ms": 21.821,
+   "stalls": 3,
+   "longest_ms": 8.719,
+   "recorded_ms": 89997.769,
+   "run": "m4-prio-116",
+   "mode": "prio",
+   "seed": 116
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.155,
+   "run": "m4-fifo-117",
+   "mode": "fifo",
+   "seed": 117
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.909,
+   "run": "m4-prio-117",
+   "mode": "prio",
+   "seed": 117
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.707,
+   "run": "m4-fifo-120",
+   "mode": "fifo",
+   "seed": 120
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.825,
+   "run": "m4-prio-120",
+   "mode": "prio",
+   "seed": 120
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 90004.181,
+   "run": "m4-fifo-121",
+   "mode": "fifo",
+   "seed": 121
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.183,
+   "run": "m4-prio-121",
+   "mode": "prio",
+   "seed": 121
+  },
+  {
+   "stall_ms": 22.556333333333335,
+   "stalls": 3,
+   "longest_ms": 9.094333333333333,
+   "recorded_ms": 90025.124,
+   "run": "m4-fifo-122",
+   "mode": "fifo",
+   "seed": 122
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.268,
+   "run": "m4-prio-122",
+   "mode": "prio",
+   "seed": 122
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.837,
+   "run": "m4-fifo-124",
+   "mode": "fifo",
+   "seed": 124
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.877,
+   "run": "m4-prio-124",
+   "mode": "prio",
+   "seed": 124
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 90052.716,
+   "run": "m4-fifo-125",
+   "mode": "fifo",
+   "seed": 125
+  },
+  {
+   "stall_ms": 10.212,
+   "stalls": 2,
+   "longest_ms": 5.462,
+   "recorded_ms": 89997.993,
+   "run": "m4-prio-125",
+   "mode": "prio",
+   "seed": 125
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.965,
+   "run": "m4-fifo-126",
+   "mode": "fifo",
+   "seed": 126
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.821,
+   "run": "m4-prio-126",
+   "mode": "prio",
+   "seed": 126
+  },
+  {
+   "stall_ms": 601.9639999999999,
+   "stalls": 66,
+   "longest_ms": 44.38366666666666,
+   "recorded_ms": 89997.634,
+   "run": "m4-fifo-128",
+   "mode": "fifo",
+   "seed": 128
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89997.724,
+   "run": "m4-prio-128",
+   "mode": "prio",
+   "seed": 128
+  },
+  {
+   "stall_ms": 8.683666666666667,
+   "stalls": 2,
+   "longest_ms": 4.430333333333334,
+   "recorded_ms": 89997.996,
+   "run": "m4-fifo-129",
+   "mode": "fifo",
+   "seed": 129
+  },
+  {
+   "stall_ms": 0.0,
+   "stalls": 0,
+   "longest_ms": 0.0,
+   "recorded_ms": 89998.272,
+   "run": "m4-prio-129",
+   "mode": "prio",
+   "seed": 129
+  }
+ ]
+}
