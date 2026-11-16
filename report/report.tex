@@ -779,7 +779,7 @@ training runs.
 
 Milestones~2 and~3 ended on the telemetry lag: a probe that rides in the
 congested queue reports it late, and a better predictor does not change that
-(Section~\ref{sec:m3}). In a starling flock, a change of direction starts
+(Section~\ref{sec:m3}). In a starling flock (Fig.~\ref{fig:starlings}), a change of direction starts
 locally and crosses the flock as a wave with negligible
 attenuation~\cite{attanasi2014starlings}. We take two ideas from that picture,
 as an analogy only. A bird turns in time because it reacts to the wave
@@ -788,6 +788,16 @@ is to sense the packets \emph{arriving} at the queue instead of the queue
 they have built. And the wave helps only because it travels faster than the
 birds: the analogue is to let the probes overtake the queue instead of
 waiting in it. Milestone~4 tests both ideas, each alone and together.
+
+\begin{figure}[t]
+\centering
+% The photograph is not in the repository; without it the figure is a placeholder.
+\IfFileExists{starling_flocks.jpg}{\includegraphics[width=\columnwidth]{starling_flocks.jpg}}{%
+  \fbox{\parbox[c][0.4\columnwidth][c]{0.9\columnwidth}{\centering\texttt{starling\_flocks.jpg} not found}}}
+\caption{A starling flock (murmuration) near Rahat, Negev desert, 22
+January 2018. Photo: Menahem Kahana/AFP/Getty Images.}
+\label{fig:starlings}
+\end{figure}
 
 \subsection{Design}
 
@@ -983,8 +993,9 @@ the difference is $+0.006$ to $+0.014$ with intervals that include 0. At
 50\,ms almost every predicted burst is warned in time in both transports
 (0.92--0.98 in FQ, 0.98--0.99 in PQ), so the share has no room to differ.
 The cross-validation on the training seeds had shown the same (0.93--0.99 in
-FQ, 0.97--0.99 in PQ). We noted it before the test and left the registered
-rule as it was.
+FQ, 0.97--0.99 in PQ; \texttt{data/m4-cv.json} as committed in
+\texttt{dd28113}, before the test evaluation), and the registered rule was
+left as it was.
 
 \textbf{H2} is not supported in any transport or horizon, for any
 predictor. In prio the arrival-side cell warns earlier only for Holt at
@@ -1248,6 +1259,23 @@ send time: the queue reading that reaches the collector is as recent in
 FIFO as on the lane.
 
 \appendices
+\section{Lead-time distributions of Milestone~4}
+\label{app:m4leads}
+
+Fig.~\ref{fig:m4leads} gives the distribution of the lead after lag behind
+the medians of Table~\ref{tab:m4}. It is one of the registered outputs of
+Milestone~4.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{m4-leads.png}
+\caption{Test seeds, lower clock-offset bound: cumulative distribution of the
+lead after lag over the bursts each predictor predicted, with the frozen
+thresholds. A warning is in time to the right of the dotted line. The FIFO
+cells have no predictor at $h=10$.}
+\label{fig:m4leads}
+\end{figure*}
+
 \section{Per-run quality of the Milestone~2 dataset}
 \label{app:runs}
 
