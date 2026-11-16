@@ -94,6 +94,47 @@ assert abs(int(tp['onsets_us'][0]) - int(tr['onsets_us'][0])) <= 2000, tp['onset
 tr2 = truth(g.drop(index=[12, 13]).reset_index(drop=True))
 assert list(tr2['onsets_us']) == list(tr['onsets_us']) and len(tr2['grid_us']) == 200
 
+# The u32 wrap inside a run, in the middle of the first burst (between samples
+# 14 and 15): the truth and the offset bounds are those of the same run 20 s
+# earlier on the switch clock, moved by 20 s. fifo and prio.
+SHIFT = 20_000_000
+late = U32 - 2000 * 15 + 2000 * np.arange(200)
+for kw in (dict(own_q=w), dict(own_q=np.zeros(200, dtype=int), flags=1, ld_q=ld_q, ld_age=age)):
+    ga, gb = hops(late - SHIFT, **kw), hops(late, **kw)
+    assert (np.diff(gb['egress_ts_us']) < 0).sum() == 1 and not (np.diff(ga['egress_ts_us']) < 0).any()
+    ta, tb = truth(ga), truth(gb)
+    for key in ('grid_us', 'onsets_us', 'ends_us'):
+        assert list(tb[key]) == list(ta[key] + SHIFT), key
+    assert list(tb['W']) == list(ta['W']) and len(tb['onsets_us']) == 1
+    assert list(tb['in_burst']) == list(ta['in_burst'])
+    assert offset_bounds(gb) == offset_bounds(ga), (offset_bounds(ga), offset_bounds(gb))
+# A register last written before the wrap and read by probes after it: one
+# write, 1500 us before the first probe left. (A run's unwrapped clock starts
+# at its first probe's raw value, here 1000, so that write is at -500.)
+g = hops(U32 + 1000 + 2000 * np.arange(3), own_q=[0] * 3, flags=1, ld_q=[4, 4, 4], ld_age=[1500, 3500, 5500])
+t, wq = backlog_samples(g, 'prio')
+assert list(t) == [-500] and list(wq) == [4], (t, wq)
+
+# The one campaign run that holds the wrap of s1's clock (1.4 s into it), if its
+# CSV is here: an excluded seed, used only for this check.
+WRAP_RUN = os.path.join(HERE, '..', 'data', 'm4-fifo-123.csv')
+if os.path.exists(WRAP_RUN):
+    from hops import read_hops
+    df = read_hops(WRAP_RUN)
+    g = (df[(df['hop_index'] == 0) & (df['version'] == 2)].sort_values('probe_seq')
+         .drop_duplicates('probe_seq').reset_index(drop=True))
+    raw = g['egress_ts_us'].to_numpy(dtype=np.int64)
+    assert (np.diff(raw) < -(U32 // 2)).sum() == 1
+    e, i, l = switch_times(g)
+    assert (np.diff(e) > 0).all() and (e - i >= 0).all() and (e - i < 1_000_000).all()
+    assert (e - l >= 0).all()
+    tr = truth(g)
+    assert (np.diff(tr['grid_us']) == 2000).all() and tr['grid_us'][-1] > U32
+    assert abs(len(tr['grid_us']) * 2000 - 90_000_000) < 1_000_000       # 90 s, not 90 s + 71.6 min
+    lo, hi = offset_bounds(g)
+    assert 0 < hi - lo < 10_000_000, (lo, hi)                           # bounds a few ms apart
+    print('wrap run: %d bursts, offset bounds %.3f ms apart' % (len(tr['onsets_us']), (hi - lo) / 1e6))
+
 # Onsets matched one to one within a tolerance (ms here).
 assert match_onsets([100, 500, 900], [108, 530, 895, 1200], tol=20) == 2
 assert match_onsets([100, 110], [105], tol=20) == 1 and match_onsets([], [5], tol=20) == 0
