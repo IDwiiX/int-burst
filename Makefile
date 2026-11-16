@@ -3,8 +3,9 @@
 P4C      ?= p4c-bm2-ss
 CLANG    ?= clang
 CC       ?= gcc
-# /usr/sbin/bpftool is Ubuntu's wrapper and fails on the WSL kernel.
-BPFTOOL  ?= /usr/lib/linux-tools/6.8.0-147-generic/bpftool
+# /usr/sbin/bpftool is Ubuntu's wrapper and fails on the WSL kernel. The
+# linux-tools directory changes name with every package update: take the newest.
+BPFTOOL  ?= $(lastword $(sort $(wildcard /usr/lib/linux-tools/*/bpftool)))
 BUILD    := build
 
 all: p4 collector
