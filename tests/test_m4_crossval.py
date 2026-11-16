@@ -87,6 +87,25 @@ outside = ~runs[1]['in_burst_s']['lo']
 assert not al(0, 0)[10] and abs(al(1, 0)[outside].mean() - 0.3) < 0.01
 assert al(1, len(cand) - 1)[outside].sum() <= 1
 
+# Not applicable (SPEC.md, amendment of 2026-11-16): the fifo cells at h = 5 and
+# 10. Nothing is chosen there, and the table says so with the ceiling.
+assert [cv.not_applicable('fifo', h) for h in (5, 10, 25)] == [True, True, False]
+assert not any(cv.not_applicable('prio', h) for h in (5, 10, 25))
+z = np.zeros(500)
+fifo_runs = [dict(r, mode='fifo', sig={'W': z, 'delay': z, 'V': z, 'rate': z}) for r in runs]
+out = cv.run_cell('FQ', fifo_runs, 'queue', (5, 10), fold_idx, None, None, False)     # nothing is fitted
+assert out == {p_: {'5': {'na': cv.NA}, '10': {'na': cv.NA}} for p_ in cv.PREDICTORS}
+assert cv.run_cell('FA-rate', fifo_runs, 'rate', (10,), fold_idx, None, None, False, baselines=False) == {
+    'lgbm': {'10': {'na': cv.NA}}}
+res = {'warnable': {'fifo': {'lo': {'10': [2, 540]}, 'hi': {'10': [0, 540]}}},
+       'cells': {'FQ': out, 'FA': {}, 'PQ': {'ewma_slope': {'10': dict(s, threshold=20.0)}}, 'PA': {},
+                 'FA-rate': {}, 'PA-rate': {}}}
+lines = cv.table_rows(res, 10, 'lo')
+assert len(lines) == 4 and lines[0].endswith('n/a (no in-time warning possible); ceiling 2 of 540 bursts'), lines
+assert cv.table_rows(res, 10, 'hi')[2].endswith('ceiling 0 of 540 bursts')
+cols = lines[3].split()
+assert cols[:3] == ['PQ', 'EWMA+slope', '20'] and len(cols) == 10 and float(cols[7]) > 0      # the lead prints
+
 # The settings this script reads: Milestone 3's LightGBM per h and Phase 1's Holt.
 os.chdir(os.path.join(HERE, '..'))
 assert cv.lgbm_settings() == {5: {'num_leaves': 63, 'learning_rate': 0.05, 'rounds': 62},

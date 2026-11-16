@@ -13,8 +13,13 @@
 #               h from Phase 1 (data/m4-holt-cv.json)
 #   lgbm        Milestone 3's frozen settings per h (analysis/ml/frozen.json),
 #               retrained on the cell's features; alarm = score >= threshold
-# plus the registered ablation: arrival-side LightGBM at h = 10 on the arrival
-# rate alone (cells FA-rate, PA-rate).
+# plus the ablation: arrival-side LightGBM on the arrival rate alone (cells
+# FA-rate, PA-rate), at h = 10 as registered and at h = 25.
+#
+# The fifo cells at h = 5 and 10 are not applicable (SPEC.md, amendment of
+# 2026-11-16): a fifo probe sent that close to an onset is still in the queue
+# when it comes, so no warning can be in time whatever the predictor. Nothing
+# is fitted or chosen there; only the ceiling is reported (cells.warnable).
 #
 # GroupKFold by seed, 5 folds, the same folds in every cell. The only thing
 # chosen is the alarm threshold per cell, predictor and h, to maximise the
@@ -45,8 +50,10 @@ CACHE = 'build/m4'
 
 CELLS = {'FQ': ('fifo', 'queue'), 'FA': ('fifo', 'arrival'), 'PQ': ('prio', 'queue'), 'PA': ('prio', 'arrival')}
 ABLATION = {'FA-rate': ('fifo', 'rate'), 'PA-rate': ('prio', 'rate')}
-ABLATION_H = 10
-PRIMARY_H = 10
+ABLATION_HORIZONS = (10, 25)
+PRIMARY_H = 10                                      # registered; within prio, and the ceiling
+ACROSS_H = 25                                       # predictors compared across transports
+NA = 'n/a (no in-time warning possible)'
 SCALAR = {'queue': 'W', 'arrival': 'V'}
 PREDICTORS = ('ewma_slope', 'holt', 'lgbm')
 LABEL = {'ewma_slope': 'EWMA+slope', 'holt': 'Holt', 'lgbm': 'LightGBM'}
@@ -58,6 +65,11 @@ LGBM_CANDIDATES = 120                               # score levels at which 0.01
 
 def log(msg):
     print('[%s] %s' % (time.strftime('%H:%M:%S'), msg), file=sys.stderr, flush=True)
+
+
+def not_applicable(mode, h):
+    """The fifo cells at h = 5 and 10: no probe sent in the window can be in hand in time."""
+    return mode == 'fifo' and h < ACROSS_H
 
 
 def make_folds(seeds, k=N_FOLDS):
@@ -148,6 +160,10 @@ def run_cell(name, runs, side, horizons, folds, holt_params, lgbm_cfg, refit, ba
     out = {p: {} for p in (PREDICTORS if baselines else ('lgbm',))}
     X = [C.features(r['sig'], side)[0] for r in runs]
     for h in horizons:
+        if not_applicable(runs[0]['mode'], h):
+            for pred in out:
+                out[pred][str(h)] = {'na': NA}
+            continue
         if baselines:
             for pred, fc in baseline_forecasts(runs, side, h, holt_params).items():
                 alarm = lambda i, t, fc=fc: (fc[i][0] >= LEVELS[t]) & fc[i][1]
@@ -179,44 +195,51 @@ def lgbm_settings():
     return {int(h): {k: v[k] for k in ('num_leaves', 'learning_rate', 'rounds')} for h, v in m.items()}
 
 
-def print_table(res):
-    f = lambda v, p='%.3f': '    -' if v is None else p % v
-    seeds = res['train_seeds']
-    print('Cross-validated on the %d training seeds (%d folds by seed; each fold scored with the threshold '
-          'picked on the other four).' % (len(seeds), len(res['folds'])))
-    print('lag-F1: an alarm counts only if its report is in hand before the onset. in-time: bursts warned in '
-          'time / bursts with an alarm in the window.')
-    print('lead: median lead after lag, ms. alarms/m: alarm samples per minute; epis/m: alarm samples less than '
-          '100 ms apart merged.')
-    for h in res['horizons']:
-        for b, what in (('lo', 'lower clock-offset bound (deadlines earliest; thresholds chosen here)'),
-                        ('hi', 'upper clock-offset bound')):
-            if h != PRIMARY_H and b == 'hi':
+def table_rows(res, h, bound):
+    """One line per cell and predictor at horizon h: the columns of the 2 x 2 table."""
+    f = lambda v, p='%.3f': '-' if v is None else p % v
+    w = res['warnable']
+    rows = []
+    for cell, (mode, _) in {**CELLS, **ABLATION}.items():
+        for pred in PREDICTORS:
+            x = res['cells'][cell].get(pred, {}).get(str(h))
+            if x is None:
                 continue
+            if 'na' in x:
+                rows.append('%-7s %-10s %s; ceiling %d of %d bursts' % (
+                    cell, LABEL[pred], x['na'], w[mode][bound][str(h)][0], w[mode][bound][str(h)][1]))
+                continue
+            r = x['cv'][bound]
+            thr = '%.4f' % x['threshold'] if pred == 'lgbm' else '%d' % x['threshold']
+            rows.append('%-7s %-10s %6s %6s %6s %6s %7s %7s %7.1f %6.1f' % (
+                cell, LABEL[pred], thr, f(r['lag_precision']), f(r['lag_recall']), f(r['lag_f1']),
+                f(r['in_time_share']), f(r['lead_after_lag_ms'].get('median'), '%.1f'),
+                r['alarms_per_min'], r['episodes_per_min']))
+    return rows
+
+
+def print_table(res, horizons=None):
+    print('Cross-validated on the %d training seeds, %d folds by seed; each fold is scored with the' % (
+        len(res['train_seeds']), len(res['folds'])))
+    print('threshold picked on the other four. Columns:')
+    print('  thr      frozen threshold (level for the baselines, score for LightGBM)')
+    print('  lag-P/R/F1  an alarm counts only if its report is in hand before the onset')
+    print('  in-time  bursts warned in time / bursts with an alarm in the window')
+    print('  lead     median lead after lag, ms')
+    print('  al/min   alarm samples per minute;  ep/min: samples < 100 ms apart merged')
+    head = '%-7s %-10s %6s %6s %6s %6s %7s %7s %7s %6s' % (
+        'cell', 'predictor', 'thr', 'lag-P', 'lag-R', 'lag-F1', 'in-time', 'lead', 'al/min', 'ep/min')
+    for h in horizons or res['horizons']:
+        for b, what in (('lo', 'lower clock-offset bound (thresholds chosen here)'),
+                        ('hi', 'upper clock-offset bound')):
             print('\nh = %d samples (%d ms), %s' % (h, 2 * h, what))
-            print('%-8s %-11s %7s %6s %6s %6s %7s %7s %8s %7s %8s' % (
-                'cell', 'predictor', 'thr', 'lag-P', 'lag-R', 'lag-F1', 'in-time', 'lead', 'alarms/m',
-                'epis/m', 'F1(send)'))
-            cells = list(CELLS) + ([c for c in ABLATION] if h == ABLATION_H else [])
-            for cell in cells:
-                for pred in PREDICTORS:
-                    x = res['cells'][cell].get(pred, {}).get(str(h))
-                    if x is None:
-                        continue
-                    r = x['cv'][b]
-                    thr = '%7.4f' % x['threshold'] if pred == 'lgbm' else '%7.0f' % x['threshold']
-                    print('%-8s %-11s %s %6s %6s %6s %7s %7s %8.1f %7.1f %8s' % (
-                        cell, LABEL[pred], thr, f(r['lag_precision']), f(r['lag_recall']), f(r['lag_f1']),
-                        f(r['in_time_share']), f(r['lead_after_lag_ms'].get('median'), '%.1f'),
-                        r['alarms_per_min'], r['episodes_per_min'], f(r['f1'])))
-    print('\nCeiling of the lag-adjusted recall: bursts for which some probe was sent in the window, outside a '
-          'burst, and was in hand before the onset (lower bound; upper bound in brackets)')
+            print(head)
+            print('\n'.join(table_rows(res, h, b)))
+    print('\nCeiling: bursts for which some probe was sent in the window, outside a burst, and was in')
+    print('hand before the onset (lower bound; upper bound in brackets)')
     for mode, w in res['warnable'].items():
         print('  %s  %s' % (mode, '   '.join('h=%s: %d of %d (%d)' % (h, w['lo'][h][0], w['lo'][h][1], w['hi'][h][0])
                                            for h in w['lo'])))
-    b = res['cells']['FQ']['lgbm'][str(PRIMARY_H)]['cv']['lo']
-    print('\n%d bursts in fifo and %d in prio over %.1f minutes per transport.' % (
-        b['bursts'], res['cells']['PQ']['lgbm'][str(PRIMARY_H)]['cv']['lo']['bursts'], b['minutes']))
 
 
 def freeze(res, holt_params, lgbm_cfg):
@@ -225,7 +248,8 @@ def freeze(res, holt_params, lgbm_cfg):
     import sklearn
     import models
     cells = {**CELLS, **ABLATION}
-    thr = lambda pred: {c: {h: v['threshold'] for h, v in res['cells'][c][pred].items()}
+    # None where the cell is not applicable at that h: nothing was chosen.
+    thr = lambda pred: {c: {h: v.get('threshold') for h, v in res['cells'][c][pred].items()}
                         for c in cells if pred in res['cells'][c]}
     frozen = {
         'note': 'Milestone 4. Chosen on the %d training seeds only (analysis/m4/crossval.py), before any test '
@@ -234,7 +258,19 @@ def freeze(res, holt_params, lgbm_cfg):
         'labels': {'Q': C.Q, 'min_ms': 10, 'merge_ms': 100, 'grid_ms': 2,
                    'backlog': {'fifo': "probes' own deq_qdepth at their egress_ts",
                                'prio': 'last_data_qdepth at last_data_ts'}},
-        'horizons': list(C.HORIZONS), 'primary_h': PRIMARY_H, 'period_ms': 2.0,
+        'horizons': list(C.HORIZONS), 'period_ms': 2.0,
+        'horizon_roles': {'across_transports': ACROSS_H,
+                          'within_transport': {'prio': [PRIMARY_H, ACROSS_H], 'fifo': [ACROSS_H]},
+                          'ceiling': list(C.HORIZONS), 'pq_in_time_share_50pct': [PRIMARY_H, ACROSS_H]},
+        'not_applicable': {'cells': [c for c, (m, _) in cells.items() if m == 'fifo'],
+                           'horizons': [h for h in C.HORIZONS if not_applicable('fifo', h)],
+                           'reported_as': NA,
+                           'why': 'training seeds: a probe sent in the window was in hand before the onset '
+                                  'for %s of %d bursts' % (
+                                      ' and '.join('%d (h = %s)' % (res['warnable']['fifo']['lo'][str(h)][0], h)
+                                                   for h in C.HORIZONS if not_applicable('fifo', h)),
+                                      res['warnable']['fifo']['lo'][str(PRIMARY_H)][1]),
+                           'instead': 'the ceiling (cells.warnable); thresholds are null'},
         'cells': {c: {'transport': m, 'signal': s} for c, (m, s) in cells.items()},
         'signals': {'queue': {'scalar': 'W as reported (fifo: own qdepth; prio: last_data_qdepth)',
                               'second': 'matching delay in ms (fifo: own qtime; prio: last_data_qtime)'},
@@ -266,7 +302,7 @@ def freeze(res, holt_params, lgbm_cfg):
                      'training_rows': 'received probes sent outside bursts (lower bound), all training seeds',
                      'alarm': 'score >= threshold', 'threshold': thr('lgbm'),
                      'threshold_from': 'out-of-fold scores of the %d training seeds' % len(res['train_seeds'])}},
-        'ablation': {'cells': list(ABLATION), 'h': ABLATION_H, 'features': 'rate',
+        'ablation': {'cells': list(ABLATION), 'horizons': list(ABLATION_HORIZONS), 'features': 'rate',
                      'what': 'arrival-side LightGBM on the arrival rate alone'},
         'versions': {'lightgbm': lightgbm.__version__, 'scikit-learn': sklearn.__version__,
                      'numpy': np.__version__, 'pandas': pandas.__version__},
@@ -281,10 +317,11 @@ def main():
     ap.add_argument('--freeze', action='store_true', help='also write analysis/m4/frozen.json')
     ap.add_argument('--refit', action='store_true', help='ignore the cached out-of-fold scores')
     ap.add_argument('--table', action='store_true', help='only print the table of %s' % OUT)
+    ap.add_argument('--h', type=int, action='append', help='with --table: only this horizon (repeatable)')
     a = ap.parse_args()
     if a.table:
         with open(OUT) as f:
-            print_table(json.load(f))
+            print_table(json.load(f), a.h)
         return
     os.makedirs(CACHE, exist_ok=True)
 
@@ -311,8 +348,8 @@ def main():
                 res['cells'][name] = run_cell(name, runs, side, C.HORIZONS, idx, holt_params, lgbm_cfg, a.refit)
         for name, (m, side) in ABLATION.items():
             if m == mode:
-                res['cells'][name] = run_cell(name, runs, side, (ABLATION_H,), idx, holt_params, lgbm_cfg,
-                                              a.refit, baselines=False)
+                res['cells'][name] = run_cell(name, runs, side, ABLATION_HORIZONS, idx, holt_params,
+                                              lgbm_cfg, a.refit, baselines=False)
     with open(OUT, 'w') as f:
         json.dump(res, f, indent=1)
     log('wrote %s' % OUT)
