@@ -14,6 +14,27 @@ p4: $(BUILD)/int_burst.json
 $(BUILD)/int_burst.json: p4/int_burst.p4 | $(BUILD)
 	$(P4C) --p4v 16 --p4runtime-files $(BUILD)/int_burst.p4info.txtpb -o $@ $<
 
+# Milestone 5, Campaign B (data/m5-prereg.md, amendment of 2026-11-17): the
+# program that also reads the arrival counter at the probe's egress. It is
+# p4/int_burst.p4 with p4/arr_at_egress.patch applied; the Milestone 4 program
+# itself is not edited. tests/test_p4_variant.py compares the two.
+p4-egress: $(BUILD)/int_burst_egress.json $(BUILD)/topo-egress/topology.json
+
+$(BUILD)/int_burst_egress.p4: p4/int_burst.p4 p4/arr_at_egress.patch | $(BUILD)
+	patch -s -o $@ p4/int_burst.p4 p4/arr_at_egress.patch
+
+$(BUILD)/int_burst_egress.json: $(BUILD)/int_burst_egress.p4
+	$(P4C) --p4v 16 --p4runtime-files $(BUILD)/int_burst_egress.p4info.txtpb -o $@ $<
+
+# topo/ with both switches loading that program.
+$(BUILD)/topo-egress/topology.json: topo/topology.json topo/s1-runtime.json topo/s2-runtime.json
+	mkdir -p $(BUILD)/topo-egress
+	for f in topology s1-runtime s2-runtime; do \
+		sed -e 's|build/int_burst\.|build/int_burst_egress.|g' \
+		    -e 's|topo/\(s[12]-runtime\)|build/topo-egress/\1|g' \
+		    topo/$$f.json > $(BUILD)/topo-egress/$$f.json || exit 1; \
+	done
+
 bpf: $(BUILD)/int_sink.bpf.o
 
 # Plain UAPI headers instead of vmlinux.h; the multiarch path is for asm/types.h.
@@ -49,6 +70,12 @@ run-debug: p4
 	sudo "PATH=$(PATH)" python3 utils/run_exercise.py -t topo/topology.json \
 		-j $(BUILD)/int_burst.json -b simple_switch_grpc -l logs -p pcaps
 
+# Campaign B and seed 200: the testbed with the changed program.
+run-egress: p4-egress
+	mkdir -p logs pcaps data
+	sudo "PATH=$(PATH)" python3 utils/run_exercise.py -t $(BUILD)/topo-egress/topology.json \
+		-j $(BUILD)/int_burst_egress.json -b simple_switch_grpc -l logs -p pcaps --fast
+
 stop:
 	sudo "PATH=$(PATH)" `which mn` -c
 
@@ -67,4 +94,4 @@ venv-ml: .venv/bin/python
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all p4 bpf collector run run-debug stop venv venv-ml clean
+.PHONY: all p4 p4-egress bpf collector run run-egress run-debug stop venv venv-ml clean

@@ -1,0 +1,54 @@
+--- p4/int_burst.p4
++++ build/int_burst_egress.p4
+@@ -74,7 +74,7 @@
+     bit<32> ingress_ts;        // own ingress_global_timestamp[31:0], us
+     bit<32> arr_cnt;           // non-probe arrivals toward the egress port
+     bit<16> last_data_qdepth;  // deq_qdepth, packets
+-    bit<16> spare;
++    bit<16> arr_since;         // non-probe arrivals between own ingress and egress
+     bit<32> last_data_qtime;   // deq_timedelta, us
+     bit<32> last_data_ts;      // egress_global_timestamp[31:0], us
+ }
+@@ -161,6 +161,11 @@
+     apply { }
+ }
+ 
++// Non-probe packets toward each egress port. Declared at the top level so that
++// both controls reach it: ingress counts and reads it, egress reads it again
++// when the probe leaves. It keeps its control-plane name.
++@name("MyIngress.arr_cnt") register<bit<32>>(PORTS) arr_cnt;
++
+ control MyIngress(inout headers hdr,
+                   inout metadata meta,
+                   inout standard_metadata_t standard_metadata) {
+@@ -190,7 +195,6 @@
+     }
+ 
+     // Arrival-side sensing. Counters wrap at 2^32; the analysis takes differences.
+-    register<bit<32>>(PORTS) arr_cnt;     // non-probe packets toward each egress port
+     register<bit<32>>(PORTS) probe_in;    // probes toward each egress port
+     register<bit<8>>(1) probe_prio;       // 0 = FIFO, 1 = probes in priority queue 1
+ 
+@@ -261,7 +265,13 @@
+     // Depths are bit<19> in BMv2; the 16-bit fields saturate.
+     action add_hop(bit<32> swid) {
+         bit<32> d;
++        bit<32> now;
++        bit<32> since;
+         last_data_qdepth.read(d, (bit<32>)standard_metadata.egress_port);
++        // The arrival counter now, at egress; meta.arr_cnt is what the probe
++        // read at ingress. The 16-bit field saturates.
++        arr_cnt.read(now, (bit<32>)standard_metadata.egress_port);
++        since = now - meta.arr_cnt;
+         hdr.hops.push_front(1);
+         hdr.hops[0].setValid();
+         hdr.hops[0].swid = (bit<8>)swid;
+@@ -273,7 +283,7 @@
+         hdr.hops[0].ingress_ts = meta.ingress_ts;
+         hdr.hops[0].arr_cnt = meta.arr_cnt;
+         hdr.hops[0].last_data_qdepth = d > 65535 ? 16w65535 : (bit<16>)d;
+-        hdr.hops[0].spare = 0;
++        hdr.hops[0].arr_since = since > 65535 ? 16w65535 : (bit<16>)since;
+         last_data_qtime.read(hdr.hops[0].last_data_qtime,
+                              (bit<32>)standard_metadata.egress_port);
+         last_data_ts.read(hdr.hops[0].last_data_ts,
