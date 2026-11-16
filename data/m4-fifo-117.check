@@ -1,0 +1,16 @@
+PASS hops per probe               44814 probes, 0 with != 2 rows
+PASS swid by hop_index            expected [1, 2], 0 rows differ
+PASS ktime_ns monotonic           0 decreasing steps
+PASS rows = hops x probes         89628 rows, 44814 probes
+PASS rb_fail == 0                 rb_fail=0
+PASS records == csv rows          records=89628 rows=89628
+     xdp_mode=native pass_int=0 pkts=44814
+     sent=45000 int_pkts=44814 (achieved 500.0 pps); probe loss total=0.0041 at_full=0.0041 not_full=0.0000 (full: depth >= 60 at enqueue)
+PASS probe loss, queue not full   0 of 45000 = 0.000% (limit 1.0%)
+PASS probe loss, total            186 of 45000 = 0.413% (limit 10.0%)
+     seq range 0..44999, 173 gaps
+     s1 qdepth burst on : n=23530 mean=11.29 p50=2 p99=63 max=64
+     s1 qdepth burst off: n=21284 mean=3.09 p50=0 p99=47 max=63
+PASS s1 queue rises with bursts   mean on 11.29 vs off 3.09
+     hop 0 swid 1 qdepth n=44814 mean=7.40 p50=0 p99=63 max=64
+     hop 1 swid 2 qdepth n=44814 mean=0.00 p50=0 p99=0 max=1

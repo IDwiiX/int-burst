@@ -1,0 +1,9 @@
+attached to eth0 (ifindex 2) in native mode, INT packets: XDP_DROP, writing data/m4-fifo-113.csv
+
+pkts      44660
+int_pkts  44660
+records   89320
+rb_fail   0
+csv_rows  89320
+non_monotonic 0
+xdp_mode  native
