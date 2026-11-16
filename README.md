@@ -250,3 +250,58 @@ The notebook reads only the CSVs and `data/split.json`. Its last section repeats
 ```
 .venv/bin/jupyter-execute --inplace notebooks/m3_walkthrough.ipynb
 ```
+
+## Milestone 4: priority lane and arrival-side signal
+
+A pre-registered 2 x 2 study: probes in the data queue (fifo) or in a strict-priority queue (prio), with a queue-side or an arrival-side signal. The plan, every dated change and the results are in `SPEC.md` ("Milestone 4").
+
+| path | what |
+|---|---|
+| `p4/int_burst.p4`, `control/shape_queue.sh` | two queues at s1's port, the `probe_prio` register, 32-byte hop records (wire format v2) |
+| `analysis/m4/hops.py`, `truth.py` | CSV reader for both formats; ground-truth backlog, bursts and clock-offset bounds |
+| `analysis/m4/holt_cv.py` | Phase 1: Holt's parameters on the Milestone 2 training runs |
+| `analysis/m4/calibrate.py` | Phase 3: acceptance checks on the two calibration trials |
+| `scripts/m4_campaign.sh`, `analysis/m4/seed_split.py` | Phase 4: the 60 runs, and the split by seed |
+| `analysis/m4/cells.py` | one run -> signals, labels, features and scoring for its two cells |
+| `analysis/m4/stalls.py`, `onset_shift.py` | stall report; onset-shift diagnostic on the calibration runs |
+| `analysis/m4/crossval.py` | Phase 5: cross-validation on the training seeds and the freeze |
+| `analysis/m4/frozen.json` | the frozen configuration. It was committed before the test seeds were read. Do not edit it |
+| `analysis/m4/evaluate_m4.py` | the single evaluation on the 10 test seeds |
+| `analysis/m4/report_m4.py`, `figures_m4.py` | tables, figures and quoted numbers for the report |
+
+Setup is Milestone 3's (`make venv-ml` for LightGBM). Unit tests (no root, no Mininet):
+```
+for t in tests/test_m4_*.py tests/test_telemetry_lag.py tests/test_gen_dataset_skip.py; do .venv/bin/python $t; done
+```
+
+Phase 1, offline, on the Milestone 2 training runs:
+```
+.venv/bin/python analysis/m4/holt_cv.py                     # data/m4-holt-cv.json
+```
+
+Phases 3 and 4 need root and Mininet (`make run` in another terminal, nothing else busy on the machine). Each run sets the queues for its mode and reads the mode back from the switch.
+```
+sudo MODE=fifo DUR=60 PREFIX=cal-fifo- scripts/gen_dataset.sh 1 100
+sudo MODE=prio DUR=60 PREFIX=cal-prio- scripts/gen_dataset.sh 1 100
+.venv/bin/python analysis/m4/calibrate.py data/cal-fifo-100 data/cal-prio-100   # data/m4-calibration.{json,png}; exits 1 if a check fails
+sudo scripts/m4_campaign.sh                                 # seeds 101-130, both modes: data/m4-{fifo,prio}-<seed>.*
+.venv/bin/python analysis/m4/seed_split.py                  # data/m4-split.json
+```
+
+Phase 5 on the training seeds only. Run the steps one after the other, not in parallel: LightGBM uses all cores.
+```
+.venv/bin/python analysis/m4/stalls.py --part train         # data/m4-stalls-train.json
+.venv/bin/python analysis/m4/onset_shift.py                 # data/m4-onset-shift.json (calibration runs)
+.venv/bin/python analysis/m4/crossval.py --freeze           # data/m4-cv.json, analysis/m4/frozen.json, CV table
+.venv/bin/python analysis/m4/crossval.py --table --h 25     # print a table of data/m4-cv.json again
+git add analysis/m4/frozen.json data/m4-cv.json && git commit -m "Freeze M4 configuration"
+```
+
+The test seeds. `evaluate_m4.py` checks that `frozen.json` is committed and unmodified, retrains LightGBM on all training seeds and scores the 10 test seeds with the frozen thresholds. It refuses to run when `data/m4-test.json` exists; to reproduce the numbers from a clean checkout, pass `--force`. `--rehearsal` runs the same code on held-out training seeds and opens no test seed.
+```
+.venv/bin/python analysis/m4/evaluate_m4.py --rehearsal     # build/m4/rehearsal.json; not a result
+.venv/bin/python analysis/m4/evaluate_m4.py > data/m4-test.txt   # data/m4-test.json
+.venv/bin/python analysis/m4/report_m4.py                   # report/m4_*.tex, report/m4-*.png, data/m4-report.json
+(cd report && latexmk -pdf report.tex)
+```
+`report_m4.py` reads `data/m4-test.json`; its burst figure also reads the two CSVs of test seed 111. The check without seeds 101 and 119 in `data/m4-report.json` is exploratory (not pre-registered).
