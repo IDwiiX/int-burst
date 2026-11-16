@@ -25,6 +25,8 @@ BLUE, ORANGE, GRID, INK, MUTED, TRUTH = '#2a78d6', '#eb6834', '#e1e0d9', '#0b0b0
 COLOR = {'fifo': BLUE, 'prio': ORANGE}
 NAME = {'fifo': 'FIFO', 'prio': 'priority lane'}
 PREFIX = 'data/m4-%s-%03d'
+E_CELL = {('fifo', 'queue-side'): 'FQ', ('fifo', 'arrival-side'): 'FA',
+          ('prio', 'queue-side'): 'PQ', ('prio', 'arrival-side'): 'PA'}
 
 
 def style(ax):
@@ -71,6 +73,7 @@ def fig_burst(seed, path, bound='lo', before_ms=90.0, after_ms=70.0, h=10):
     runs = {m: C.load_run(PREFIX % (m, seed)) for m in ('fifo', 'prio')}
     idx = dict(zip(('fifo', 'prio'), pick_burst(runs['fifo'], runs['prio'])))
     fig, axes = plt.subplots(2, 2, figsize=(7.2, 4.1), sharex=True, sharey=True)
+    shows = {}                                                  # per cell: when the first report showing Q is in hand
     for row, mode in enumerate(('fifo', 'prio')):
         r = runs[mode]
         onset = r['onsets_ms'][bound][idx[mode]]
@@ -95,6 +98,7 @@ def fig_burst(seed, path, bound='lo', before_ms=90.0, after_ms=70.0, h=10):
             first = np.flatnonzero(keep & (sent > -before_ms) & (r['sig'][key] >= C.Q))
             if len(first):
                 t = hand[first[0]]
+                shows[E_CELL[mode, side]] = round(float(t), 2)
                 ax.plot([t], [r['sig'][key][first[0]]], marker='o', ms=7, mfc='white', mec=COLOR[mode], mew=1.6)
                 ax.annotate('shows %d\nat %+.1f ms' % (C.Q, t), (t, r['sig'][key][first[0]]),
                             xytext=(t + 6, 7), fontsize=7.5, color=INK, ha='left', va='bottom',
@@ -116,5 +120,6 @@ def fig_burst(seed, path, bound='lo', before_ms=90.0, after_ms=70.0, h=10):
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(path, dpi=200)
     plt.close(fig)
-    return {'seed': seed, 'burst_index': idx,
-            'onset_ms': {m: float(runs[m]['onsets_ms'][bound][idx[m]]) for m in runs}}
+    return {'seed': seed, 'burst_index': {m: int(i) for m, i in idx.items()}, 'bound': bound,
+            'onset_ms': {m: float(runs[m]['onsets_ms'][bound][idx[m]]) for m in runs},
+            'first_report_showing_Q_in_hand_ms_from_onset': shows}

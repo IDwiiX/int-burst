@@ -51,9 +51,11 @@ assert R.without(c2, (209, 210))['n'] == 7
 # ---- number formats ---------------------------------------------------------
 assert R.sg(0.2774) == '$+0.277$' and R.sg(-0.0012) == '$-0.001$' and R.sg(3.52, 1) == '$+3.5$'
 assert R.cell({'mean': [0.277, 0.314], 'ci': [0.246, 0.345], 'supported': True}) == \
-    r'\textbf{$+0.277$ to $+0.314$ [$+0.246$, $+0.345$]}'
+    r'\textbf{\boldmath $+0.277$ to $+0.314$ [$+0.246$, $+0.345$]}'
 assert R.cell({'mean': [0.02, 0.02], 'ci': [-0.01, 0.05], 'supported': False}) == r'$+0.020$ [$-0.010$, $+0.050$]'
 assert R.cell({'mean': [-2.31, 0.5], 'ci': [-3.0, 1.2], 'supported': False}, 1) == r'$-2.3$ to $+0.5$ [$-3.0$, $+1.2$]'
+assert R.parts({'mean': [-2.31, 0.5], 'ci': [-3.0, 1.2]}, 1) == (r'$-2.3$ to $+0.5$', r'[$-3.0$, $+1.2$]')
+assert R.bold('x', True) == r'\textbf{\boldmath x}' and R.bold('x', False) == 'x'
 
 # ---- the tables on the recorded result, if it is in the checkout ------------
 path = os.path.join(HERE, '..', 'data', 'm4-test.json')
@@ -64,7 +66,9 @@ if os.path.exists(path):
         head = [ln for ln in tex.splitlines() if R.verdict_label(name) + ':' in ln]
         assert len(head) == 1, name
         assert ('not supported' in head[0]) == (not v['supported']), name
-    assert tex.count(r'\\') == 1 + 10 + 14, tex.count(r'\\')
+    # header, 10 verdict lines, and per comparison one row (not per predictor,
+    # or pooled shares) or two (means, then intervals)
+    assert tex.count(r'\\') == 1 + 10 + (1 + 1 + 3) + 2 * (2 + 6 + 1), tex.count(r'\\')
     assert tex.rstrip().endswith(r'\end{tabular}')
     tex = R.results_table(res)
     assert tex.count('n/a (no in-time warning possible)') == 2          # FQ and FA at h = 10

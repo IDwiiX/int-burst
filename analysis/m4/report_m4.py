@@ -63,10 +63,18 @@ def sg(x, nd=3):
     return '$%+.*f$' % (nd, x)
 
 
-def cell(s, nd=3):
+def parts(s, nd=3):
+    """(range of the means, envelope of the intervals) as LaTeX."""
     lo, hi = sg(s['mean'][0], nd), sg(s['mean'][1], nd)
-    text = '%s [%s, %s]' % (lo if lo == hi else '%s to %s' % (lo, hi), sg(s['ci'][0], nd), sg(s['ci'][1], nd))
-    return r'\textbf{%s}' % text if s['supported'] else text
+    return (lo if lo == hi else '%s to %s' % (lo, hi), '[%s, %s]' % (sg(s['ci'][0], nd), sg(s['ci'][1], nd)))
+
+
+def bold(text, yes):
+    return r'\textbf{\boldmath %s}' % text if yes else text
+
+
+def cell(s, nd=3):
+    return bold('%s %s' % parts(s, nd), s['supported'])
 
 
 def verdict_label(name):
@@ -91,8 +99,10 @@ def verdict_table(res):
             verdict_label(name), 'supported' if v['supported'] else 'not supported', per))
 
     def per_pred(text, hyp, nd=3, **tags):
-        lines.append(r'\quad %s & %s \\' % (text, ' & '.join(
-            cell(span(select(comps, hyp, predictor=p, **tags)), nd) for p in P)))
+        # Two table rows per comparison: the means, then the intervals.
+        sp = [span(select(comps, hyp, predictor=p, **tags)) for p in P]
+        for k, label in ((0, r'\quad ' + text), (1, '')):
+            lines.append('%s & %s \\\\' % (label, ' & '.join(bold(parts(x, nd)[k], x['supported']) for x in sp)))
 
     def one(text, hyp, **tags):
         lines.append(r'\quad %s & \multicolumn{3}{c}{%s} \\' % (text, cell(span(select(comps, hyp, **tags)))))
@@ -227,12 +237,19 @@ def main():
         with open(os.path.join(REPORT, name), 'w') as f:
             f.write(tex)
     num = numbers(res)
-    with open(OUT, 'w') as f:
-        json.dump(num, f, indent=1)
-    if not a.no_figures:
+    if a.no_figures:
+        # Keep what the last drawing of the burst figure recorded.
+        if os.path.exists(OUT):
+            with open(OUT) as f:
+                old = json.load(f)
+            if 'burst_figure' in old:
+                num['burst_figure'] = old['burst_figure']
+    else:
         import figures_m4
         figures_m4.fig_ceiling(res, os.path.join(REPORT, 'm4-ceiling.png'))
-        figures_m4.fig_burst(BURST_SEED, os.path.join(REPORT, 'm4-burst.png'))
+        num['burst_figure'] = figures_m4.fig_burst(BURST_SEED, os.path.join(REPORT, 'm4-burst.png'))
+    with open(OUT, 'w') as f:
+        json.dump(num, f, indent=1)
     print('wrote %s, %s/m4_verdicts.tex, %s/m4_results.tex%s' % (
         OUT, REPORT, REPORT, '' if a.no_figures else ', %s/m4-ceiling.png, %s/m4-burst.png' % (REPORT, REPORT)))
 

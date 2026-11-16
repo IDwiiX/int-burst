@@ -1728,5 +1728,23 @@
     "lag_f1": 0.4372035201360945
    }
   }
+ },
+ "burst_figure": {
+  "seed": 111,
+  "burst_index": {
+   "fifo": 12,
+   "prio": 12
+  },
+  "bound": "lo",
+  "onset_ms": {
+   "fifo": 32699.005792,
+   "prio": 32703.079039
+  },
+  "first_report_showing_Q_in_hand_ms_from_onset": {
+   "FQ": 1.9,
+   "FA": 28.69,
+   "PQ": 1.96,
+   "PA": -3.54
+  }
  }
 }
