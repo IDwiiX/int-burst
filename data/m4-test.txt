@@ -1,0 +1,221 @@
+Milestone 4, test seeds, frozen at 62fbb75 (analysis/m4/frozen.json)
+10 seeds evaluated: 101 104 106 108 111 115 118 119 127 130
+
+Ceiling: bursts for which some probe sent in the window was in hand before the onset
+                       h=5  lower / upper bound   h=10 lower / upper bound   h=25 lower / upper bound
+fifo                      0 /    0 of  318           1 /    1 of  318         312 /  313 of  318     
+fifo, onsets shifted      0 /    0 of  318           2 /    0 of  318         312 /  312 of  318     
+prio                    306 /  308 of  313         308 /  308 of  313         310 /  310 of  313     
+
+h = 5 samples (10 ms), lower clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FQ      Holt       n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FQ      LightGBM   n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      EWMA+slope n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      Holt       n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      LightGBM   n/a (no in-time warning possible); ceiling 0 of 318 bursts
+PQ      EWMA+slope     19  0.316  0.879  0.464   0.887     2.1   118.9   22.4
+PQ      Holt           20  0.375  0.879  0.525   0.884     5.5   116.4   23.4
+PQ      LightGBM   0.9898  0.444  0.888  0.592   0.897     5.6   108.9   22.5
+PA      EWMA+slope     20  0.353  0.840  0.497   0.854     3.8    90.1   21.9
+PA      Holt           21  0.412  0.923  0.570   0.951     5.5   108.1   22.5
+PA      LightGBM   0.9866  0.465  0.923  0.618   0.941     5.3   103.9   21.9
+
+h = 5 samples (10 ms), upper clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FQ      Holt       n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FQ      LightGBM   n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      EWMA+slope n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      Holt       n/a (no in-time warning possible); ceiling 0 of 318 bursts
+FA      LightGBM   n/a (no in-time warning possible); ceiling 0 of 318 bursts
+PQ      EWMA+slope     19  0.320  0.898  0.472   0.901     3.8   139.4   22.5
+PQ      Holt           20  0.311  0.875  0.459   0.878     5.0   136.9   23.5
+PQ      LightGBM   0.9898  0.385  0.907  0.540   0.916     5.3   129.1   22.5
+PA      EWMA+slope     20  0.370  0.936  0.530   0.951     4.7   109.5   21.9
+PA      Holt           21  0.376  0.939  0.537   0.967     5.3   125.7   22.5
+PA      LightGBM   0.9866  0.428  0.949  0.590   0.964     5.3   123.7   21.9
+
+h = 10 samples (20 ms), lower clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FQ      Holt       n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FQ      LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      EWMA+slope n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      Holt       n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+PQ      EWMA+slope     20  0.568  0.949  0.711   0.952     9.7   132.7   23.7
+PQ      Holt           21  0.608  0.920  0.732   0.960    10.2   157.1   23.3
+PQ      LightGBM   0.9855  0.618  0.949  0.748   0.952    12.0   188.3   24.3
+PA      EWMA+slope     21  0.612  0.971  0.751   0.990    10.0   125.4   22.8
+PA      Holt           21  0.618  0.971  0.755   0.990    14.9   214.7   24.4
+PA      LightGBM   0.9912  0.653  0.962  0.778   0.980    11.7   166.5   22.7
+FA-rate LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+PA-rate LightGBM   0.9860  0.582  0.591  0.586   0.949    14.0   122.7   15.5
+
+h = 10 samples (20 ms), upper clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FQ      Holt       n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FQ      LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      EWMA+slope n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      Holt       n/a (no in-time warning possible); ceiling 1 of 318 bursts
+FA      LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+PQ      EWMA+slope     20  0.574  0.939  0.713   0.939    11.3   153.2   23.8
+PQ      Holt           21  0.593  0.930  0.724   0.930    11.8   177.3   24.1
+PQ      LightGBM   0.9855  0.599  0.955  0.736   0.958    13.5   207.9   24.3
+PA      EWMA+slope     21  0.626  0.968  0.761   0.984    11.5   143.5   22.8
+PA      Holt           21  0.591  0.971  0.735   0.987    15.1   233.8   24.4
+PA      LightGBM   0.9912  0.650  0.968  0.778   0.984    13.2   185.9   22.7
+FA-rate LightGBM   n/a (no in-time warning possible); ceiling 1 of 318 bursts
+PA-rate LightGBM   0.9860  0.555  0.601  0.577   0.959    14.0   134.1   15.6
+
+h = 25 samples (50 ms), lower clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope     24  0.332  0.965  0.494   0.968    27.1   499.7   32.4
+FQ      EWMA+slope     24  0.357  0.969  0.522   0.972    27.5   499.7   32.4  (onsets shifted)
+FQ      Holt           25  0.338  0.906  0.493   0.923    27.1   534.5   30.5
+FQ      Holt           25  0.358  0.906  0.513   0.926    27.9   534.5   30.5  (onsets shifted)
+FQ      LightGBM   0.9357  0.353  0.972  0.518   0.972    27.2   598.0   30.9
+FQ      LightGBM   0.9357  0.373  0.978  0.540   0.978    27.9   598.0   30.9  (onsets shifted)
+FA      EWMA+slope     20  0.253  0.931  0.398   0.949    24.5   575.3   35.1
+FA      Holt           21  0.283  0.890  0.429   0.910    24.5   577.0   33.3
+FA      LightGBM   0.9034  0.284  0.925  0.435   0.936    26.4   678.7   35.5
+PQ      EWMA+slope     23  0.686  0.981  0.807   0.984    29.8   289.3   29.1
+PQ      Holt           24  0.687  0.927  0.789   0.986    26.1   316.7   27.1
+PQ      LightGBM   0.9886  0.714  0.974  0.824   0.987    21.7   259.3   26.0
+PA      EWMA+slope     23  0.696  0.984  0.815   0.994    34.2   345.9   29.9
+PA      Holt           25  0.718  0.907  0.802   0.983    27.9   301.7   26.3
+PA      LightGBM   0.9902  0.737  0.984  0.843   0.997    19.8   241.9   25.3
+FA-rate LightGBM   0.9579  0.280  0.736  0.406   0.848    25.6   486.3   30.8
+PA-rate LightGBM   0.9782  0.676  0.748  0.710   0.987    34.9   323.5   24.7
+
+h = 25 samples (50 ms), upper clock-offset bound
+cell    predictor     thr  lag-P  lag-R lag-F1 in-time    lead  al/min ep/min
+FQ      EWMA+slope     24  0.339  0.962  0.502   0.965    27.1   515.1   32.4
+FQ      EWMA+slope     24  0.358  0.969  0.522   0.972    27.6   515.1   32.4  (onsets shifted)
+FQ      Holt           25  0.342  0.903  0.496   0.923    27.3   549.9   30.5
+FQ      Holt           25  0.356  0.918  0.513   0.939    28.1   549.9   30.5  (onsets shifted)
+FQ      LightGBM   0.9357  0.356  0.978  0.522   0.978    27.5   616.7   30.9
+FQ      LightGBM   0.9357  0.369  0.981  0.536   0.981    28.3   616.7   30.9  (onsets shifted)
+FA      EWMA+slope     20  0.260  0.947  0.408   0.965    24.9   593.5   35.1
+FA      Holt           21  0.289  0.906  0.438   0.926    24.9   595.3   33.3
+FA      LightGBM   0.9034  0.287  0.943  0.440   0.955    26.7   697.2   35.5
+PQ      EWMA+slope     23  0.682  0.978  0.804   0.978    31.5   309.3   29.2
+PQ      Holt           24  0.688  0.930  0.791   0.983    27.8   335.5   27.2
+PQ      LightGBM   0.9886  0.717  0.974  0.826   0.987    23.3   278.7   26.0
+PA      EWMA+slope     23  0.698  0.981  0.816   0.994    35.5   364.1   29.9
+PA      Holt           25  0.723  0.914  0.807   0.990    29.6   319.9   26.3
+PA      LightGBM   0.9902  0.741  0.984  0.845   0.997    21.6   261.6   25.3
+FA-rate LightGBM   0.9579  0.283  0.745  0.410   0.856    25.5   500.7   30.9
+PA-rate LightGBM   0.9782  0.676  0.754  0.713   0.987    36.0   337.3   24.9
+
+Comparisons: mean per-seed paired difference [bootstrap 95% interval], seeds used, supported
+  H1 ceiling    ceiling share, prio - fifo                    h 5, bound lo, fifo onsets own               +0.977 [+0.961, +0.991] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 5, bound hi, fifo onsets own               +0.984 [+0.973, +0.994] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 5, bound lo, fifo onsets shifted           +0.977 [+0.961, +0.991] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 5, bound hi, fifo onsets shifted           +0.984 [+0.973, +0.994] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 10, bound lo, fifo onsets own              +0.981 [+0.967, +0.993] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 10, bound hi, fifo onsets own              +0.981 [+0.967, +0.993] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 10, bound lo, fifo onsets shifted          +0.978 [+0.959, +0.993] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 10, bound hi, fifo onsets shifted          +0.984 [+0.973, +0.994] n=10 yes
+  H1 ceiling    ceiling share, prio - fifo                    h 25, bound lo, fifo onsets own              +0.010 [-0.012, +0.035] n=10 no
+  H1 ceiling    ceiling share, prio - fifo                    h 25, bound hi, fifo onsets own              +0.007 [-0.012, +0.030] n=10 no
+  H1 ceiling    ceiling share, prio - fifo                    h 25, bound lo, fifo onsets shifted          +0.010 [-0.012, +0.035] n=10 no
+  H1 ceiling    ceiling share, prio - fifo                    h 25, bound hi, fifo onsets shifted          +0.010 [-0.012, +0.035] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor ewma_slope, fifo onsets own +0.014 [-0.016, +0.052] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor ewma_slope, fifo onsets own +0.011 [-0.021, +0.051] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor ewma_slope, fifo onsets shifted +0.012 [-0.010, +0.037] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor ewma_slope, fifo onsets shifted +0.006 [-0.017, +0.033] n=10 no
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor ewma_slope, fifo onsets own +0.314 [+0.286, +0.345] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor ewma_slope, fifo onsets own +0.302 [+0.278, +0.329] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor ewma_slope, fifo onsets shifted +0.286 [+0.257, +0.320] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor ewma_slope, fifo onsets shifted +0.281 [+0.256, +0.310] n=10 yes
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor holt, fifo onsets own +0.063 [+0.029, +0.100] n=10 yes
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor holt, fifo onsets own +0.060 [+0.026, +0.098] n=10 yes
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor holt, fifo onsets shifted +0.060 [+0.026, +0.098] n=10 yes
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor holt, fifo onsets shifted +0.044 [+0.015, +0.075] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor holt, fifo onsets own +0.297 [+0.270, +0.329] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor holt, fifo onsets own +0.296 [+0.273, +0.322] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor holt, fifo onsets shifted +0.277 [+0.246, +0.310] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor holt, fifo onsets shifted +0.278 [+0.254, +0.306] n=10 yes
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor lgbm, fifo onsets own +0.014 [-0.016, +0.052] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor lgbm, fifo onsets own +0.008 [-0.016, +0.037] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound lo, predictor lgbm, fifo onsets shifted +0.008 [-0.016, +0.037] n=10 no
+  H1 predictors in_time_share, PQ - FQ                        h 25, bound hi, predictor lgbm, fifo onsets shifted +0.006 [-0.017, +0.033] n=10 no
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor lgbm, fifo onsets own +0.306 [+0.274, +0.344] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor lgbm, fifo onsets own +0.304 [+0.276, +0.337] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound lo, predictor lgbm, fifo onsets shifted +0.285 [+0.251, +0.324] n=10 yes
+  H1 predictors lag_f1, PQ - FQ                               h 25, bound hi, predictor lgbm, fifo onsets shifted +0.290 [+0.260, +0.322] n=10 yes
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound lo, transport prio, predictor ewma_slope +0.241 [-0.334, +0.774] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 10, bound lo, transport prio, predictor ewma_slope +0.043 [+0.021, +0.066] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound lo, transport prio, predictor holt +3.524 [+2.398, +4.576] n=10 yes
+  H2            lag_precision, arrival-side - queue-side      h 10, bound lo, transport prio, predictor holt +0.011 [-0.010, +0.035] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound lo, transport prio, predictor lgbm -0.918 [-1.528, -0.305] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 10, bound lo, transport prio, predictor lgbm +0.035 [+0.018, +0.051] n=10 no
+  H3            lag_f1 of LightGBM - better baseline, arrival h 10, bound lo, transport prio               +0.009 [-0.006, +0.024] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound hi, transport prio, predictor ewma_slope +0.137 [-0.435, +0.701] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 10, bound hi, transport prio, predictor ewma_slope +0.051 [+0.027, +0.076] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound hi, transport prio, predictor holt +2.880 [+1.879, +3.667] n=10 yes
+  H2            lag_precision, arrival-side - queue-side      h 10, bound hi, transport prio, predictor holt -0.001 [-0.023, +0.024] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 10, bound hi, transport prio, predictor lgbm -0.476 [-1.051, +0.167] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 10, bound hi, transport prio, predictor lgbm +0.051 [+0.033, +0.069] n=10 no
+  H3            lag_f1 of LightGBM - better baseline, arrival h 10, bound hi, transport prio               +0.003 [-0.012, +0.019] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport prio, predictor ewma_slope +5.327 [+4.163, +6.693] n=10 yes
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport prio, predictor ewma_slope +0.009 [-0.003, +0.022] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport prio, predictor holt +0.497 [-0.922, +1.853] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport prio, predictor holt +0.030 [+0.015, +0.044] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport prio, predictor lgbm -0.976 [-2.254, +0.328] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport prio, predictor lgbm +0.020 [+0.004, +0.035] n=10 no
+  H3            lag_f1 of LightGBM - better baseline, arrival h 25, bound lo, transport prio               +0.009 [-0.001, +0.019] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport prio, predictor ewma_slope +4.899 [+3.914, +5.967] n=10 yes
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport prio, predictor ewma_slope +0.016 [+0.005, +0.028] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport prio, predictor holt +0.509 [-0.923, +1.874] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport prio, predictor holt +0.035 [+0.020, +0.048] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport prio, predictor lgbm -0.976 [-2.254, +0.328] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport prio, predictor lgbm +0.023 [+0.008, +0.037] n=10 no
+  H3            lag_f1 of LightGBM - better baseline, arrival h 25, bound hi, transport prio               +0.007 [-0.003, +0.015] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport fifo, predictor ewma_slope -2.101 [-2.749, -1.425] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport fifo, predictor ewma_slope -0.079 [-0.094, -0.060] n=10 yes
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport fifo, predictor holt -2.486 [-4.012, -0.943] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport fifo, predictor holt -0.056 [-0.073, -0.037] n=10 yes
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound lo, transport fifo, predictor lgbm -0.988 [-2.421, +0.053] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound lo, transport fifo, predictor lgbm -0.070 [-0.088, -0.048] n=10 yes
+  H3            lag_f1 of LightGBM - better baseline, arrival h 25, bound lo, transport fifo               -0.019 [-0.026, -0.012] n=10 no
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport fifo, predictor ewma_slope -2.368 [-2.798, -1.966] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport fifo, predictor ewma_slope -0.079 [-0.093, -0.059] n=10 yes
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport fifo, predictor holt -2.557 [-3.846, -1.178] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport fifo, predictor holt -0.053 [-0.069, -0.033] n=10 yes
+  H2            lead_after_lag_ms, arrival-side - queue-side  h 25, bound hi, transport fifo, predictor lgbm -1.382 [-2.396, -0.469] n=10 no
+  H2            lag_precision, arrival-side - queue-side      h 25, bound hi, transport fifo, predictor lgbm -0.069 [-0.086, -0.049] n=10 yes
+  H3            lag_f1 of LightGBM - better baseline, arrival h 25, bound hi, transport fifo               -0.024 [-0.029, -0.018] n=10 no
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound lo, predictor ewma_slope         +0.104 [+0.082, +0.122] n=10 yes
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound hi, predictor ewma_slope         +0.106 [+0.082, +0.126] n=10 yes
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound lo, predictor holt               +0.077 [+0.054, +0.096] n=10 yes
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound hi, predictor holt               +0.075 [+0.052, +0.094] n=10 yes
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound lo, predictor lgbm               +0.101 [+0.078, +0.122] n=10 yes
+  H4            lag_f1, (PA - PQ) - (FA - FQ)                 h 25, bound hi, predictor lgbm               +0.101 [+0.080, +0.119] n=10 yes
+
+Pooled in-time share of PQ (H1 asks >= 0.5 at h = 10):
+  h=10  EWMA+slope 0.952 / 0.939   Holt 0.960 / 0.930   LightGBM 0.952 / 0.958
+  h=25  EWMA+slope 0.984 / 0.978   Holt 0.986 / 0.983   LightGBM 0.987 / 0.987
+
+Verdicts (supported only if every comparison is, at both bounds; per predictor where it applies):
+  H1 ceiling (h = 10)                    supported      
+  H1 PQ in-time share >= 50% (h = 10)    supported      (EWMA+slope: yes, Holt: yes, LightGBM: yes)
+  H1 predictors (h = 25)                 not supported  (EWMA+slope: no, Holt: yes, LightGBM: no)
+  H2 (prio, h = 10)                      not supported  (EWMA+slope: no, Holt: no, LightGBM: no)
+  H2 (prio, h = 25)                      not supported  (EWMA+slope: no, Holt: no, LightGBM: no)
+  H2 (fifo, h = 25)                      not supported  (EWMA+slope: no, Holt: no, LightGBM: no)
+  H3 (prio, h = 10)                      not supported  
+  H3 (prio, h = 25)                      not supported  
+  H3 (fifo, h = 25)                      not supported  
+  H4 (h = 25)                            supported      (EWMA+slope: yes, Holt: yes, LightGBM: yes)
+
+Stall time per transport (stalls.py):
+  fifo: 2775 ms in 10 runs = 0.308% of the recorded time, 233 stalls
+  prio: 569 ms in 10 runs = 0.063% of the recorded time, 76 stalls
+  per seed, fifo - prio: +220.6 ms [-38.7, +571.0]; no clear difference between the transports
+
+Onset shift per seed (median prio - fifo over matched onsets, ms): 101:+2.1 104:+1.7 106:+1.9 108:+0.9 111:+2.8 115:+1.2 118:+3.5 119:+1.0 127:+2.6 130:+2.2
