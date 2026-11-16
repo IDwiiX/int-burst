@@ -649,3 +649,16 @@ before any cross-validation.
   scored with the threshold chosen on the other four (LightGBM: on their
   out-of-fold scores). The frozen threshold is the one chosen on all 17, at
   the lower offset bound; ties go to the lower threshold.
+
+**2026-11-16, result of the onset-shift diagnostic (calibration runs, seed
+100; `analysis/m4/onset_shift.py`, `data/m4-onset-shift.json`).** Neither
+explanation fits. Over the 30 matched onsets the shift prio - fifo has a
+median of +2.3 ms but scatters from -7.7 to +18.3 ms. The count explanation
+asks for about one packet at every onset: shift x slope has a median of 0.55
+packets with quartiles -0.09 to 0.84, and the best fit is 0.38 packets. The
+update-interval explanation asks for shifts between 0 and 4 ms: 33% of the
+onsets are there (50% within +-4 ms). The residual is 4.95 ms RMS with the
+count fit, 5.10 ms with a constant shift and 5.62 ms with no shift at all, so
+most of the difference between the two ground truths is scatter of about
+5 ms that neither explains. As registered, this changes nothing: H1 is still
+scored with the fifo onsets as they are and moved by each seed's median shift.
