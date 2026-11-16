@@ -16,8 +16,11 @@
 #   .run           key=value record: seed, mode, queue commands, rates, CPUs, s1's
 #                  packet counters and queue drops, git commit, check_csv=pass|fail
 # In prio a run also fails if s1 dropped any probe at its queue (probe_in - probe_out).
-# Existing runs are skipped unless OVERWRITE=1. A failed run is recorded and
-# the next one starts; analysis/split.py excludes runs without check_csv=pass.
+# Complete runs are skipped unless OVERWRITE=1. A run is complete once its .run
+# record has its check_csv line, which is written last: a run cut short (Ctrl-C,
+# a crash) or aborted on a mode mismatch is recorded again. A failed run is
+# recorded and the next one starts; analysis/split.py excludes runs without
+# check_csv=pass.
 #
 # The workload has no defaults here: set PROBE_RATE, SHAPE_RATE, DEPTH and the
 # BG_* / ON_* / OFF_MEAN background parameters in config/testbed.env or in the
@@ -86,6 +89,12 @@ read_counters() {
     while IFS='=' read -r k v; do into[$k]=$v; done <<<"$out"
 }
 delta() { echo $(( ($2 - $1) & 0xFFFFFFFF )); }     # u32 counters wrap
+
+# A run's record is complete: .run ends with its check_csv line and the run was
+# not aborted. An interrupted run leaves a .csv but no such .run.
+run_complete() {
+    [ -f "$1.run" ] && grep -q '^check_csv=' "$1.run" && ! grep -q '^aborted=' "$1.run"
+}
 
 PIDS=()
 stop_all() {
@@ -246,10 +255,13 @@ passed=0; failed=0; skipped=0
 for i in $(seq 1 "$N"); do
     seed=$((FIRST_SEED + i - 1))
     name=$(printf '%s%03d' "$PREFIX" "$seed")
-    if [ -e "$OUT/$name.csv" ] && [ -z "${OVERWRITE:-}" ]; then
+    if run_complete "$OUT/$name" && [ -z "${OVERWRITE:-}" ]; then
         echo "$name: exists, skipped (OVERWRITE=1 to redo)"
         skipped=$((skipped + 1))
         continue
+    fi
+    if [ -e "$OUT/$name.csv" ] && ! run_complete "$OUT/$name"; then
+        echo "$name: found an incomplete recording (no finished .run), recording it again"
     fi
     if run_one "$name" "$seed"; then
         passed=$((passed + 1))
