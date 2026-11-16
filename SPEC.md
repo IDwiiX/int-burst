@@ -441,8 +441,22 @@ moment, not like the experiment's own queueing; that reading is not tested.
 One kept run has the same pattern without a drop: prio seed 114 (training).
 From 84.9 to 85.9 s its priority queue reached 54 and a probe waited up to
 170 ms (474 probes, 1.05% of the run, at depth 5 or more). It passes the
-registered rule and stays in. In the other 26 kept prio runs the priority
-queue never held more than 18 probes (`.check`, "hop 0 swid 1 qdepth").
+registered rule and stays in (decided by the user, 2026-11-16). In the other
+26 kept prio runs the priority queue never held more than 18 probes (`.check`,
+"hop 0 swid 1 qdepth").
+
+Limitations of this campaign:
+
+- 3 of the 30 prio runs dropped probes at the priority queue, and one more
+  (seed 114) queued 54 probes there for about 1 s. All four look like host
+  stalls. The priority lane was "probes do not wait" in 26 of 30 runs, not in
+  all of them.
+- The zero-probe-drop rule exists only in prio. In fifo a stall looks like
+  ordinary queueing and the probes it drops pass as full-queue loss, so the
+  rule can only catch stalls in prio runs: a fifo run with the same stall is
+  kept. All three excluded seeds were training seeds, so the test comparison
+  is untouched by the exclusions. Whether the kept runs of one transport hold
+  more stall time than the other's is what the stall report below is for.
 
 ## Changes after pre-registration
 
@@ -534,3 +548,104 @@ count (the queued probes), shift x ramp slope at the onset (pkt/s above 250)
 is roughly constant, about one packet. If it comes from the 4 ms update
 interval of the prio ground truth, the shift stays under about 4 ms whatever
 the slope. The report says which one fits.
+
+The notes below are dated after the campaign and before any analysis. No run's
+CSV had been read for a result. Of the test seeds, only the recording checks
+(`.run`, `.check`, `.sent`) had been looked at, for the Phase 4 result above.
+
+**2026-11-16, stall report (reporting only; it changes no result).** Stall
+time per transport in the kept runs, defined the same way in both. Milestone
+2's stall sample (an arrival gap at the collector 4 ms longer than the probe
+spacing) does not mean the same thing in both transports: in fifo the data
+packets between two probes stretch the gap, and in the fifo calibration trial
+(seed 100) 31 of the 77 flagged gaps would not be flagged without that
+stretch; in prio nothing does that. So the report uses gaps in s1's departures
+while its queue holds a probe:
+
+- For consecutive received probes i, j (send order) at s1: gap = egress time
+  of j - egress time of i; held = min(gap, j's own queueing delay), the part
+  of the gap that j spent waiting in s1's queue.
+- Explained = the time s1's pacing needs for what it served from the probes'
+  queue in between: (data packets counted by `arr_cnt` between i and j + the
+  probes from i to j) / 750 pkt/s in fifo, 0 in prio (the priority queue has
+  no rate limit). Probes missing between i and j are counted as served, which
+  can only make a fifo stall smaller.
+- A stall is held - explained >= 4 ms (Milestone 2's limit). The stall time of
+  a run is the sum of held - explained over its stalls.
+
+Reported per run and per transport (ms, share of the recorded time, number of
+stalls), train and test apart. What it does not see: a stall after s1's
+dequeue (s1's output, s2, the sink) and, while the fifo queue is backlogged, a
+stall before s1. On the test seeds the per-seed paired difference fifo - prio
+of the stall time gets the bootstrap interval defined in the next note; if
+that interval excludes 0, one transport's test runs have clearly more stall
+time and the report says so next to H1.
+
+**2026-11-16, what "holds" means.** A hypothesis was to "hold" on the pooled
+test numbers. Now each comparison of a hypothesis is also taken per seed: the
+metric is computed on each of the 10 test seeds alone, the difference is
+paired within the seed, and the mean difference is reported with a percentile
+bootstrap 95% interval (10,000 resamples of the seeds, `numpy` generator
+seeded with 0). A comparison is supported only if its interval excludes 0 on
+the hypothesised side. A hypothesis is supported only if every one of its
+comparisons is, at both clock-offset bounds; the report lists the comparisons
+one by one, so partial support is visible.
+
+- H1, per predictor: in-time share PQ - FQ > 0 and lag-adjusted F1 PQ - FQ
+  > 0, with both onset versions of the fifo cell (own and shifted) at both
+  bounds; and the pooled in-time share in PQ >= 50% as registered.
+- H2, per transport and predictor: median lead after lag, arrival-side -
+  queue-side > 0; lag-adjusted precision, arrival-side - queue-side < 0.
+  ("Per predictor" is this note's reading; the registered text names only the
+  cells.)
+- H3, per transport: (LightGBM's lag-adjusted F1 - the better baseline's) on
+  the arrival side minus the same on the queue side > 0. The better baseline
+  of a cell is the one with the higher pooled lag-adjusted F1 on the test
+  seeds at the lower bound.
+- H4, per predictor: (PA - PQ) - (FA - FQ) of the lag-adjusted F1 > 0.
+
+Per seed, F1 is 0 when the seed has bursts and precision or recall is 0 or
+has no alarm to be computed from. A seed is left out of a comparison when the
+metric does not exist for it in either cell (no burst; precision without an
+alarm; in-time share or lead without a predicted burst); the number of seeds
+used is reported, and a comparison with fewer than 5 seeds is not supported.
+
+**2026-11-16, Phase 5 details the pre-registration left open.** Fixed here,
+before any cross-validation.
+
+- Samples are the probes sent (45000 per run), in send order. A probe that
+  did not arrive holds the previous sample's values, raises no alarm and is
+  not a training row.
+- Scoring is in ms with `telemetry_lag.lag_score`: an alarm is sent at its
+  probe's `send_ns`, its lag is collector receive time - `send_ns`, the
+  deadlines are the onsets moved to the collector clock with one of the two
+  offset bounds, and h samples are h x 2 ms. An alarm counts if its probe was
+  sent outside the bursts as placed with the same bound. Alarm episodes per
+  minute merge alarm samples sent less than 100 ms apart.
+- Virtual backlog: V = 0 at the first probe; between consecutive received
+  probes V <- clip(V + arrivals - 250 pkt/s x dt, 0, 64), arrivals from
+  `arr_cnt` and dt from `ingress_ts`. Arrival rate = arrivals / dt.
+- Baselines on a cell's scalar x (W as reported, or V): EWMA+slope alarms
+  when e + h x slope >= level with slope > 0; Holt when level_t + h x trend
+  >= level with trend > 0. The level is the threshold, chosen among 1..64.
+- LightGBM features are functions of the cell's two signals only. For a
+  signal, the block is: lags 0..19; EWMA at alpha 0.1, 0.2, 0.5 with their
+  one-step slopes; least-squares slope over 5, 10, 20 samples; rolling mean,
+  std, max over 10 and 50 samples (35 columns, Milestone 3's for s1's depth).
+  Queue-side
+  cell: block(W) + samples since W >= 20 (capped at 1000) + block(matching
+  delay in ms). Arrival-side cell: block(V) + samples since V >= 20 +
+  block(arrival rate). Ablation: block(arrival rate) alone. Milestone 3's s2
+  columns and its collector-side columns (arrival gap, missing probes, stall)
+  are not used: in fifo they carry the queue's state into the arrival-side
+  cell.
+- LightGBM target: an onset within (send time, send time + h x 2 ms], onsets
+  at the lower offset bound; rows are received probes sent outside bursts.
+  Milestone 3's frozen settings per h (leaves, learning rate, rounds); the
+  score threshold is chosen among the levels at which 0.01% to 30% of the
+  out-of-fold rows alarm.
+- Cross-validation: GroupKFold by seed, 5 folds over the 17 training seeds,
+  the same folds in every cell. In the cross-validated table each fold is
+  scored with the threshold chosen on the other four (LightGBM: on their
+  out-of-fold scores). The frozen threshold is the one chosen on all 17, at
+  the lower offset bound; ties go to the lower threshold.
