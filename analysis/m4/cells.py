@@ -255,6 +255,19 @@ def lag_f1(counts):
     return 0.0 if p + r == 0 else 2 * p * r / (p + r)
 
 
+def warnable(run, h, bound):
+    """(bursts for which some received probe was sent in [onset - h samples,
+    onset), outside a burst, and was in hand before the onset; bursts). The
+    ceiling of the lag-adjusted recall: what no predictor can exceed."""
+    ok = run['recv_s'] & ~run['in_burst_s'][bound]
+    sent, hand = run['send_s'][ok], run['send_s'][ok] + run['lag_s'][ok]
+    n = 0
+    for o in run['onsets_ms'][bound]:
+        w = (sent >= o - h * run['period_ms']) & (sent < o)
+        n += bool(np.any(hand[w] < o))
+    return n, len(run['onsets_ms'][bound])
+
+
 # ---- onsets across transports ---------------------------------------------
 
 def onset_shift(fifo_run, prio_run, tol_ms=ONSET_TOL_MS):

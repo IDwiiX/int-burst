@@ -131,7 +131,13 @@ assert abs(C.lag_f1([c]) - rep['lag_f1']) < 1e-12 and C.lag_f1([]) == -1.0
 c = C.score(pq, alarm, 10, 'hi')
 assert c['alarms'] == 4 and c['alarms_in_time'][0] == 2 and np.allclose(c['lead_after_lag'], [10.0])
 
-# ---- features: the cell's two signals only, and nothing from the future -----
+# ---- the ceiling: bursts some probe could have warned of in time ------------
+# fifo: every probe sent in the last 20 ms before the onset waits 40 ms, so no
+# predictor can be in time at h = 10; at h = 25 the probes sent 50 to 44 ms
+# before the onset are in hand in time. prio: the probes take 3.4 ms.
+assert C.warnable(rf, 10, 'lo') == (0, 1) and C.warnable(rf, 25, 'lo') == (1, 1)
+assert C.warnable(pq, 10, 'lo') == (1, 1) and C.warnable(pq, 1, 'lo') == (0, 1)     # 2 ms < 3.4 ms
+
 for side, level, other, cols in (('queue', 'W', 'delay', 71), ('arrival', 'V', 'rate', 71), ('rate', 'rate', None, 35)):
     names = C.feature_names(side)
     assert len(names) == cols == len(set(names)), (side, len(names))
