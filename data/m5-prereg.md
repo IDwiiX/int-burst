@@ -4,6 +4,23 @@ Written 2026-11-16, before any fresh seed is recorded. Nothing in this file
 may change after the first fresh run exists, except by a dated amendment at
 the end that says what changed and why.
 
+**Revised 2026-11-16, before any fresh run, after the user's review of the
+first version (commit `33387c3`).** What changed:
+
+1. Fresh seeds: 20 instead of 10 (201 to 220), reserves 221 to 230 instead of
+   211 to 215. The seed lists in `data/m5-thresholds.json` and
+   `analysis/m5/freeze.py` follow (commit `ec0b7b0`); thresholds, folds and
+   model files are untouched.
+2. Intervals: a prediction must hold on both a percentile-bootstrap and a
+   t-based 95% interval; both are reported.
+3. P5: what its amendment must contain (a check on seed 200 of the
+   interpolated egress counter, with a pass rule fixed beforehand, and what
+   happens if it fails).
+4. The note under the equivalence margin on what 10 seeds can resolve is
+   restated for 20 seeds.
+
+Everything else was approved as written.
+
 ## What is being confirmed, and what was already seen
 
 Milestone 4's registered scorer counts a warning's horizon from its probe's
@@ -29,8 +46,8 @@ seeds that no analysis has seen.
 
 ## Fresh data
 
-- Seeds 201 to 210, each recorded in both transports (fifo, prio): 20 runs of
-  90 s. The old test set was 10 seeds in both transports.
+- Seeds 201 to 220, each recorded in both transports (fifo, prio): 40 runs of
+  90 s. (The Milestone 4 test set was 10 seeds in both transports.)
 - Seeds used before in this repository: 1 to 40 (Milestones 2 and 3), 100
   (Milestone 4 calibration), 101 to 130 (Milestone 4 campaign).
   `analysis/m5/freeze.py` refuses to run if a fresh or reserve seed appears
@@ -61,8 +78,8 @@ seeds that no analysis has seen.
      it, with at least 1000 probes on each side). The scorer assumes one
      offset per run. No kept Milestone 4 run has such a step; one Milestone 2 run
      (ds040) has.
-- An excluded seed is replaced by the next unused reserve seed, 211 to 215 in
-  this order, recorded in both transports under the same rules, until 10
+- An excluded seed is replaced by the next unused reserve seed, 221 to 230 in
+  this order, recorded in both transports under the same rules, until 20
   seeds are kept or the reserve is used up. Fewer than 5 kept seeds: no
   prediction is judged.
 
@@ -113,7 +130,8 @@ Cells as in Milestone 4: FQ (fifo, queue-side), FA (fifo, arrival-side), PQ
 ## Thresholds and models (frozen)
 
 `data/m5-thresholds.json` and `data/m5-models/`, produced by
-`analysis/m5/freeze.py` (commit `0711973`) and committed with this file.
+`analysis/m5/freeze.py` (commit `0711973`) and committed with the first version
+of this file.
 
 - Chosen on all 27 kept seeds of the Milestone 4 campaign per transport: its
   17 training seeds and its 10 test seeds. Seeds 102, 109 and 123 stay
@@ -166,15 +184,25 @@ the half-width (0.02 to 0.03) of the per-seed 95% interval that 10 seeds gave
 in the exploration, so a gap of the old size cannot pass and a difference
 inside the margin can be resolved.
 
-Consequence to be aware of: with 10 seeds an equivalence prediction can only
-pass if the true difference is within about ±0.02.
+Consequence to be aware of: if the seed-to-seed spread is what the exploration
+showed, 20 seeds give an interval half-width of about 0.015 to 0.02, so an
+equivalence prediction can only pass if the true difference is within about
+±0.03. (With the 10 seeds of the first version: about ±0.02.)
 
 ## Predictions
 
-Each is judged on per-seed paired differences over the kept fresh seeds: their
-mean with a percentile bootstrap 95% interval (10,000 resamples of the seeds,
-generator seed 0, as `evaluate_m4.paired_ci`). Primary predictor, lower offset
-bound. Cell names stand for the per-seed F1 of the cell.
+Each is judged on per-seed paired differences over the n kept fresh seeds,
+with two 95% intervals for their mean:
+
+- percentile bootstrap: 10,000 resamples of the seeds, generator seed 0, as
+  `evaluate_m4.paired_ci`;
+- t-based: mean ± t(n − 1) × SD / √n, with the 97.5% point of Student's t
+  and the sample standard deviation (n − 1 in the denominator) of the per-seed
+  differences.
+
+A prediction holds only if BOTH intervals satisfy it; both are reported.
+Primary predictor, lower offset bound. Cell names stand for the per-seed F1
+of the cell. "The interval" below means each of the two.
 
 - **P1** PQ − FQ: the interval lies entirely within [−0.05, +0.05].
 - **P2** FA − FQ: the interval lies entirely below 0.
@@ -185,15 +213,16 @@ bound. Cell names stand for the per-seed F1 of the cell.
   `explore_inhand.info_age`: for each burst, take the newest probe in hand
   before the onset; age = onset − the time its reading was taken (FQ: the
   probe's egress; FA: the probe's ingress).
-- **P5** (only if Step 2 is feasible and confirmed) FA-egress − FQ: the
-  interval lies entirely within [−0.05, +0.05]. FA-egress is the arrival-side
-  cell in fifo with the arrival counter read at the probe's egress.
+- **P5** (pending Step 2; only if FA-egress is feasible and confirmed)
+  FA-egress − FQ: the interval lies entirely within [−0.05, +0.05]. FA-egress
+  is the arrival-side cell in fifo with the arrival counter read at the
+  probe's egress.
 
 P1, P2, P3 and P5 are judged at h = 10 and at h = 25. A prediction is PASS
 only if it holds at both horizons; otherwise it is FAIL, and the result at
 each horizon is reported. P4 has no horizon. For P1 and P5 a FAIL is reported
-as either "outside the margin" (the interval lies entirely outside) or "not
-resolved" (the interval crosses a margin).
+as either "outside the margin" (both intervals lie entirely outside) or "not
+resolved" (anything else).
 
 ## Secondary analyses (reported, they decide nothing)
 
@@ -212,11 +241,22 @@ resolved" (the interval crosses a margin).
 
 ## Not fixed yet, to be fixed by amendment before any fresh run
 
-- FA-egress (P5), if Step 2 is confirmed: the change to the P4 program, and
-  that cell's thresholds and model. Proposed method: build the FA-egress
-  signal on the 27 existing seeds by interpolating their arrival counter at
-  each probe's egress time, freeze thresholds and model on that as above, and
-  judge P5 on the counter the changed program really reads on the fresh seeds.
+- FA-egress (P5), if Step 2 finds it feasible and the user confirms it. The
+  amendment must contain:
+  - the change to the P4 program;
+  - that cell's thresholds and model. First choice: build the FA-egress
+    signal on the 27 existing seeds by interpolating their arrival counter at
+    each probe's egress time, and freeze thresholds and model on that as
+    above;
+  - a check on seed 200, recorded with the changed program, comparing the
+    interpolated egress counter with the counter the changed program really
+    reads, with a pass rule fixed in the amendment before seed 200 is
+    recorded;
+  - if that check fails: FA-egress is fitted instead on newly recorded
+    training seeds with the changed program (their seeds, never used before
+    and outside 201 to 230, are listed in the amendment).
+  P5 is judged on the counter the changed program really reads on the fresh
+  seeds.
 - The scoring script for Step 3, with its tests: committed before the first
   fresh run is recorded, and its commit written here.
 
