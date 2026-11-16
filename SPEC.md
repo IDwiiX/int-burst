@@ -853,3 +853,18 @@ no verdict, and the report marks them so:
   the amendment before the test.
 - Comparing the test numbers with the cross-validation ("the thresholds
   transferred").
+
+## Milestone 5 (2026-11-16): pointer
+
+Milestone 5 is pre-registered in `data/m5-prereg.md`, not in this file. It
+tests on fresh seeds what two analyses made after the Milestone 4 test
+suggested. Those analyses were not pre-registered and change no verdict above:
+
+- `analysis/m4/explore_inhand.py` (`data/m4-explore.txt`, commit `621a985`):
+  the age of the newest reading in hand at each onset, and the scorer with
+  every alarm placed at the time its report is in hand.
+- `analysis/ml/deadline_check.py` (`data/m3-deadline.txt`, commit `3a16461`):
+  Milestone 3's in-time shares with the deadline at the onset probe's egress.
+
+Thresholds and models for Milestone 5 are frozen in `data/m5-thresholds.json`
+and `data/m5-models/`.
