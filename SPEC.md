@@ -745,3 +745,23 @@ dropped; h = 10 is still reported.
 `analysis/m4/frozen.json` is frozen again under this note. For every cell and
 horizon that keeps its predictors the thresholds are those of the first
 freeze: the rule that chose them has not changed.
+
+**2026-11-16, four changes to the verdict rules, before any test seed is read
+(decided by the user).** They replace the matching sentences of the two notes
+above ('what "holds" means' and the amendment after the cross-validation).
+
+1. *H3's better baseline is chosen on the training seeds.* Per cell and
+   horizon it is the baseline (EWMA+slope or Holt) with the higher
+   cross-validated lag-adjusted F1 at the lower offset bound, and it is frozen
+   in `analysis/m4/frozen.json`. Nothing is chosen on the test seeds.
+2. *"PQ's pooled in-time share >= 50% at h = 10" is a verdict of its own for
+   H1*, at h = 10 next to the ceiling, per predictor and at both bounds. It is
+   not part of the h = 25 verdict.
+3. *H2 and H4 are reported per predictor* and each is supported only if it
+   holds for all three predictors (H2: in each (transport, h) on its own).
+4. *H1 with predictors at h = 25 follows the rule of the ceiling:* it must
+   hold with both fifo onset versions and at both clock-offset bounds. It is
+   also shown per predictor and supported only if it holds for all three.
+
+H1 therefore has three verdicts: the ceiling at h = 10, PQ's in-time share at
+h = 10, and the predictors at h = 25. The rate-only ablation at h = 25 stays.
