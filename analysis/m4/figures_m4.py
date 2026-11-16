@@ -6,7 +6,9 @@
 #                of each cell at the time its report is in hand. Reads the two
 #                CSVs of one test seed; the burst is picked by a fixed rule
 #                (pick_burst), not by eye.
-# Colour is the transport in both figures (blue fifo, orange prio); grey is the
+#   m4-leads    distribution of the lead after lag over the predicted bursts,
+#                per predictor and cell (data/m4-test.json); a registered output
+# Colour is the transport in all figures (blue fifo, orange prio); grey is the
 # ground truth.
 import os
 import sys
@@ -58,6 +60,42 @@ def fig_ceiling(res, path, bound='lo'):
     ax.legend(fontsize=8, frameon=False, loc='lower left', bbox_to_anchor=(0.0, 1.0), ncol=2, borderaxespad=0.1,
               handlelength=1.2)
     fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+
+
+def fig_leads(res, path, bound='lo'):
+    """Cumulative distribution of the lead after lag over the bursts each
+    predictor predicted. Rows: h; columns: predictor; a line per cell."""
+    preds = ('ewma_slope', 'holt', 'lgbm')
+    label = {'ewma_slope': 'EWMA+slope', 'holt': 'Holt', 'lgbm': 'LightGBM'}
+    cells = (('FQ', 'fifo', '-'), ('FA', 'fifo', '--'), ('PQ', 'prio', '-'), ('PA', 'prio', '--'))
+    hs = (10, 25)
+    fig, axes = plt.subplots(len(hs), len(preds), figsize=(7.2, 4.3), sharey=True, sharex='row')
+    for i, h in enumerate(hs):
+        for j, p in enumerate(preds):
+            ax = axes[i, j]
+            ax.axvline(0, color=INK, lw=0.8, ls=':')
+            for cell, mode, ls in cells:
+                r = res['pooled'][cell][p].get(str(h))
+                if r is None:
+                    continue                                    # fifo at h = 10: no predictor
+                x = np.sort(np.asarray(r['own'][bound]['lead_after_lag_all_ms'], dtype=float))
+                ax.plot(x, np.arange(1, len(x) + 1) / len(x), color=COLOR[mode], lw=1.6, ls=ls,
+                        label='%s (%s, %s)' % (cell, 'FIFO' if mode == 'fifo' else 'lane',
+                                               'queue-side' if cell[1] == 'Q' else 'arrival-side'))
+            ax.set_xlim(-2.0 * h, 2.0 * h)
+            ax.set_title('%s, h = %d (%d ms)' % (label[p], h, 2 * h), fontsize=8.5, loc='left', color=INK)
+            style(ax)
+            if j == 0:
+                ax.set_ylabel('share of predicted bursts', fontsize=8, color=INK)
+            if i == len(hs) - 1:
+                ax.set_xlabel('lead after lag (ms)', fontsize=8, color=INK)
+    axes[0, 0].text(1, 0.62, 'in time', fontsize=7, color=MUTED, ha='left', va='bottom')
+    handles, labels = axes[-1, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, fontsize=8, frameon=False, ncol=4, loc='lower center', bbox_to_anchor=(0.5, 0.0),
+               handlelength=2.2, columnspacing=1.4)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(path, dpi=200)
     plt.close(fig)
 

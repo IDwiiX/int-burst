@@ -5,6 +5,7 @@
 #   report/m4_verdicts.tex   the verdicts, comparison by comparison
 #   report/m4_results.tex    the pooled 2 x 2 table at h = 10 and h = 25
 #   report/m4-ceiling.png    ceiling of the lag-adjusted recall against h
+#   report/m4-leads.png      lead after lag, distribution per predictor and cell
 #   report/m4-burst.png      one burst in the four cells (reads that seed's two CSVs)
 #   data/m4-report.json      the numbers the report's text quotes: ranges over
 #                            bounds and onset versions, and the exploratory
@@ -247,11 +248,12 @@ def main():
     else:
         import figures_m4
         figures_m4.fig_ceiling(res, os.path.join(REPORT, 'm4-ceiling.png'))
+        figures_m4.fig_leads(res, os.path.join(REPORT, 'm4-leads.png'))
         num['burst_figure'] = figures_m4.fig_burst(BURST_SEED, os.path.join(REPORT, 'm4-burst.png'))
     with open(OUT, 'w') as f:
         json.dump(num, f, indent=1)
     print('wrote %s, %s/m4_verdicts.tex, %s/m4_results.tex%s' % (
-        OUT, REPORT, REPORT, '' if a.no_figures else ', %s/m4-ceiling.png, %s/m4-burst.png' % (REPORT, REPORT)))
+        OUT, REPORT, REPORT, '' if a.no_figures else ', %s/m4-{ceiling,leads,burst}.png' % REPORT))
 
 
 if __name__ == '__main__':
