@@ -30,7 +30,7 @@ for bad in ([130, 201], [201, 201]):
 # The registered fresh and reserve seeds against every run ever recorded here.
 used = F.used_seeds(os.path.join(ROOT, 'data'))
 assert {1, 40, 100, 101, 130} <= used
-assert len(F.FRESH) == 10 and not set(F.FRESH + F.RESERVE) & used
+assert F.FRESH == list(range(201, 221)) and F.RESERVE == list(range(221, 231)) and not set(F.FRESH + F.RESERVE) & used
 F.check_fresh(F.FRESH + F.RESERVE, used)
 
 # ---- one cell on hand-made fifo runs ----------------------------------------

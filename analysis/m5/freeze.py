@@ -42,8 +42,8 @@ MODELS = 'data/m5-models'
 CACHE = 'build/m5'
 HORIZONS = (10, 25)
 PREDICTORS = ('lgbm', 'ewma_slope', 'holt')          # the first is the primary one
-FRESH = list(range(201, 211))                        # 10 seeds, both transports
-RESERVE = list(range(211, 216))                      # replace an excluded seed, in this order
+FRESH = list(range(201, 221))                        # 20 seeds, both transports
+RESERVE = list(range(221, 231))                      # replace an excluded seed, in this order
 log = CV.log
 
 
