@@ -765,3 +765,91 @@ above ('what "holds" means' and the amendment after the cross-validation).
 
 H1 therefore has three verdicts: the ceiling at h = 10, PQ's in-time share at
 h = 10, and the predictors at h = 25. The rate-only ablation at h = 25 stays.
+
+## Phase 5 test result (2026-11-16)
+
+One run of `analysis/m4/evaluate_m4.py` on the 10 test seeds (318 bursts in
+fifo, 313 in prio, 15 min per transport), with `analysis/m4/frozen.json` as
+committed in 62fbb75. Output: `data/m4-test.json` and the printed report
+`data/m4-test.txt` (commit 6465ee8). The results are accepted as they are
+(decided by the user); no verdict is changed and nothing is rerun.
+
+Verdicts as computed. Each line gives the range of the mean per-seed paired
+difference over the verdict's comparisons (two clock-offset bounds; for H1
+also the two fifo onset versions) and the envelope of their bootstrap 95%
+intervals; a verdict is supported only if every interval excludes 0 on the
+hypothesised side.
+
+| verdict | result | comparisons |
+|---|---|---|
+| H1 ceiling, h = 10 | **supported** | ceiling share prio - fifo: +0.978 to +0.984 [+0.959, +0.994] |
+| H1 PQ in-time share >= 50%, h = 10 | **supported** (all three predictors) | pooled share: EWMA+slope 0.939 to 0.952, Holt 0.930 to 0.960, LightGBM 0.952 to 0.958 |
+| H1 predictors, h = 25 | **not supported** (EWMA+slope no, Holt yes, LightGBM no) | lag-adjusted F1 PQ - FQ holds for all three: +0.277 to +0.314 [+0.246, +0.345]. In-time share PQ - FQ: EWMA+slope +0.006 to +0.014 [-0.021, +0.052], Holt +0.044 to +0.063 [+0.015, +0.100], LightGBM +0.006 to +0.014 [-0.017, +0.052] |
+| H2 prio, h = 10 | **not supported** (no predictor) | lead A - Q, ms: EWMA+slope +0.1 to +0.2 [-0.4, +0.8], Holt +2.9 to +3.5 [+1.9, +4.6], LightGBM -0.9 to -0.5 [-1.5, +0.2]. Precision A - Q (hypothesised < 0): +0.043 to +0.051 [+0.021, +0.076], -0.001 to +0.011 [-0.023, +0.035], +0.035 to +0.051 [+0.018, +0.069] |
+| H2 prio, h = 25 | **not supported** (no predictor) | lead: +4.9 to +5.3 [+3.9, +6.7], +0.5 [-0.9, +1.9], -1.0 [-2.3, +0.3]. Precision: +0.009 to +0.016 [-0.003, +0.028], +0.030 to +0.035 [+0.015, +0.048], +0.020 to +0.023 [+0.004, +0.037] |
+| H2 fifo, h = 25 | **not supported** (no predictor) | lead: -2.4 to -2.1 [-2.8, -1.4], -2.6 to -2.5 [-4.0, -0.9], -1.4 to -1.0 [-2.4, +0.1]. Precision (holds for all three): -0.079 [-0.094, -0.059], -0.056 to -0.053 [-0.073, -0.033], -0.070 to -0.069 [-0.088, -0.048] |
+| H3 prio, h = 10 | **not supported** | +0.003 to +0.009 [-0.012, +0.024] |
+| H3 prio, h = 25 | **not supported** | +0.007 to +0.009 [-0.003, +0.019] |
+| H3 fifo, h = 25 | **not supported** | -0.024 to -0.019 [-0.029, -0.012] |
+| H4, h = 25 | **supported** (all three predictors) | EWMA+slope +0.104 to +0.106 [+0.082, +0.126], Holt +0.075 to +0.077 [+0.052, +0.096], LightGBM +0.101 [+0.078, +0.122] |
+
+Where three entries are listed they are EWMA+slope, Holt, LightGBM. H3's
+better baselines are the frozen ones: Holt in FQ and FA at h = 25 and in PQ at
+h = 10, EWMA+slope in PA at h = 10 and in PQ and PA at h = 25.
+
+Ceiling (bursts for which some probe sent in the window was in hand before
+the onset; lower / upper offset bound):
+
+| | h = 5 | h = 10 | h = 25 |
+|---|---|---|---|
+| fifo, of 318 | 0 / 0 | 1 / 1 | 312 / 313 |
+| fifo, onsets shifted | 0 / 0 | 2 / 0 | 312 / 312 |
+| prio, of 313 | 306 / 308 | 308 / 308 | 310 / 310 |
+
+The paired difference prio - fifo is +0.977 to +0.984 at h = 5 and +0.007 to
++0.010 [-0.012, +0.035] at h = 25. The onset shift per seed is +0.9 to
++3.5 ms (median +2.0).
+
+Stall report on the test seeds: fifo 2775 ms (0.308% of the recorded time,
+233 stalls, longest 68.3 ms), prio 569 ms (0.063%, 76 stalls, longest
+26.2 ms). Per seed, fifo - prio is +220.6 ms [-38.7, +571.0]: the interval
+includes 0, so by the registered rule no transport has clearly more stall
+time and nothing is attached to H1. 2752 of fifo's 2775 ms are in two runs,
+seeds 101 (1706 ms) and 119 (1046 ms).
+
+Not pre-registered. These analyses and readings were made after the test
+result was seen, or have no registered rule. They are exploratory, they change
+no verdict, and the report marks them so:
+
+- The check without seeds 101 and 119 (the two fifo runs above): the
+  comparisons across transports again on the other eight seeds
+  (`analysis/m4/report_m4.py`, `data/m4-report.json`). No comparison changes
+  its support: lag-adjusted F1 PQ - FQ at h = 25 is +0.254 to +0.293
+  [+0.233, +0.312], H4 +0.090 to +0.123 [+0.079, +0.131], the ceiling
+  difference at h = 10 +0.976 to +0.984.
+- Linking the stall time of single runs to results: FQ's LightGBM at h = 25
+  has its lowest in-time share (0.83, 0.90) and lag-adjusted F1 (0.45, 0.44)
+  in seeds 101 and 119. The registered stall report has a rule only for the
+  per-seed difference between the transports.
+- Reading why H1 with predictors fails at h = 25: the in-time share is 0.92
+  to 0.99 in both transports, so it has no room to differ, and the fifo
+  penalty shows as precision (0.33 to 0.36 in FQ against 0.68 to 0.72 in PQ).
+  The same was seen on the training seeds before the test (cross-validated
+  in-time share at h = 25: 0.93 to 0.99 in FQ, 0.97 to 0.99 in PQ,
+  `data/m4-cv.json`, committed in dd28113 before the test). The remark was
+  made to the user at that point; no note recorded it here, and the verdict
+  rule was left as it was.
+- Reading a comparison that fails with its interval wholly on the other side
+  as an effect in the opposite direction (H2: the arrival side is more
+  precise in prio and warns later in fifo; H3 in fifo). The registered rule
+  only says "not supported".
+- Any explanation of why H2 or H3 failed. None has been tested.
+- The two parts of H4 taken apart on the pooled numbers (arrival minus queue
+  lag-adjusted F1 at h = 25: -0.096 to -0.058 in fifo, +0.008 to +0.020 in
+  prio), and the size of the ablation gap (rate alone against the full
+  arrival-side LightGBM: 0.586 against 0.778 at h = 10 and 0.710 against
+  0.843 at h = 25 in prio, lower bound). The ablation is registered as a
+  reported number without a verdict rule, and its h = 25 part was added in
+  the amendment before the test.
+- Comparing the test numbers with the cross-validation ("the thresholds
+  transferred").
