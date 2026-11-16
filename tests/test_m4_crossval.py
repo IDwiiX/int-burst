@@ -106,6 +106,18 @@ assert cv.table_rows(res, 10, 'hi')[2].endswith('ceiling 0 of 540 bursts')
 cols = lines[3].split()
 assert cols[:3] == ['PQ', 'EWMA+slope', '20'] and len(cols) == 10 and float(cols[7]) > 0      # the lead prints
 
+# H3's better baseline per cell and horizon: the higher cross-validated
+# lag-adjusted F1 at the lower bound; none where the cell is not applicable.
+cvf1 = lambda v: {'cv': {'lo': {'lag_f1': v}}}
+res2 = {'cells': {c: {'ewma_slope': {'10': cvf1(0.70), '25': cvf1(0.80)}, 'holt': {'10': cvf1(0.72), '25': cvf1(0.80)},
+                      'lgbm': {'10': cvf1(0.9), '25': cvf1(0.9)}} for c in ('PQ', 'PA')}}
+for c in ('FQ', 'FA'):
+    res2['cells'][c] = {'ewma_slope': {'10': {'na': cv.NA}, '25': cvf1(0.5)}, 'holt': {'10': {'na': cv.NA}, '25': cvf1(0.4)},
+                        'lgbm': {'10': {'na': cv.NA}, '25': cvf1(0.6)}}
+assert cv.better_baselines(res2) == {'FQ': {'25': 'ewma_slope'}, 'FA': {'25': 'ewma_slope'},
+                                     'PQ': {'10': 'holt', '25': 'ewma_slope'},      # a tie goes to EWMA+slope
+                                     'PA': {'10': 'holt', '25': 'ewma_slope'}}
+
 # The settings this script reads: Milestone 3's LightGBM per h and Phase 1's Holt.
 os.chdir(os.path.join(HERE, '..'))
 assert cv.lgbm_settings() == {5: {'num_leaves': 63, 'learning_rate': 0.05, 'rounds': 62},

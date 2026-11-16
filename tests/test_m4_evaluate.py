@@ -98,7 +98,8 @@ for mode, name, share in (('fifo', 'own', {5: 0, 10: 0, 25: 29}), ('fifo', 'shif
         for b in C.BOUNDS:
             ceil[mode, name, h, b] = {s: (share[h] - (s % 2 if share[h] > 5 else 0), 30) for s in seeds}
 
-comps = E.comparisons(cn, ceil)
+better = {c: {'10': 'ewma_slope', '25': 'holt'} for c in CV.CELLS}      # frozen on the training seeds
+comps = E.comparisons(cn, ceil, better)
 by = lambda hyp: [r for r in comps if r['hypothesis'] == hyp]
 assert len(by('H1 ceiling')) == 3 * 2 * 2                 # h x fifo onsets x bound
 assert len(by('H1 predictors')) == 3 * 2 * 2 * 2          # predictor x metric x fifo onsets x bound
@@ -112,29 +113,52 @@ assert all(r['supported'] and r['mean'] > 0.9 for r in c10)
 c25 = [r for r in by('H1 ceiling') if r['h'] == 25]
 assert all(abs(r['mean'] - 1 / 30) < 1e-9 for r in c25)                     # 30 or 29 against 29 or 28
 assert all(r['side'] == ('<' if 'precision' in r['what'] else '>') for r in comps)
+# H3 uses the frozen better baseline of each cell and horizon, whatever the evaluated seeds say.
+assert all(r['better_baseline'] == {'queue': better['PQ'][str(r['h'])], 'arrival': better['PA'][str(r['h'])]}
+           for r in by('H3'))
+cn3 = dict(cn)
+cn3['PQ', 'ewma_slope', 25, 'own', 'lo'] = {s: counts(40, 39, 30, 30, 30) for s in seeds}    # EWMA wins on these seeds
+h3 = lambda rows: [r for r in rows if r['hypothesis'] == 'H3' and r['h'] == 25 and r['transport'] == 'prio'
+                   and r['bound'] == 'lo'][0]
+assert h3(E.comparisons(cn3, ceil, better))['mean'] == h3(comps)['mean']    # still measured against Holt
+other = {c: {'10': 'ewma_slope', '25': 'ewma_slope'} for c in CV.CELLS}
+assert h3(E.comparisons(cn3, ceil, other))['mean'] != h3(comps)['mean']
 
 share = E.pq_in_time(cn)
 assert set(share) == {'10', '25'} and all(v['lo'] > 0.5 for v in share['10'].values())
 v = E.verdicts(comps, share)
-assert list(v) == ['H1 ceiling (h = 10)', 'H1 predictors (h = 25; PQ in-time share >= 50% at h = 10)',
+assert list(v) == ['H1 ceiling (h = 10)', 'H1 PQ in-time share >= 50% (h = 10)', 'H1 predictors (h = 25)',
                    'H2 (prio, h = 10)', 'H2 (prio, h = 25)', 'H2 (fifo, h = 25)',
                    'H3 (prio, h = 10)', 'H3 (prio, h = 25)', 'H3 (fifo, h = 25)', 'H4 (h = 25)'], list(v)
-assert v['H1 ceiling (h = 10)'] and v['H1 predictors (h = 25; PQ in-time share >= 50% at h = 10)']
-assert v['H2 (prio, h = 10)'] and v['H2 (fifo, h = 25)'] and v['H3 (prio, h = 25)']
-# One comparison that fails takes its verdict with it, and only that one.
+assert all(x['supported'] for k, x in v.items() if not k.startswith('H3')), v
+# Per predictor for H1's two predictor verdicts, H2 and H4; not for the ceiling and H3.
+with_pred = [k for k, x in v.items() if 'per_predictor' in x]
+assert with_pred == [k for k in v if k not in ('H1 ceiling (h = 10)',) and not k.startswith('H3')]
+assert all(set(v[k]['per_predictor']) == set(CV.PREDICTORS) for k in with_pred)
+# One predictor failing at one bound takes its verdict with it, and only that one.
 broken = [dict(r, supported=False) if r['hypothesis'] == 'H4' and r['predictor'] == 'holt' and r['bound'] == 'hi'
           else r for r in comps]
 v2 = E.verdicts(broken, share)
-assert not v2['H4 (h = 25)'] and {k for k in v if v[k] != v2[k]} == {'H4 (h = 25)'}
-# PQ's in-time share under 50% at h = 10 fails the predictor part of H1.
-low = {'10': {p: {'lo': 0.45, 'hi': 0.6} for p in CV.PREDICTORS}, '25': share['25']}
-assert not E.verdicts(comps, low)['H1 predictors (h = 25; PQ in-time share >= 50% at h = 10)']
-assert E.verdicts(comps, low)['H1 ceiling (h = 10)']
-
-# The better baseline of a cell: higher pooled lag-adjusted F1 at the lower bound.
-cn2 = dict(cn)
-cn2['PQ', 'holt', 25, 'own', 'lo'] = {s: counts(40, 39, 30, 30, 30) for s in seeds}
-assert E.better_baseline(cn2, 'PQ', 25) == 'holt'
+assert v2['H4 (h = 25)'] == {'supported': False, 'per_predictor': {'ewma_slope': True, 'holt': False, 'lgbm': True}}
+assert {k for k in v if v[k] != v2[k]} == {'H4 (h = 25)'}
+# H1 at h = 25 needs both fifo onset versions: failing with the shifted onsets alone is enough.
+broken = [dict(r, supported=False) if r['hypothesis'] == 'H1 predictors' and r['predictor'] == 'lgbm'
+          and r['fifo_onsets'] == 'shifted' and r['bound'] == 'lo' and r['what'].startswith('lag_f1') else r
+          for r in comps]
+v2 = E.verdicts(broken, share)
+assert not v2['H1 predictors (h = 25)']['supported'] and v2['H1 predictors (h = 25)']['per_predictor'] == {
+    'ewma_slope': True, 'holt': True, 'lgbm': False}
+assert v2['H1 ceiling (h = 10)']['supported'] and v2['H1 PQ in-time share >= 50% (h = 10)']['supported']
+# H2 in one (transport, h) does not touch the others.
+broken = [dict(r, supported=False) if r['hypothesis'] == 'H2' and r['transport'] == 'fifo' else r for r in comps]
+v2 = E.verdicts(broken, share)
+assert not v2['H2 (fifo, h = 25)']['supported'] and v2['H2 (prio, h = 25)']['supported']
+# PQ's in-time share under 50% at h = 10, for one predictor at one bound: its own verdict, nothing else.
+low = {'10': dict(share['10'], holt={'lo': 0.45, 'hi': 0.6}), '25': share['25']}
+v2 = E.verdicts(comps, low)
+assert v2['H1 PQ in-time share >= 50% (h = 10)'] == {
+    'supported': False, 'per_predictor': {'ewma_slope': True, 'holt': False, 'lgbm': True}}
+assert v2['H1 predictors (h = 25)']['supported'] and v2['H1 ceiling (h = 10)']['supported']
 
 # Pooled tables keep both onset versions of FQ and the leads for the distributions.
 pl = E.pooled(cn, ceil)

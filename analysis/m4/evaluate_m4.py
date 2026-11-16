@@ -23,13 +23,16 @@
 #               comparison is supported if the interval excludes 0 on the
 #               hypothesised side and at least 5 seeds are in it
 #     H1 ceiling      prio - fifo ceiling share at h = 5, 10, 25; verdict at h = 10
+#     H1 PQ share     PQ's pooled in-time share >= 50% at h = 10, per predictor
 #     H1 predictors   h = 25: in-time share and lag-adjusted F1, PQ - FQ, per
-#                     predictor, fifo onsets own and shifted; and PQ's pooled
-#                     in-time share >= 50% at h = 10
-#     H2, H3          prio at h = 10; prio and fifo at h = 25
+#                     predictor, fifo onsets own and shifted
+#     H2, H3          prio at h = 10; prio and fifo at h = 25. H3's better
+#                     baseline per cell and h is the frozen one (training CV)
 #     H4              h = 25
 #   stalls      stalls.py on the evaluated seeds; fifo - prio per seed
-# Every verdict needs all its comparisons at both offset bounds.
+# Every verdict needs all its comparisons at both offset bounds (H1: and with
+# both fifo onset versions). H1 predictors, H2 and H4 are shown per predictor
+# and supported only if they hold for all three.
 import argparse
 import json
 import os
@@ -202,14 +205,9 @@ def metric(counts, cell, pred, h, name, b, key):
     return {s: seed_metrics(c)[key] for s, c in counts[cell, pred, h, name, b].items()}
 
 
-def better_baseline(counts, cell, h):
-    """The baseline with the higher pooled lag-adjusted F1 in a cell, lower bound."""
-    f1 = {p: C.lag_f1(list(counts[cell, p, h, 'own', 'lo'].values())) for p in BASELINES}
-    return max(BASELINES, key=lambda p: f1[p])
-
-
-def comparisons(counts, ceil):
-    """Every comparison of H1..H4 as a record with its bootstrap interval."""
+def comparisons(counts, ceil, better):
+    """Every comparison of H1..H4 as a record with its bootstrap interval.
+    better[cell][str(h)]: the frozen better baseline of a cell (for H3)."""
     out = []
 
     def add(hyp, what, diff, side, **tags):
@@ -234,7 +232,8 @@ def comparisons(counts, ceil):
                         h=h, bound=b, fifo_onsets=name, predictor=pred)
     for mode, h in WITHIN:
         q, a = CELL_OF[mode, 'queue'], CELL_OF[mode, 'arrival']
-        best = {c: better_baseline(counts, c, h) for c in (q, a)}
+        best = {c: better[c][str(h)] for c in (q, a)}
+        assert all(v in BASELINES for v in best.values()), best
         for b in C.BOUNDS:
             for pred in CV.PREDICTORS:
                 for key, side in (('lead_after_lag_ms', '>'), ('lag_precision', '<')):
@@ -265,18 +264,25 @@ def pq_in_time(counts):
 
 
 def verdicts(comps, pq_share):
-    """Supported only if every comparison of the group is."""
+    """{verdict: {'supported': bool, 'per_predictor': {...} where it applies}}.
+    A group of comparisons is supported only if every one of them is (both
+    bounds; for H1 also both fifo onset versions). H1 predictors, H2 and H4
+    hold only if they hold for all three predictors."""
     ok = lambda rows: bool(rows) and all(r['supported'] for r in rows)
     sel = lambda hyp, **tags: [r for r in comps if r['hypothesis'] == hyp
                                and all(r.get(k) == v for k, v in tags.items())]
-    share10 = [v for by in pq_share[str(CV.PRIMARY_H)].values() for v in by.values()]
-    out = {'H1 ceiling (h = %d)' % CV.PRIMARY_H: ok(sel('H1 ceiling', h=CV.PRIMARY_H)),
-           'H1 predictors (h = %d; PQ in-time share >= 50%% at h = %d)' % (CV.ACROSS_H, CV.PRIMARY_H):
-               ok(sel('H1 predictors')) and all(v is not None and v >= 0.5 for v in share10)}
-    for hyp in ('H2', 'H3'):
-        for mode, h in WITHIN:
-            out['%s (%s, h = %d)' % (hyp, mode, h)] = ok(sel(hyp, transport=mode, h=h))
-    out['H4 (h = %d)' % CV.ACROSS_H] = ok(sel('H4'))
+    per = lambda hyp, **tags: {p: ok(sel(hyp, predictor=p, **tags)) for p in CV.PREDICTORS}
+    group = lambda by: {'supported': all(by.values()), 'per_predictor': by}
+    share = pq_share[str(CV.PRIMARY_H)]
+    out = {'H1 ceiling (h = %d)' % CV.PRIMARY_H: {'supported': ok(sel('H1 ceiling', h=CV.PRIMARY_H))},
+           'H1 PQ in-time share >= 50%% (h = %d)' % CV.PRIMARY_H: group(
+               {p: all(v is not None and v >= 0.5 for v in share[p].values()) for p in CV.PREDICTORS}),
+           'H1 predictors (h = %d)' % CV.ACROSS_H: group(per('H1 predictors'))}
+    for mode, h in WITHIN:
+        out['H2 (%s, h = %d)' % (mode, h)] = group(per('H2', transport=mode, h=h))
+    for mode, h in WITHIN:
+        out['H3 (%s, h = %d)' % (mode, h)] = {'supported': ok(sel('H3', transport=mode, h=h))}
+    out['H4 (h = %d)' % CV.ACROSS_H] = group(per('H4'))
     return out
 
 
@@ -360,9 +366,12 @@ def print_report(res):
     print('\nPooled in-time share of PQ (H1 asks >= 0.5 at h = %d):' % CV.PRIMARY_H)
     for h, by in res['pq_in_time_share'].items():
         print('  h=%s  %s' % (h, '   '.join('%s %s / %s' % (CV.LABEL[p], f(v['lo']), f(v['hi'])) for p, v in by.items())))
-    print('\nVerdicts (supported only if every comparison is, at both bounds):')
+    print('\nVerdicts (supported only if every comparison is, at both bounds; per predictor where it applies):')
+    yn = lambda x: 'supported' if x else 'not supported'
     for k, v in res['verdicts'].items():
-        print('  %-62s %s' % (k, 'supported' if v else 'not supported'))
+        by = v.get('per_predictor')
+        print('  %-38s %-14s %s' % (k, yn(v['supported']), '' if by is None else '(%s)' % ', '.join(
+            '%s: %s' % (CV.LABEL[p], 'yes' if x else 'no') for p, x in by.items())))
     s = res['stalls']
     print('\nStall time per transport (stalls.py):')
     for m, v in s['by_mode'].items():
@@ -394,6 +403,9 @@ def check_frozen(frozen, train_seeds):
     assert frozen['not_applicable']['horizons'] == [h for h in C.HORIZONS if CV.not_applicable('fifo', h)]
     assert frozen['scoring']['episode_gap_ms'] == C.EPISODE_GAP_MS
     assert frozen['signals']['virtual_backlog']['service_pps'] == C.SERVICE_PPS
+    for mode, h in WITHIN:
+        for side in C.SIDES:
+            assert frozen['better_baseline'][CELL_OF[mode, side]][str(h)] in BASELINES
 
 
 def evaluate(sp, frozen, fit_seeds, eval_seeds, banner):
@@ -405,7 +417,7 @@ def evaluate(sp, frozen, fit_seeds, eval_seeds, banner):
     shifts = seed_shifts(runs['fifo']['eval'], runs['prio']['eval'])
     counts = score_all(runs, frozen, shifts)
     ceil = ceilings(runs, shifts)
-    comps = comparisons(counts, ceil)
+    comps = comparisons(counts, ceil, frozen['better_baseline'])
     share = pq_in_time(counts)
     stall_rows = [S.run_stalls('%s%03d' % (sp['prefixes'][m], s)) for s in eval_seeds for m in S.MODES]
     return {'banner': banner, 'seeds': list(eval_seeds), 'fit_seeds': list(fit_seeds),
@@ -418,6 +430,7 @@ def evaluate(sp, frozen, fit_seeds, eval_seeds, banner):
                          for k, by in counts.items()},
             'ceiling_per_seed': {'|'.join(map(str, k)): {str(s): list(v) for s, v in by.items()}
                                  for k, by in ceil.items()},
+            'better_baseline': {c: v for c, v in frozen['better_baseline'].items() if c != 'rule'},
             'comparisons': comps, 'pq_in_time_share': share, 'verdicts': verdicts(comps, share),
             'stalls': {'limit_ms': S.STALL_MS, 'by_mode': S.summary(stall_rows), 'runs': stall_rows,
                        'fifo_minus_prio': stall_comparison(stall_rows)}}

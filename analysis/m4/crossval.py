@@ -242,6 +242,21 @@ def print_table(res, horizons=None):
                                            for h in w['lo'])))
 
 
+def better_baselines(res):
+    """Per cell and horizon that keeps its predictors: the baseline with the
+    higher cross-validated lag-adjusted F1 at the lower offset bound (H3's
+    "better baseline"; a tie goes to EWMA+slope)."""
+    base = ('ewma_slope', 'holt')
+    out = {}
+    for cell in CELLS:
+        out[cell] = {}
+        for h, x in res['cells'][cell]['lgbm'].items():
+            if 'na' not in x:
+                f1 = {p: res['cells'][cell][p][h]['cv']['lo']['lag_f1'] for p in base}
+                out[cell][h] = max(base, key=lambda p: -1.0 if f1[p] is None else f1[p])
+    return out
+
+
 def freeze(res, holt_params, lgbm_cfg):
     import lightgbm
     import pandas
@@ -302,6 +317,9 @@ def freeze(res, holt_params, lgbm_cfg):
                      'training_rows': 'received probes sent outside bursts (lower bound), all training seeds',
                      'alarm': 'score >= threshold', 'threshold': thr('lgbm'),
                      'threshold_from': 'out-of-fold scores of the %d training seeds' % len(res['train_seeds'])}},
+        'better_baseline': dict(better_baselines(res),
+                                rule='higher cross-validated lag-adjusted F1 at the lower offset bound, '
+                                     'training seeds; used by H3'),
         'ablation': {'cells': list(ABLATION), 'horizons': list(ABLATION_HORIZONS), 'features': 'rate',
                      'what': 'arrival-side LightGBM on the arrival rate alone'},
         'versions': {'lightgbm': lightgbm.__version__, 'scikit-learn': sklearn.__version__,
