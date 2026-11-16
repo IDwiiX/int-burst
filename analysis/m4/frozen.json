@@ -1,0 +1,468 @@
+{
+ "note": "Milestone 4. Chosen on the 17 training seeds only (analysis/m4/crossval.py), before any test seed was read. Do not edit after the test evaluation.",
+ "split": "data/m4-split.json",
+ "train_seeds": [
+  103,
+  105,
+  107,
+  110,
+  112,
+  113,
+  114,
+  116,
+  117,
+  120,
+  121,
+  122,
+  124,
+  125,
+  126,
+  128,
+  129
+ ],
+ "labels": {
+  "Q": 20,
+  "min_ms": 10,
+  "merge_ms": 100,
+  "grid_ms": 2,
+  "backlog": {
+   "fifo": "probes' own deq_qdepth at their egress_ts",
+   "prio": "last_data_qdepth at last_data_ts"
+  }
+ },
+ "horizons": [
+  5,
+  10,
+  25
+ ],
+ "primary_h": 10,
+ "period_ms": 2.0,
+ "cells": {
+  "FQ": {
+   "transport": "fifo",
+   "signal": "queue"
+  },
+  "FA": {
+   "transport": "fifo",
+   "signal": "arrival"
+  },
+  "PQ": {
+   "transport": "prio",
+   "signal": "queue"
+  },
+  "PA": {
+   "transport": "prio",
+   "signal": "arrival"
+  },
+  "FA-rate": {
+   "transport": "fifo",
+   "signal": "rate"
+  },
+  "PA-rate": {
+   "transport": "prio",
+   "signal": "rate"
+  }
+ },
+ "signals": {
+  "queue": {
+   "scalar": "W as reported (fifo: own qdepth; prio: last_data_qdepth)",
+   "second": "matching delay in ms (fifo: own qtime; prio: last_data_qtime)"
+  },
+  "arrival": {
+   "scalar": "virtual backlog V",
+   "second": "arrival rate in pkt/s"
+  },
+  "virtual_backlog": {
+   "service_pps": 250.0,
+   "cap": 64,
+   "start": 0,
+   "min_dt_s": 0.0001
+  },
+  "missing_probe": "holds the previous sample, raises no alarm, is no training row"
+ },
+ "scoring": {
+  "scorer": "telemetry_lag.lag_score in ms",
+  "sent": "the alarm probe's send_ns",
+  "lag": "collector receive time - send_ns",
+  "deadline": "onset on the collector clock, with either offset bound",
+  "bounds": {
+   "lo": "max(send_ns - ingress_ts): deadlines earliest",
+   "hi": "min(receive time - egress_ts)"
+  },
+  "h_ms": "h x 2",
+  "alarms_inside_bursts": "dropped (burst placed with the same bound)",
+  "episode_gap_ms": 100.0
+ },
+ "cv": {
+  "scheme": "GroupKFold by seed",
+  "folds": [
+   [
+    105,
+    114,
+    122,
+    129
+   ],
+   [
+    103,
+    113,
+    121,
+    128
+   ],
+   [
+    112,
+    120,
+    126
+   ],
+   [
+    110,
+    117,
+    125
+   ],
+   [
+    107,
+    116,
+    124
+   ]
+  ],
+  "criterion": "pooled lag-adjusted F1 at the lower offset bound",
+  "ties": "lower threshold"
+ },
+ "predictors": {
+  "ewma_slope": {
+   "alpha": 0.2,
+   "alarm": "ewma + h x slope >= threshold and slope > 0",
+   "candidates": [
+    1.0,
+    64.0
+   ],
+   "threshold": {
+    "FQ": {
+     "5": 1.0,
+     "10": 23.0,
+     "25": 24.0
+    },
+    "FA": {
+     "5": 1.0,
+     "10": 16.0,
+     "25": 20.0
+    },
+    "PQ": {
+     "5": 19.0,
+     "10": 20.0,
+     "25": 23.0
+    },
+    "PA": {
+     "5": 20.0,
+     "10": 21.0,
+     "25": 23.0
+    }
+   }
+  },
+  "holt": {
+   "alpha_beta": {
+    "5": {
+     "alpha": 0.7,
+     "beta": 0.5
+    },
+    "10": {
+     "alpha": 0.5,
+     "beta": 0.3
+    },
+    "25": {
+     "alpha": 0.5,
+     "beta": 0.2
+    }
+   },
+   "alarm": "level + h x trend >= threshold and trend > 0",
+   "candidates": [
+    1.0,
+    64.0
+   ],
+   "threshold": {
+    "FQ": {
+     "5": 1.0,
+     "10": 32.0,
+     "25": 25.0
+    },
+    "FA": {
+     "5": 1.0,
+     "10": 20.0,
+     "25": 21.0
+    },
+    "PQ": {
+     "5": 20.0,
+     "10": 21.0,
+     "25": 24.0
+    },
+    "PA": {
+     "5": 21.0,
+     "10": 21.0,
+     "25": 25.0
+    }
+   }
+  },
+  "lgbm": {
+   "fixed": {
+    "objective": "binary",
+    "min_child_samples": 100,
+    "feature_fraction": 0.8,
+    "metric": "average_precision",
+    "verbose": -1,
+    "seed": 0,
+    "num_threads": 8,
+    "deterministic": true,
+    "force_col_wise": true,
+    "scale_pos_weight": "negatives / positives of the training rows"
+   },
+   "per_h": {
+    "5": {
+     "num_leaves": 63,
+     "learning_rate": 0.05,
+     "rounds": 62
+    },
+    "10": {
+     "num_leaves": 63,
+     "learning_rate": 0.05,
+     "rounds": 149
+    },
+    "25": {
+     "num_leaves": 63,
+     "learning_rate": 0.1,
+     "rounds": 64
+    }
+   },
+   "features": {
+    "queue": [
+     "W_lag0",
+     "W_lag1",
+     "W_lag2",
+     "W_lag3",
+     "W_lag4",
+     "W_lag5",
+     "W_lag6",
+     "W_lag7",
+     "W_lag8",
+     "W_lag9",
+     "W_lag10",
+     "W_lag11",
+     "W_lag12",
+     "W_lag13",
+     "W_lag14",
+     "W_lag15",
+     "W_lag16",
+     "W_lag17",
+     "W_lag18",
+     "W_lag19",
+     "W_ewma_a0.1",
+     "W_ewma_a0.1_slope",
+     "W_ewma_a0.2",
+     "W_ewma_a0.2_slope",
+     "W_ewma_a0.5",
+     "W_ewma_a0.5_slope",
+     "W_slope_5",
+     "W_slope_10",
+     "W_slope_20",
+     "W_roll_mean_10",
+     "W_roll_std_10",
+     "W_roll_max_10",
+     "W_roll_mean_50",
+     "W_roll_std_50",
+     "W_roll_max_50",
+     "W_since_Q",
+     "delay_lag0",
+     "delay_lag1",
+     "delay_lag2",
+     "delay_lag3",
+     "delay_lag4",
+     "delay_lag5",
+     "delay_lag6",
+     "delay_lag7",
+     "delay_lag8",
+     "delay_lag9",
+     "delay_lag10",
+     "delay_lag11",
+     "delay_lag12",
+     "delay_lag13",
+     "delay_lag14",
+     "delay_lag15",
+     "delay_lag16",
+     "delay_lag17",
+     "delay_lag18",
+     "delay_lag19",
+     "delay_ewma_a0.1",
+     "delay_ewma_a0.1_slope",
+     "delay_ewma_a0.2",
+     "delay_ewma_a0.2_slope",
+     "delay_ewma_a0.5",
+     "delay_ewma_a0.5_slope",
+     "delay_slope_5",
+     "delay_slope_10",
+     "delay_slope_20",
+     "delay_roll_mean_10",
+     "delay_roll_std_10",
+     "delay_roll_max_10",
+     "delay_roll_mean_50",
+     "delay_roll_std_50",
+     "delay_roll_max_50"
+    ],
+    "arrival": [
+     "V_lag0",
+     "V_lag1",
+     "V_lag2",
+     "V_lag3",
+     "V_lag4",
+     "V_lag5",
+     "V_lag6",
+     "V_lag7",
+     "V_lag8",
+     "V_lag9",
+     "V_lag10",
+     "V_lag11",
+     "V_lag12",
+     "V_lag13",
+     "V_lag14",
+     "V_lag15",
+     "V_lag16",
+     "V_lag17",
+     "V_lag18",
+     "V_lag19",
+     "V_ewma_a0.1",
+     "V_ewma_a0.1_slope",
+     "V_ewma_a0.2",
+     "V_ewma_a0.2_slope",
+     "V_ewma_a0.5",
+     "V_ewma_a0.5_slope",
+     "V_slope_5",
+     "V_slope_10",
+     "V_slope_20",
+     "V_roll_mean_10",
+     "V_roll_std_10",
+     "V_roll_max_10",
+     "V_roll_mean_50",
+     "V_roll_std_50",
+     "V_roll_max_50",
+     "V_since_Q",
+     "rate_lag0",
+     "rate_lag1",
+     "rate_lag2",
+     "rate_lag3",
+     "rate_lag4",
+     "rate_lag5",
+     "rate_lag6",
+     "rate_lag7",
+     "rate_lag8",
+     "rate_lag9",
+     "rate_lag10",
+     "rate_lag11",
+     "rate_lag12",
+     "rate_lag13",
+     "rate_lag14",
+     "rate_lag15",
+     "rate_lag16",
+     "rate_lag17",
+     "rate_lag18",
+     "rate_lag19",
+     "rate_ewma_a0.1",
+     "rate_ewma_a0.1_slope",
+     "rate_ewma_a0.2",
+     "rate_ewma_a0.2_slope",
+     "rate_ewma_a0.5",
+     "rate_ewma_a0.5_slope",
+     "rate_slope_5",
+     "rate_slope_10",
+     "rate_slope_20",
+     "rate_roll_mean_10",
+     "rate_roll_std_10",
+     "rate_roll_max_10",
+     "rate_roll_mean_50",
+     "rate_roll_std_50",
+     "rate_roll_max_50"
+    ],
+    "rate": [
+     "rate_lag0",
+     "rate_lag1",
+     "rate_lag2",
+     "rate_lag3",
+     "rate_lag4",
+     "rate_lag5",
+     "rate_lag6",
+     "rate_lag7",
+     "rate_lag8",
+     "rate_lag9",
+     "rate_lag10",
+     "rate_lag11",
+     "rate_lag12",
+     "rate_lag13",
+     "rate_lag14",
+     "rate_lag15",
+     "rate_lag16",
+     "rate_lag17",
+     "rate_lag18",
+     "rate_lag19",
+     "rate_ewma_a0.1",
+     "rate_ewma_a0.1_slope",
+     "rate_ewma_a0.2",
+     "rate_ewma_a0.2_slope",
+     "rate_ewma_a0.5",
+     "rate_ewma_a0.5_slope",
+     "rate_slope_5",
+     "rate_slope_10",
+     "rate_slope_20",
+     "rate_roll_mean_10",
+     "rate_roll_std_10",
+     "rate_roll_max_10",
+     "rate_roll_mean_50",
+     "rate_roll_std_50",
+     "rate_roll_max_50"
+    ]
+   },
+   "target": "an onset within (send time, send time + h x 2 ms], onsets at the lower bound",
+   "training_rows": "received probes sent outside bursts (lower bound), all training seeds",
+   "alarm": "score >= threshold",
+   "threshold": {
+    "FQ": {
+     "5": 0.0001937503257067874,
+     "10": 0.0005225854534067856,
+     "25": 0.9357080229631727
+    },
+    "FA": {
+     "5": 0.000151019063196145,
+     "10": 0.023583498004623716,
+     "25": 0.9033676562924343
+    },
+    "PQ": {
+     "5": 0.9897572097710158,
+     "10": 0.9855319591937985,
+     "25": 0.9885984613302742
+    },
+    "PA": {
+     "5": 0.9866356937861028,
+     "10": 0.9911884201744862,
+     "25": 0.9902247171389679
+    },
+    "FA-rate": {
+     "10": 0.9837743760814434
+    },
+    "PA-rate": {
+     "10": 0.9859919513315638
+    }
+   },
+   "threshold_from": "out-of-fold scores of the 17 training seeds"
+  }
+ },
+ "ablation": {
+  "cells": [
+   "FA-rate",
+   "PA-rate"
+  ],
+  "h": 10,
+  "features": "rate",
+  "what": "arrival-side LightGBM on the arrival rate alone"
+ },
+ "versions": {
+  "lightgbm": "4.7.0",
+  "scikit-learn": "1.9.1",
+  "numpy": "2.5.4",
+  "pandas": "3.1.0"
+ }
+}
