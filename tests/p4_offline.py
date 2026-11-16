@@ -8,6 +8,9 @@
 # pcap mode injects all packets at once, so this checks record contents, not
 # queueing over time (tests/p4_timed.py does that).
 # Run from the repo root:  ~/p4dev-python-venv/bin/python tests/p4_offline.py
+# P4_PROGRAM=int_burst_egress runs the same checks on Milestone 5's variant
+# (make p4-egress), whose spare field carries the non-probe arrivals between
+# the probe's ingress and its egress.
 import os
 import re
 import struct
@@ -20,7 +23,9 @@ from scapy.all import ICMP, IP, UDP, Ether, Raw, conf, rdpcap, wrpcap
 
 conf.verb = 0
 
-JSON = os.path.abspath('build/int_burst.json')
+PROGRAM = os.environ.get('P4_PROGRAM', 'int_burst')
+EGRESS = PROGRAM == 'int_burst_egress'
+JSON = os.path.abspath('build/%s.json' % PROGRAM)
 THRIFT = 9190
 HOP = struct.Struct('!BBHIIIIHHII')     # SPEC.md, "Wire format v2": 32 bytes
 FIELDS = ('swid', 'flags', 'qdepth', 'qtime', 'egress_ts', 'ingress_ts', 'arr_cnt',
@@ -134,7 +139,14 @@ def main():
               'probe %d: UDP length grew by 2 x 32, checksum 0' % seq)
         for h in hops:
             name = 's%d' % h['swid']
-            check(h['flags'] == 0 and h['spare'] == 0, 'probe %d %s: flags 0 (queue 0), spare 0' % (seq, name))
+            if EGRESS:
+                # 4 non-probe packets in all; whatever arrived during the probe's
+                # stay is counted on top of what it saw at ingress.
+                check(h['flags'] == 0 and h['arr_cnt'] + h['spare'] <= 4,
+                      'probe %d %s: flags 0 (queue 0), arrivals during its stay %d, at most %d'
+                      % (seq, name, h['spare'], 4 - h['arr_cnt']))
+            else:
+                check(h['flags'] == 0 and h['spare'] == 0, 'probe %d %s: flags 0 (queue 0), spare 0' % (seq, name))
             check(h['arr_cnt'] == arr_s1[seq], 'probe %d %s: arr_cnt %d = data packets ahead of it'
                   % (seq, name, h['arr_cnt']))
             check(0 < h['ingress_ts'] <= h['egress_ts'] and h['qtime'] <= h['egress_ts'] - h['ingress_ts'],
@@ -163,6 +175,8 @@ def main():
         print('  probe %d hop: %s' % (d[0], h))
         check(h['flags'] == 1, 'probe %d: flags 1 (priority queue)' % d[0])
         check(h['arr_cnt'] == 6, 'probe %d: arr_cnt 6' % d[0])
+        # All 6 data packets entered before the probes: nothing arrives during their stay.
+        check(h['spare'] == 0, 'probe %d: spare / arrivals during its stay 0' % d[0])
         check(h['qdepth'] <= 1 and h['qtime'] < 50000,
               'probe %d: own queue nearly empty (depth %d, %d us)' % (d[0], h['qdepth'], h['qtime']))
         check(h['last_data_ts'] <= h['egress_ts'] and h['last_data_qdepth'] <= 5,
