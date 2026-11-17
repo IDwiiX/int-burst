@@ -11,20 +11,33 @@
 # recorded and the campaign goes on (analysis/m4/seed_split.py then excludes
 # the seed); anything else gen_dataset.sh reports (mode read-back mismatch,
 # missing build, Ctrl-C) stops the campaign.
+#
+# Milestone 5 (data/m5-prereg.md) records with this same procedure under
+# another prefix, CAMPAIGN (default m4), and the seeds must then be given:
+#   sudo CAMPAIGN=m5  scripts/m4_campaign.sh 201 220    campaign A, after "make run"
+#   sudo CAMPAIGN=m5b scripts/m4_campaign.sh 200 200    seed 200, after "make run-egress"
+#   sudo CAMPAIGN=m5b scripts/m4_campaign.sh 231 250    campaign B, after "make run-egress"
+# Which program the switches run is decided by the make target, not here;
+# analysis/m5/score.py refuses runs recorded by the wrong one.
 set -u
 cd "$(dirname "$0")/.."
 
+CAMPAIGN=${CAMPAIGN:-m4}
+if [ "$CAMPAIGN" != m4 ] && [ $# -lt 2 ]; then
+    echo "usage: sudo CAMPAIGN=$CAMPAIGN scripts/m4_campaign.sh FIRST_SEED LAST_SEED" >&2
+    exit 2
+fi
 FIRST=${1:-101}
 LAST=${2:-130}
 DUR=90
 GEN=${GEN:-scripts/gen_dataset.sh}        # replaced by a stand-in in tests/test_m4_campaign.py
 
 n=$(( (LAST - FIRST + 1) * 2 ))
-echo "m4_campaign.sh: seeds $FIRST-$LAST, $n runs of $DUR s, about $(( n * (DUR + 8) / 60 )) min if none exists yet"
+echo "m4_campaign.sh: campaign $CAMPAIGN, seeds $FIRST-$LAST, $n runs of $DUR s, about $(( n * (DUR + 8) / 60 )) min if none exists yet"
 for seed in $(seq "$FIRST" "$LAST"); do
     if (( seed % 2 )); then order="fifo prio"; else order="prio fifo"; fi
     for mode in $order; do
-        MODE=$mode DUR=$DUR PREFIX=m4-$mode- "$GEN" 1 "$seed"
+        MODE=$mode DUR=$DUR PREFIX=$CAMPAIGN-$mode- "$GEN" 1 "$seed"
         rc=$?
         if [ $rc -ne 0 ]; then
             echo "m4_campaign.sh: $mode, seed $seed: gen_dataset.sh exited with $rc, stopping" >&2
@@ -32,4 +45,8 @@ for seed in $(seq "$FIRST" "$LAST"); do
         fi
     done
 done
-echo "m4_campaign.sh: done. next: .venv/bin/python analysis/m4/seed_split.py"
+if [ "$CAMPAIGN" = m4 ]; then
+    echo "m4_campaign.sh: done. next: .venv/bin/python analysis/m4/seed_split.py"
+else
+    echo "m4_campaign.sh: done. next: .venv/bin/python analysis/m5/score.py (see data/m5-prereg.md)"
+fi

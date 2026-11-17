@@ -42,4 +42,16 @@ with tempfile.TemporaryDirectory() as d:
     # gen_dataset.sh exits 3 when the mode read back is not the one asked for.
     rc, calls = campaign('101', '103', FAIL_AT='prio 102')
     assert rc == 3 and calls[-1] == 'prio 90 m4-prio- 1 102' and len(calls) == 3, (rc, calls)
+    # Milestone 5 records with the same procedure under another prefix
+    # (CAMPAIGN=m5: campaign A; CAMPAIGN=m5b: seed 200 and campaign B), and
+    # then the seeds must be named.
+    rc, calls = campaign('201', '202', CAMPAIGN='m5')
+    assert rc == 0 and calls == ['fifo 90 m5-fifo- 1 201', 'prio 90 m5-prio- 1 201',
+                                 'prio 90 m5-prio- 1 202', 'fifo 90 m5-fifo- 1 202'], calls
+    rc, calls = campaign('200', '200', CAMPAIGN='m5b')
+    assert rc == 0 and calls == ['prio 90 m5b-prio- 1 200', 'fifo 90 m5b-fifo- 1 200'], calls
+    open(log, 'w').close()
+    r = subprocess.run([os.path.join(REPO, 'scripts', 'm4_campaign.sh')], env=dict(os.environ, GEN=gen, CAMPAIGN='m5'),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    assert r.returncode == 2 and open(log).read() == ''
 print('ok')
