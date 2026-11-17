@@ -263,3 +263,226 @@ resolved" (anything else).
 ## If something frozen has to change
 
 Stop and tell the user before changing it.
+
+---
+
+# Amendment 1 (2026-11-17): two campaigns, FA-egress, the scoring script
+
+Written before seed 200 or any fresh run is recorded; no run of Milestone 5
+exists. Decided by the user after the Step 2 feasibility check. Where this
+amendment and the text above differ, the amendment applies. Everything it
+does not mention stays as written above.
+
+## 1. Two campaigns instead of one
+
+The text above ("Fresh data") said that, if FA-egress was confirmed, all fresh
+runs would be recorded with the changed program. Changed: P1 to P4 are tested
+on the unchanged Milestone 4 program, so that the change cannot affect them.
+
+**Campaign A (P1, P2, P3, P4).** Seeds 201 to 220, reserves 221 to 230,
+exactly as pre-registered above. Data-plane program: `p4/int_burst.p4`, the
+file the Milestone 4 campaign was recorded with (unchanged since commit
+`0cffba9`; SHA-256 `7953b2b7…b7514`, checked by `tests/test_p4_variant.py`).
+Testbed started with `make run`; recorded with
+`sudo CAMPAIGN=m5 scripts/m4_campaign.sh 201 220` as `data/m5-<mode>-<seed>.*`.
+
+**Campaign B (P5).** The changed program (section 2). Testbed started with
+`make run-egress`. Seed 200 is its calibration seed and is never scored
+(section 4). Then seeds 231 to 250, reserves 251 to 260, recorded with
+`sudo CAMPAIGN=m5b scripts/m4_campaign.sh 231 250` as
+`data/m5b-<mode>-<seed>.*`: same traffic, same testbed settings, both
+transports per seed in the same order rule, the same two exclusion rules and
+the same replacement rule as Campaign A (an excluded seed is replaced by the
+next reserve seed, 251 to 260 in this order; fewer than 5 kept seeds: P5 is
+not judged).
+
+- P5 is judged on Campaign B only: FA-egress − FQ, paired within the fifo
+  run of each kept seed, primary predictor, lower bound, both horizons, both
+  intervals, margin ±0.05, as P5 is worded above.
+- FQ, FA, PQ and PA from Campaign B, and every contrast among them, are
+  reported as secondary. P1 to P4 are judged on Campaign A only.
+- Seeds 200 and 231 to 280 were never used (`analysis/m5/freeze_egress.py`
+  checks them against every `.run` file under `data/`, as `freeze.py` does for
+  201 to 230).
+
+One thing is common to both campaigns and differs from Milestone 4: the XDP
+sink and the collector (commit `6220134`). They copy one more 16-bit field of
+each hop record into the CSV (column `arr_since`, the last one). Campaign A's
+program writes 0 there, as the Milestone 4 program always did. The program,
+the senders, the queues and the recording procedure of Campaign A are those
+of Milestone 4.
+
+Which program recorded a run is checked from the data before anything is
+scored (`score.program_check`): a Campaign A run must have `arr_since` = 0 in
+every probe; a Campaign B fifo run must have it non-zero somewhere. If a run
+fails this, nothing is scored and the user is told.
+
+## 2. The change to the P4 program
+
+`p4/arr_at_egress.patch` (commit `b86d5ab`), applied to `p4/int_burst.p4` at
+build time (`make p4-egress`); the Milestone 4 source is not edited.
+
+- The `arr_cnt` register (non-probe packets that entered ingress toward each
+  egress port) is declared at the top level instead of inside the ingress
+  control, so that the egress control can read it. It keeps its control-plane
+  name, `MyIngress.arr_cnt`, so the control scripts are unchanged.
+- In `add_hop` (egress), the register is read once more for the probe's
+  egress port, and the difference to the value the probe read at ingress is
+  written into the 16 spare bits of the hop record (`arr_since`, saturating at
+  65535). The record stays 32 bytes; nothing else in it changes.
+- The counter at the probe's egress is therefore `arr_cnt + arr_since`.
+
+`tests/test_p4_variant.py` checks that the two compiled programs differ only
+in this: the same registers under the same names, the same tables, actions
+and parser, one added `register_read` of `arr_cnt` in `MyEgress.add_hop`, and
+`spare` renamed in the hop header. `tests/p4_offline.py` and
+`tests/p4_timed.py` run on the variant with `P4_PROGRAM=int_burst_egress`.
+
+## 3. The FA-egress cell, its thresholds and its models (frozen)
+
+Signal (`analysis/m4/cells.py`, side `egress`, commit `9ac49f5`): the counter
+at each received probe's egress, c, and the probe's egress time, e. The
+virtual backlog `Ve` and the rate `rate_e` are built from consecutive received
+probes' (e, c) exactly as FA's `V` and `rate` are built from the ingress time
+and the ingress reading (drain 250 pkt/s, clipped to 0..64). Features: the
+same columns as FA, on `Ve` and `rate_e`. Predictors, horizons, scorer,
+LightGBM and Holt settings: those of the other cells.
+
+On the fresh seeds of Campaign B, c is the counter the changed program reads.
+No existing recording carries it. For the freeze, c is therefore interpolated
+on the 27 existing fifo runs: the readings (ingress time, `arr_cnt`) of all
+received probes of the run, interpolated linearly at the probe's egress time
+and rounded to the nearest integer; after the last reading its value is held
+(`cells.egress_counter`). This uses the readings of later probes that entered
+s1 before this probe left it, which is the information the changed program
+puts into the probe itself.
+
+Frozen with `analysis/m5/freeze_egress.py` (commit `b40141e`) into
+`data/m5-thresholds-egress.json` (SHA-256 `f66fcdb1…5d35ce`) and
+`data/m5-models/FAe_h10.txt`, `FAe_h25.txt`, committed with this amendment.
+Same 27 seeds, same 5 folds, same way of choosing thresholds as above;
+`data/m5-thresholds.json` and the eight earlier model files are only read and
+are unchanged (SHA-256 of the JSON still `15c1af1b…f965cb`).
+
+| Cell | h | Predictor | Frozen threshold | Out-of-fold F1, lower bound | Upper bound |
+|---|---|---|---|---|---|
+| FA-egress | 10 | LightGBM (primary) | 0.995383 | 0.894 | 0.899 |
+| FA-egress | 10 | EWMA+slope | 21 | 0.892 | 0.903 |
+| FA-egress | 10 | Holt | 22 | 0.834 | 0.836 |
+| FA-egress | 25 | LightGBM (primary) | 0.994185 | 0.908 | 0.920 |
+| FA-egress | 25 | EWMA+slope | 26 | 0.852 | 0.863 |
+| FA-egress | 25 | Holt | 27 | 0.812 | 0.822 |
+
+Model files, SHA-256: `FAe_h10.txt` `29f6b71d1d36ef405b4ce54c082cca656dabf763b0d3be1b0702ea742d86024f`;
+`FAe_h25.txt` `2ffc4f84c9dd8d9398e9b037e1e106bdf6448093851f85deb4fa458224ff939b`.
+
+## 4. Seed 200
+
+Recorded first, with the changed program, in both transports
+(`sudo CAMPAIGN=m5b scripts/m4_campaign.sh 200 200`). Never scored.
+
+Before it is recorded, the offline data-plane and collector tests must pass
+on the variant: `tests/test_p4_variant.py`, `tests/p4_offline.py` and
+`tests/p4_timed.py` with `P4_PROGRAM=int_burst_egress`, `tests/test_parser.py`.
+(The text above called these "Milestone 4's Phase 1 tests"; in `SPEC.md` they
+are Phase 2.)
+
+On the two runs of seed 200:
+
+1. **Calibration checks of Milestone 4's Phase 3**, unchanged:
+   `analysis/m4/calibrate.py data/m5b-fifo-200 data/m5b-prio-200
+   --out data/m5b-calibration` (mode, probe lane, arrivals, burst count,
+   onsets, recording). All are reported. If one fails, Campaign B is not
+   recorded and the user is told.
+2. **The egress-counter check** (`analysis/m5/score.py --seed200`, output
+   `data/m5b-seed200.json`): for every received probe of the fifo run, the
+   interpolated counter of section 3 against the counter the program read,
+   `arr_cnt + arr_since`. **Pass rule, fixed now:** the two are within 1
+   packet for at least 95% of the received probes AND within 2 packets for at
+   least 99%. The same numbers for the prio run are reported and decide
+   nothing (a probe in the lane does not wait).
+
+If the egress-counter check passes, Campaign B is scored with the frozen
+values of section 3.
+
+**If it fails:** training seeds 261 to 280 are recorded with the changed
+program (`sudo CAMPAIGN=m5b scripts/m4_campaign.sh 261 280`, both transports
+as always). A training seed is used if both of its runs pass the two
+exclusion rules; there is no replacement; with fewer than 10 usable training
+seeds, stop and ask the user. FA-egress is then frozen on the fifo runs of
+the usable training seeds, with the counter as read, by
+`analysis/m5/freeze_egress.py --recorded` (5 folds by seed over them, the
+same settings, scorer and way of choosing thresholds), into
+`data/m5-thresholds-egress-recorded.json` and `data/m5-models/FAe_rec_h*.txt`,
+which are committed before Campaign B is recorded. Campaign B is then scored
+with those. The other four cells keep their frozen values in either case.
+
+## 5. The scoring script
+
+`analysis/m5/score.py` with `tests/test_m5_score.py`, commit `89e7a57`
+(the FA-egress freeze and the signal it reads: `b40141e`, `9ac49f5`; the file
+reader for the new column: `6220134`). It fits and chooses nothing. It
+refuses to score if a frozen file is modified or not committed or a model
+file does not have its recorded SHA-256, if a fresh seed or a needed reserve
+seed is not recorded, if a reserve seed was recorded without being needed, or
+if a run was recorded by the wrong program.
+
+- `--campaign A` → `data/m5-result.json`, `.txt`: P1 to P4.
+- `--seed200` → `data/m5b-seed200.json`, `.txt`: the check of section 4.
+- `--campaign B` → `data/m5b-result.json`, `.txt`: P5, and the other
+  contrasts as secondary.
+- `--rehearsal` → `build/m5/rehearsal.*`: the 27 existing seeds through the
+  same code. It tests the script, not the predictions (section 7).
+
+## 6. Points the text above left open, fixed now
+
+None of these was chosen with fresh data in view; none exists.
+
+- "Lies entirely within [−0.05, +0.05]" includes the end points. "Entirely
+  below 0", "above 0" and "above 10 ms" are strict.
+- P4, per seed: the median, over the fifo run's bursts that have a probe in
+  hand before the onset, of the age of FA's reading, minus the same median
+  for FQ's reading (a difference of two medians), at the lower offset bound.
+  The upper bound is reported.
+- A contrast is computed over the kept seeds that have an F1 in every cell
+  it uses. With fewer than 2 such seeds there is no t-based interval and the
+  prediction cannot hold. The rule "fewer than 5 kept seeds: no prediction is
+  judged" is applied to the kept seeds of the campaign.
+- Strict deadline: an onset with no backlog reading below 20 before it stays
+  where it is.
+- Required lead (2 ms, 5 ms): a burst counts as predicted by its first alarm
+  in the window, so it needs that alarm to have the lead.
+- Each secondary analysis changes one thing against the primary one (upper
+  bound; strict deadline; EWMA+slope; Holt; lead of at least 2 ms; of at
+  least 5 ms) and reports every contrast at both horizons with both
+  intervals.
+- The clock-step rule is evaluated on s1's hop rows of each run, with the
+  limits stated above.
+
+## 7. What was seen before this amendment
+
+So that P5 is read for what it is:
+
+- The out-of-fold F1 of FA-egress on the 27 existing seeds (table in section
+  3): 0.894 and 0.908 for LightGBM at h = 10 and 25, against 0.857 and 0.884
+  for FQ. On these seeds, with the interpolated counter, FA-egress is not
+  below FQ but above it.
+- The rehearsal of the scoring script on the same 27 seeds
+  (`build/m5/rehearsal.txt`; thresholds chosen on these seeds, LightGBM
+  scored on the seeds it was fitted on, so none of it is a test). It
+  reproduces the freeze's pooled F1 for EWMA+slope and Holt in every cell,
+  horizon and bound. Its FA-egress − FQ, primary setting: +0.036
+  [+0.025, +0.046] (bootstrap), [+0.025, +0.047] (t) at h = 10; +0.042
+  [+0.032, +0.051], [+0.031, +0.052] at h = 25. With these numbers P5 would
+  not hold at h = 25 (not resolved: the interval crosses +0.05). Its PQ − FQ:
+  −0.003 [−0.013, +0.007] and +0.020 [+0.007, +0.033]; FA − FQ: −0.145 and
+  −0.143; (FQ − FA) − (PA − PQ): +0.107 and +0.139; median-age difference
+  +21.1 ms.
+- P5 is kept as the user worded it: equivalence within ±0.05. Whether to
+  restate it (for example as "not worse than FQ by more than 0.05") is the
+  user's decision and would have to be made, and written here, before seed
+  200 is recorded.
+- Feasibility test of Step 2 (not on recorded data): four existing fifo runs,
+  the counter at every second probe rebuilt from the other half (a 4 ms gap):
+  within 1 packet for 97.5% of the probes, never above 2. The pass rule of
+  section 4 was proposed with this in view.
