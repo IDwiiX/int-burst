@@ -12,6 +12,10 @@
 # sender is starved of CPU the switch stalls and most checks fail together
 # (seen with six busy loops running, and once right after the ML tests).
 # Run from the repo root:  ~/p4dev-python-venv/bin/python tests/p4_timed.py
+# P4_PROGRAM=int_burst_egress runs it on Milestone 5's variant (make p4-egress)
+# and also checks the arrival counter that program reads at the probe's egress
+# (arr_cnt + the former spare field) against the data sent and against the
+# counter interpolated from the readings at ingress.
 import os
 import statistics
 import struct
@@ -23,7 +27,9 @@ import time
 
 import pynng
 
-JSON = os.path.abspath('build/int_burst.json')
+PROGRAM = os.environ.get('P4_PROGRAM', 'int_burst')
+EGRESS = PROGRAM == 'int_burst_egress'
+JSON = os.path.abspath('build/%s.json' % PROGRAM)
 THRIFT = 9191
 HOP = struct.Struct('!BBHIIIIHHII')
 FIELDS = ('swid', 'flags', 'qdepth', 'qtime', 'egress_ts', 'ingress_ts', 'arr_cnt',
@@ -125,6 +131,18 @@ def virtual_backlog(arr_cnt, ingress_ts_us):
     return v
 
 
+def interpolate(x, xs, ys):
+    """ys over ascending xs, linear, at x; held outside."""
+    if x <= xs[0]:
+        return float(ys[0])
+    for i in range(1, len(xs)):
+        if x <= xs[i]:
+            if xs[i] == xs[i - 1]:
+                return float(ys[i])
+            return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1])
+    return float(ys[-1])
+
+
 class Checks:
     def __init__(self):
         self.ok = True
@@ -170,6 +188,35 @@ def main():
         check(abs(max(v) - max(w)) <= 6 and err <= 3,
               '%s: virtual backlog tracks the queue (peak %.1f vs %d, mean abs error %.2f)'
               % (mode, max(v), max(w), err))
+        if not EGRESS:
+            check(not any(h['spare']), '%s: spare is 0 on every probe' % mode)
+            continue
+        # The variant: the counter at egress = reading at ingress + arrivals
+        # during the probe's stay.
+        ce = [c + x for c, x in zip(h['arr_cnt'], h['spare'])]
+        check(all(y >= x for x, y in zip(ce, ce[1:])) and ce[-1] == n_data,
+              '%s: the counter at egress never falls and ends at the %d data packets sent (%d)'
+              % (mode, n_data, ce[-1]))
+        mid = [i for i, c in enumerate(ce) if 10 <= c <= n_data - 10]
+        a, b = mid[0], mid[-1]
+        rate_e = (ce[b] - ce[a]) * 1e6 / (h['egress_ts'][b] - h['egress_ts'][a])
+        check(abs(rate_e - DATA_PPS) <= 0.05 * DATA_PPS,
+              '%s: rate from the counter at egress %.0f pkt/s within 5%% of %.0f' % (mode, rate_e, DATA_PPS))
+        # What the analysis does for recordings without the field, and the rule
+        # of the seed-200 check (data/m5-prereg.md): within 1 packet for 95% of
+        # the probes and within 2 for 99%.
+        diff = [abs(round(interpolate(t, h['ingress_ts'], h['arr_cnt'])) - c) for t, c in zip(h['egress_ts'], ce)]
+        w1, w2 = sum(d <= 1 for d in diff) / len(diff), sum(d <= 2 for d in diff) / len(diff)
+        check(w1 >= 0.95 and w2 >= 0.99,
+              '%s: interpolated counter within 1 packet for %.1f%% of the probes, within 2 for %.1f%% (max %d)'
+              % (mode, 100 * w1, 100 * w2, max(diff)))
+        if mode == 'fifo':
+            # A probe that waits about 60 ms sees about 0.06 x 550 = 33 arrivals.
+            check(20 <= max(h['spare']) <= 45, 'fifo: up to %d arrivals during a probe\'s stay (about 33 expected)'
+                  % max(h['spare']))
+        else:
+            check(max(h['spare']) <= 2, 'prio: probes do not wait, at most %d arrivals during their stay'
+                  % max(h['spare']))
 
     f, p = res['fifo'], res['prio']
     check(40e3 <= max(f['qtime']) <= 80e3,
