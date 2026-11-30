@@ -632,3 +632,184 @@ bootstrap and the t-based 95% intervals:
 - `scripts/gen_dataset.sh`: the four version lines.
 
 Their commits are written here before seed 200 is recorded.
+
+---
+
+# Amendment 3 (2026-11-30): the failed seed-200 attempt, its cause, the fix, seed 200 again
+
+Written after the first attempt at seed 200 and before any run of Campaign A
+or B; no fresh seed (201 to 260) is recorded. Decided by the user. Where this
+amendment and the text above differ, this amendment applies. No threshold,
+model, scorer, prediction, margin, exclusion rule or replacement rule
+changes.
+
+## 1. The failed attempt
+
+- Recorded 2026-11-30 with the changed program (`make run-egress`), at commit
+  `56f6fae`: `data/m5b-prio-200.*` (12:57:58 to 12:59:36) then
+  `data/m5b-fifo-200.*` (12:59:38 to 13:01:15), both `check_csv` pass.
+  Records committed in `e1d2fa6`, check outputs in `eee750e`. They stay in the
+  repository and are never scored.
+- Calibration (Amendment 1, section 4; `data/m5b-calibration.*`): mode, probe
+  lane, arrivals, burst count and recording pass; **onsets fail**: 0 of 34
+  onsets matched within 20 ms (limit 85%). As Amendment 1 requires, Campaign
+  B was not recorded.
+- Egress-counter check (`data/m5b-seed200.*`): passes. fifo: within 1 packet
+  for 99.93% of the received probes, within 2 for 100.00%, at most 3; prio
+  (decides nothing): 99.72%, 99.81%, at most 8. The check compares two
+  readings on s1's own clock, so the cause below does not enter it. It is not
+  carried over: seed 200 is checked again (section 4).
+- Exclusion rule 2 (a lasting clock step) flags both runs: prio at received
+  probe 22916, fifo at received probe 41659 (`deadline_check.clock_step`
+  reports one step per run).
+
+## 2. Cause
+
+- **BMv2 stamps packets with the realtime clock.** `simple_switch` takes
+  `ingress_global_timestamp`, `egress_global_timestamp`, `enq_timestamp` and
+  `deq_timedelta` from `get_ts()`, the time since start on
+  `std::chrono::high_resolution_clock` (BMv2 1.15.6-0bf80968,
+  `targets/simple_switch/simple_switch.h:78`, `simple_switch.cpp:257-259,
+  393-394, 654-663`). In the installed libstdc++ (GCC 13.3),
+  `high_resolution_clock` is `system_clock`
+  (`/usr/include/c++/13/bits/chrono.h:1289`), whose `now()` calls
+  `clock_gettime(CLOCK_REALTIME)` (disassembly of
+  `/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33`: clock id 0; `steady_clock`
+  passes 1, `CLOCK_MONOTONIC`). The collector, the probe sender and the
+  background sender use `CLOCK_MONOTONIC`. A step of the realtime clock is
+  therefore a lasting step of s1's clock against the collector's.
+- **The queues' rate limiter uses the same clock**
+  (`include/bm/bm_sim/queueing.h:381, 692`): each packet's send time is
+  `max(now, last send + 1/rate)` (`:451-452`) and it leaves once that time has
+  passed (`:571-584`). A forward step makes every queued packet due at once.
+  This is read from the code; it was not checked in the data.
+- **What happened in the runs.** s1's clock moved forward against the
+  collector's once in the prio run (+1366.7 ms, 47.9 s after the collector
+  started) and twice in the fifo run (+1186.6 ms at 18.0 s, +1182.6 ms at
+  86.0 s). Their sums match the offset bounds that `calibrate.py` found
+  reversed (prio −1364.8 ms, fifo −2367.3 ms). Each coincides with a
+  "Clock change detected" of `systemd-resolved` in the journal, which reports
+  a discontinuous change of `CLOCK_REALTIME`: fifo 12:59:58.026 and
+  13:01:07.213, against realtime readings of 12:59:58.031 and 13:01:07.215
+  just after the steps; prio 12:58:48.865, against 12:58:47.681, the 1.18 s
+  difference coming from a further change at 12:57:59.749, after the
+  collector started (12:57:58.42) and before the first probe.
+- **What steps the clock: `systemd-timesyncd`.** Two time-sync agents run on
+  this machine: `systemd-timesyncd` (enabled on WSL by the drop-in
+  `/usr/lib/systemd/system/systemd-timesyncd.service.d/wsl.conf`, "so WSL clock
+  is synced on resume from suspend of the host"; NTP server ntp.ubuntu.com,
+  polling every 32 s, jitter 533.9 ms at 13:07) and the kernel's Hyper-V time
+  sync (`hv_utils`, booted with `hv_utils.timesync_implicit=1`). The journal
+  does not name the process that changes the clock; the log below ties the
+  changes to NTP replies.
+- **A 10-minute log** of `CLOCK_REALTIME − CLOCK_MONOTONIC`, once per second,
+  13:06:08 to 13:16:19, with nothing recording (kept in `build/m5/clock-logs/`,
+  not committed): 9 changes larger than 1 ms, all forward, +1150 to +1887 ms,
+  34 to 142 s apart, +12.14 s in total; between them no one-second change
+  exceeded 0.024 ms. Each of the 9 has a "Clock change detected" in the
+  journal between the two samples that show it. Two coincide to the millisecond with
+  `systemd-timesyncd` logging "Contacted time server" (13:08:48.459,
+  13:15:42.284), each after a series of unanswered NTP requests. From
+  13:06:26 to 13:08:48 the clock did not change at all (142 s, including
+  13:07:44 to 13:08:14, when four NTP requests went unanswered), so the
+  Hyper-V time sync made no step in those 142 s.
+- After the log, the system clock agreed with the RTC (the host's time)
+  within 1 s. Between steps the clock of this machine falls behind by about
+  2% (12.14 s in 599 s of `CLOCK_MONOTONIC`), and `systemd-timesyncd` steps it
+  forward when an NTP reply arrives. Why the clock falls behind was not
+  investigated. With the realtime clock left alone, realtime and monotonic
+  differ by a constant, which is what the scorer's one offset per run
+  assumes.
+- **Clock rate.** Between steps, the realtime and the monotonic clock run at
+  the same rate, both about 2% slow against the host (the time server, with
+  which the host's clock agreed). Every rate and delay in this study is
+  therefore in the VM's clock, not in true seconds. Whether that was also
+  true in Milestone 4 is not known. This is added to the report's
+  limitations (commit `685bcf5`).
+- The journal of every boot it still holds (since 2026-11-17) has such
+  changes, from 0 to 653 per boot. It does not reach the Milestone 4
+  recording (2026-11-16); no kept Milestone 4 run has a clock step.
+
+## 3. The fix
+
+None of this changes a scoring rule; it keeps the clock still while
+recording and records whether it was.
+
+1. **Both time syncs paused from the start, before the gate**, and kept
+   paused until the last run of Milestone 5: `systemd-timesyncd`
+   (`sudo timedatectl set-ntp false`, which stops and disables it) and the
+   Hyper-V implicit sync
+   (`echo 0 | sudo tee /sys/module/hv_utils/parameters/timesync_implicit`).
+   Both are restored after the last run of Milestone 5
+   (`sudo timedatectl set-ntp true`;
+   `echo 1 | sudo tee /sys/module/hv_utils/parameters/timesync_implicit`).
+   Why both: with timesyncd stopped, the clock's loss of about 2% adds up to
+   about 80 s over a 65-minute campaign, and nothing shows that the Hyper-V
+   sync would not step the clock during a campaign after a 10-minute gate
+   has passed.
+2. **A clock gate before every campaign** (seed 200, Campaign B, Campaign A,
+   any fallback training seeds), run by `scripts/m4_campaign.sh` before its
+   first run. `scripts/clock_gate.py gate` refuses at once unless both time
+   syncs are paused (`systemd-timesyncd` not active, `timesync_implicit`
+   N); then it samples `CLOCK_REALTIME − CLOCK_MONOTONIC` once per second for
+   10 minutes and passes if no change between consecutive samples exceeds
+   1 ms. If it fails, nothing is recorded (the campaign script exits 4) and
+   the user is told. Its output, `data/<campaign>-clockgate-<time>.txt` and
+   `.tsv`, is committed with the campaign's records.
+3. **The clock logged during every run.** `scripts/gen_dataset.sh` runs
+   `scripts/clock_gate.py log` from before the collector starts until after
+   it stops, into `<run>.clock` (one sample per second), and writes
+   `clock_samples`, `clock_changes` (changes larger than 1 ms) and
+   `clock_max_change_ms` into the run's `.run` record. These are records
+   only: the two exclusion rules decide, unchanged.
+4. **The version lines** of Amendment 2, section 5 (section 5 below).
+
+The commits are listed in section 6.
+
+## 4. Seed 200 again
+
+- Seed 200 is recorded again, under the prefix `m5b-cal2`
+  (`sudo CAMPAIGN=m5b-cal2 scripts/m4_campaign.sh 200 200`, after
+  `make run-egress` and a passing gate): `data/m5b-cal2-fifo-200.*`,
+  `data/m5b-cal2-prio-200.*`. Same program, traffic, settings and order as
+  the first attempt.
+- The same two checks, the same pass rules: the calibration checks of
+  Amendment 1, section 4 (`analysis/m4/calibrate.py data/m5b-cal2-fifo-200
+  data/m5b-cal2-prio-200 --out data/m5b-cal2-calibration`) and the
+  egress-counter check (`score.py --seed200`, which reads the new prefix and
+  writes `data/m5b-cal2-seed200.*`; `freeze_egress.py --recorded` reads that
+  file; commit `d4a3cb3`). The failed attempt's files are not overwritten.
+- Seed 200 stays the calibration seed and is never scored. If a calibration
+  check fails again, nothing more is recorded and the user is told. If both
+  checks pass, the order of Amendment 2, section 6 continues from its step 2.
+
+## 5. The missing version lines
+
+Amendment 2, section 5 lists seed 200 among the runs whose `.run` records
+carry the kernel, BMv2, p4c and bpftool versions, and section 8 says the code
+for it is committed before seed 200. The first attempt was recorded before
+that change, and its records have no version lines; they are not edited. The
+versions installed when this note was written: kernel
+5.15.167.4-microsoft-standard-WSL2; BMv2 1.15.6-0bf80968; p4c-bm2-ss 1.2.5.17
+(SHA 4eb5f4d020); bpftool v7.4.0 with libbpf v1.4
+(`/usr/lib/linux-tools/6.8.0-151-generic/bpftool`). Seed 200's second attempt
+and every later run carry the lines.
+
+## 6. Code, committed before seed 200 is recorded again
+
+All scoring code for Milestone 5 now exists; no fresh run exists. Each commit
+passed the tests named in it.
+
+- Amendment 2, section 8: P5 as non-inferiority and P5b, both judged at both
+  offset bounds, `ba25905`; the FA-egress − FA contrast, `d4e4d7e`; the
+  version lines, `2955e42`.
+- This amendment: the gate script `scripts/clock_gate.py`, `afd39e2`; the
+  gate step in `scripts/m4_campaign.sh`, `819188f`; the per-run clock log in
+  `scripts/gen_dataset.sh`, `2955e42`; the seed-200 check reading `m5b-cal2`,
+  `d4a3cb3`.
+- Also: the seed-200 rule text printed "95%%" and "99%%", fixed in `cf3f57e`
+  (the first attempt's outputs keep the old text). `tests/test_m5_freeze.py`
+  checked that no Campaign B seed appears in any `.run` file, which seed
+  200's first attempt (`e1d2fa6`) made fail; it now checks the runs recorded
+  outside Milestone 5, `b667884`.
+- The report: the clock rate under limitations, `685bcf5`.
