@@ -13,8 +13,13 @@
 #   .csv .meta     collector (.collector.log has its stderr: attach mode, counters)
 #   .sent          probe sender      .sched .bsent   background sender
 #   .recv .rxb     background sink   .check          check_csv.py output
+#   .clock         CLOCK_REALTIME - CLOCK_MONOTONIC once per second during the run
+#                  (scripts/clock_gate.py; BMv2 stamps with the first, the rest with
+#                  the second: Amendment 3 of data/m5-prereg.md)
 #   .run           key=value record: seed, mode, queue commands, rates, CPUs, s1's
-#                  packet counters and queue drops, git commit, check_csv=pass|fail
+#                  packet counters and queue drops, git commit, kernel, BMv2, p4c and
+#                  bpftool versions, clock_samples, clock_changes (> 1 ms) and
+#                  clock_max_change_ms from .clock, check_csv=pass|fail
 # In prio a run also fails if s1 dropped any probe at its queue (probe_in - probe_out).
 # Complete runs are skipped unless OVERWRITE=1. A run is complete once its .run
 # record has its check_csv line, which is written last: a run cut short (Ctrl-C,
@@ -63,6 +68,7 @@ COLLECTOR_CPUS=${COLLECTOR_CPUS:-1}
 SINK_CPUS=${SINK_CPUS:-7}
 INNS=${INNS:-scripts/inns.sh}
 PY=${PY:-python3}                 # senders and sink: stdlib only
+CLOCK=${CLOCK:-scripts/clock_gate.py}   # per-run clock log, stdlib only
 VPY=${VPY:-.venv/bin/python}      # check_csv.py: pandas
 
 [ -x build/collector ] || { echo "gen_dataset.sh: build/collector missing, run make" >&2; exit 2; }
@@ -75,6 +81,23 @@ echo "$shape_out"
 queue_cmds=$(sed -n 's/^cmd: //p' <<<"$shape_out" | paste -sd'|' | sed 's/|/; /g')
 git_commit=$(git -c safe.directory="$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)
 git_dirty=$(git -c safe.directory="$REPO" diff --quiet HEAD 2>/dev/null && echo 0 || echo 1)
+# Installed versions of the kernel and the tools the testbed is built and run
+# with (Amendment 2, section 5 of data/m5-prereg.md); "unknown" if one is not found.
+# bpftool: the one the Makefile takes.
+tool_versions() {
+    local v bt
+    v=$(uname -r 2>/dev/null) || true
+    echo "kernel=${v:-unknown}"
+    v=$(simple_switch_grpc --version 2>/dev/null | head -1) || true
+    echo "bmv2=${v:-unknown}"
+    v=$(p4c-bm2-ss --version 2>&1 | sed -n 's/^Version //p' | head -1) || true    # prints to stderr
+    echo "p4c=${v:-unknown}"
+    bt=$(compgen -G "${BPFTOOL_GLOB:-/usr/lib/linux-tools/*/bpftool}" | sort | tail -1) || true
+    v=""
+    [ -z "$bt" ] || v=$("$bt" version 2>/dev/null | head -1 | sed 's/^bpftool //') || true
+    echo "bpftool=${v:-unknown}${v:+ ($bt)}"
+}
+versions=$(tool_versions)
 sw_cpus() {   # affinity of the BMv2 with this device id, as taskset reports it
     local pid
     pid=$(pgrep -f "^simple_switch_grpc.*--device-id $1 " | head -1) || true
@@ -106,9 +129,9 @@ trap 'echo "interrupted, stopping run processes" >&2; stop_all; exit 130' INT TE
 
 # One run. No set -e in here (bash ignores it inside "if f"), so every step is checked.
 run_one() {
-    local name=$1 seed=$2 base=$OUT/$1 fail="" cpid spid bpid prio_read
+    local name=$1 seed=$2 base=$OUT/$1 fail="" kpid cpid spid bpid prio_read clock_fields
     local -A c0=() c1=()
-    rm -f "$base".{csv,meta,collector.log,sent,sched,bsent,recv,rxb,check,run}
+    rm -f "$base".{csv,meta,collector.log,sent,sched,bsent,recv,rxb,check,clock,run}
 
     # The transport actually set in the switch, read back, not assumed.
     prio_read=$(control/s1_state.sh mode) || prio_read=unreadable
@@ -124,12 +147,16 @@ run_one() {
         return 1
     fi
 
+    # realtime - monotonic once per second, from before the collector starts
+    # until after it stops (Amendment 3).
+    taskset -c "$COLLECTOR_CPUS" $PY "$CLOCK" log "$base.clock" &
+    kpid=$!
     $INNS h2 taskset -c "$COLLECTOR_CPUS" build/collector -i eth0 -o "$base.csv" \
         2>"$base.collector.log" &
     cpid=$!
     $INNS h22 taskset -c "$SINK_CPUS" $PY traffic/udp_sink.py --log "$base.recv" >/dev/null &
     spid=$!
-    PIDS=("$cpid" "$spid")
+    PIDS=("$kpid" "$cpid" "$spid")
     sleep 1
     if ! kill -0 "$cpid" 2>/dev/null; then
         echo "$name: collector did not start:" >&2
@@ -160,7 +187,11 @@ run_one() {
     kill -TERM "$cpid" "$spid" 2>/dev/null || true
     wait "$cpid" 2>/dev/null || true
     wait "$spid" 2>/dev/null || true
+    kill -TERM "$kpid" 2>/dev/null || true
+    wait "$kpid" 2>/dev/null || true
     PIDS=()
+    clock_fields=$($PY "$CLOCK" summary "$base.clock") ||
+        clock_fields=$'clock_samples=unknown\nclock_changes=unknown\nclock_max_change_ms=unknown'
 
     # Packets into and out of s1's queues during this run. The queues are empty
     # before and after, so in - out is what a full queue dropped.
@@ -228,6 +259,7 @@ probe_cpus=$PROBE_CPUS
 burst_cpus=$BURST_CPUS
 git_commit=$git_commit
 git_dirty=$git_dirty
+$versions
 t_end_real=$(date -Is)
 probe_loss=${probe_loss:-unknown}
 probe_loss_not_full=${probe_loss_nf:-unknown}
@@ -239,6 +271,7 @@ s1_data_in=$data_in
 s1_data_out=$data_out
 s1_data_queue_drops=$data_drops
 probe_queue_drops_check=$drops_check
+$clock_fields
 check_csv=$check
 EOF
     if [ -n "${SUDO_USER:-}" ]; then
