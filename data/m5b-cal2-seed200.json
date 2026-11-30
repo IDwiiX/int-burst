@@ -1,0 +1,31 @@
+{
+ "seed": 200,
+ "rule": "fifo run: |interpolated - read| <= 1 packet for at least 95% of the received probes and <= 2 packets for at least 99%",
+ "fifo": {
+  "probes": 44628,
+  "median": 0.0,
+  "p99": 1.0,
+  "max": 20,
+  "arr_since_median": 0.0,
+  "arr_since_max": 68,
+  "within_1": 0.9974007349645962,
+  "within_2": 0.9983194407098682,
+  "pass": true,
+  "run": "data/m5b-cal2-fifo-200",
+  "check_csv": "pass"
+ },
+ "prio": {
+  "probes": 45000,
+  "median": 0.0,
+  "p99": 1.0,
+  "max": 2,
+  "arr_since_median": 0.0,
+  "arr_since_max": 2,
+  "within_1": 0.9996666666666667,
+  "within_2": 1.0,
+  "pass": true,
+  "run": "data/m5b-cal2-prio-200",
+  "check_csv": "pass"
+ },
+ "pass": true
+}
