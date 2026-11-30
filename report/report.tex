@@ -1225,6 +1225,16 @@ collector's while the probe sender kept its schedule, and the 331 probes
 sent in that time were lost. The kernel is the WSL2 build (5.15), and
 native XDP was only tested on veth interfaces.
 
+\textbf{Clock rate.} BMv2 stamps packets with the VM's realtime clock
+(\texttt{CLOCK\_REALTIME}); the collector and the senders use its monotonic
+clock. In a 10-minute measurement made for Milestone~5 (pre-registration,
+Amendment~3), the two clocks ran at the same rate between steps, and both
+ran about 2\% slow against the time server: time synchronisation stepped the
+realtime clock forward by 12.1\,s in 599\,s, and the host's clock then agreed
+with it within 1\,s. Every rate and delay in this study is therefore in the
+VM's clock, not in true seconds. Whether the VM's clock ran at the same rate
+during the Milestone~4 recordings is not known.
+
 \textbf{Probe resolution.} With 1\,kHz probes (Milestone~1) the series has
 1\,ms resolution, and with 500\,Hz probes (Milestone~2) 2\,ms. Bursts
 shorter than that can be missed, or appear as a single sample. Raising the
