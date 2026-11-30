@@ -28,7 +28,14 @@ for bad in ([130, 201], [201, 201]):
     except ValueError:
         pass
 # The registered fresh and reserve seeds against every run ever recorded here.
-used = F.used_seeds(os.path.join(ROOT, 'data'))
+# Seeds of every run recorded outside Milestone 5. Milestone 5's own runs
+# (data/m5-*, data/m5b-*, which includes m5b-cal2-*) use these seeds by design
+# once recorded; score.py's seed selection checks those.
+with tempfile.TemporaryDirectory() as _d:
+    for _n in os.listdir(os.path.join(ROOT, 'data')):
+        if _n.endswith('.run') and not _n.startswith(('m5-', 'm5b-')):
+            os.symlink(os.path.join(ROOT, 'data', _n), os.path.join(_d, _n))
+    used = F.used_seeds(_d)
 assert {1, 40, 100, 101, 130} <= used
 assert F.FRESH == list(range(201, 221)) and F.RESERVE == list(range(221, 231)) and not set(F.FRESH + F.RESERVE) & used
 F.check_fresh(F.FRESH + F.RESERVE, used)
