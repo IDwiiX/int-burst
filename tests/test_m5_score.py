@@ -182,6 +182,10 @@ off[::25] += 2                                         # 4% two packets away: pa
 assert S.egress_check(g1.assign(arr_since=off))['pass']
 off[::25] += 1                                         # 4% three packets away: fails the 99% share
 assert not S.egress_check(g1.assign(arr_since=off))['pass']
+# The rule as written to data/m5b-seed200.*: plain percent signs, the shares of EGRESS_SHARES.
+assert '%%' not in S.SEED200_RULE and S.EGRESS_SHARES == ((1, 0.95), (2, 0.99))
+assert S.SEED200_RULE == ('fifo run: |interpolated - read| <= 1 packet for at least 95% of the received probes '
+                          'and <= 2 packets for at least 99%')
 
 # ---- which program recorded a run ---------------------------------------------
 S.program_check(g1, 'fifo', changed=False)                                  # a file without the field

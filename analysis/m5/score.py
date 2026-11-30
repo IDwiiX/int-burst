@@ -83,6 +83,8 @@ CAMPAIGNS = {
           'cells': CELLS_B, 'changed': True, 'egress_from': 'read', 'out': 'data/m5b-result'}}
 SEED200_OUT = 'data/m5b-seed200'
 EGRESS_SHARES = ((1, 0.95), (2, 0.99))      # |interpolated - read| <= packets for at least this share of probes
+SEED200_RULE = ('fifo run: |interpolated - read| <= 1 packet for at least 95% of the received probes '
+                'and <= 2 packets for at least 99%')
 log = CV.log
 
 
@@ -557,8 +559,7 @@ def write(out, path):
 
 
 def seed200():
-    out = {'seed': FE.CAL, 'rule': 'fifo run: |interpolated - read| <= 1 packet for at least 95%% of the received '
-                                   'probes and <= 2 packets for at least 99%%'}
+    out = {'seed': FE.CAL, 'rule': SEED200_RULE}
     for mode in ('fifo', 'prio'):
         p = '%s%03d' % (CAMPAIGNS['B']['prefixes'][mode], FE.CAL)
         if not run_recorded(p):
