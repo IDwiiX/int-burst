@@ -227,7 +227,13 @@ assert [s['name'] for s in S.SETTINGS] == ['primary', 'upper bound', 'strict dea
 prim = res['settings']['primary']
 for h in ('10', '25'):
     assert set(prim[h]['f1']) == set(S.CELLS_B) and set(prim[h]['f1']['FQ']) == {'1', '2', '3'}
-    assert set(prim[h]['contrasts']) == {'PQ-FQ', 'FA-FQ', 'P3', 'PA-PQ', 'PA-FA', 'FAe-FQ'}
+    assert set(prim[h]['contrasts']) == {'PQ-FQ', 'FA-FQ', 'P3', 'PA-PQ', 'PA-FA', 'FAe-FQ', 'FAe-FA'}
+    # Amendment 2, section 3: FA-egress - FA on the same fifo runs, every setting, no verdict.
+    assert S.CONTRASTS['FAe-FA'] == (('FAe', 1), ('FA', -1))
+    for st in S.SETTINGS:
+        con = res['settings'][st['name']][h]['contrasts']['FAe-FA']
+        f = res['settings'][st['name']][h]['f1']
+        assert all(abs(con['per_seed'][s] - (f['FAe'][s] - f['FA'][s])) < 1e-12 for s in ('1', '2', '3'))
     f1 = prim[h]['f1']
     for name, terms in S.CONTRASTS.items():
         want = {s: sum(k * f1[cell][s] for cell, k in terms) for s in ('1', '2', '3')}
@@ -265,6 +271,7 @@ for name in ('P5', 'P5b'):
     assert p['verdict'] == ('PASS' if all(v == 'holds' for v in p['by_h'].values()) else 'FAIL')
 assert pb['P5']['rule'] == ['noninferior', 0.05] and pb['P5b']['rule'] == ['above', 0.0]
 assert pa['P1']['bounds'] == ['lo']
+assert all(c != 'FAe-FA' for _, c, _, _ in S.PREDICTIONS.values())
 assert all(p['verdict'] in ('PASS', 'FAIL') for p in list(pa.values()) + list(pb.values()))
 assert set(pa['P1']['by_h']) == {'10', '25'} and pa['P4']['rule'] == ['above', 10.0] and 'by_h' not in pa['P4']
 assert pa['P1']['contrast'] == 'PQ-FQ' and pa['P2']['contrast'] == 'FA-FQ' and pb['P5']['contrast'] == 'FAe-FQ'
@@ -273,9 +280,11 @@ assert all(p['verdict'] == 'not judged' for p in S.predictions(res, 'A').values(
 # Campaign A's cells alone: no FA-egress anywhere.
 res_a = S.evaluate(data, S.CELLS_A, thr, boosters, holt)
 assert 'FAe' not in res_a['pooled'] and 'FAe-FQ' not in res_a['settings']['primary']['10']['contrasts']
+assert 'FAe-FA' not in res_a['settings']['primary']['10']['contrasts']
 assert res_a['settings']['primary']['25']['f1']['PA'] == prim['25']['f1']['PA']
 text = S.render({'campaign': 'B', 'kept': [1, 2, 3], 'excluded': {}, 'result': res, 'predictions': pb,
                  'stalls': {}, 'note': 'test'})
 assert 'P5' in text and 'FAe-FQ' in text and 'bootstrap' in text and 't-based' in text
 assert 'P5b' in text and 'lower end above -0.05' in text and '25 hi' in text
+assert 'FAe-FA' in text
 print('ok')

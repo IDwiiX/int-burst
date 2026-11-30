@@ -67,7 +67,8 @@ SETTINGS = [dict(name=n, pred=p, bound=b, view=v, lead=L) for n, p, b, v, L in (
 CONTRASTS = {'PQ-FQ': (('PQ', 1), ('FQ', -1)), 'FA-FQ': (('FA', 1), ('FQ', -1)),
              'P3': (('FQ', 1), ('FA', -1), ('PA', -1), ('PQ', 1)),          # (FQ - FA) - (PA - PQ)
              'PA-PQ': (('PA', 1), ('PQ', -1)), 'PA-FA': (('PA', 1), ('FA', -1)),
-             'FAe-FQ': (('FAe', 1), ('FQ', -1))}
+             'FAe-FQ': (('FAe', 1), ('FQ', -1)),
+             'FAe-FA': (('FAe', 1), ('FA', -1))}      # Amendment 2, section 3: secondary, no verdict
 # prediction -> (campaign, contrast or None for the information age, rule,
 # offset bounds it is judged at). Amendment 2 (2026-11-30): P5 is
 # non-inferiority and P5b is added, both judged at both bounds.
