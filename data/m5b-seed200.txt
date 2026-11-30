@@ -1,0 +1,5 @@
+Seed 200: interpolated egress counter against the counter the changed program reads
+fifo run: |interpolated - read| <= 1 packet for at least 95%% of the received probes and <= 2 packets for at least 99%%
+fifo 44644 probes: within 1 packet 0.9993, within 2 packets 1.0000; |error| median 0.0, p99 1.0, max 3; arrivals during the stay: median 0, max 68
+prio 45000 probes: within 1 packet 0.9972, within 2 packets 0.9981; |error| median 0.0, p99 1.0, max 8; arrivals during the stay: median 0, max 5
+check: PASS
