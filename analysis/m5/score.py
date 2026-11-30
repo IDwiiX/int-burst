@@ -4,7 +4,7 @@
 # score the fresh seeds with the frozen thresholds and models and report every
 # prediction as PASS or FAIL with both of its intervals.
 #   .venv/bin/python analysis/m5/score.py --campaign A    # P1-P4 -> data/m5-result.json, .txt
-#   .venv/bin/python analysis/m5/score.py --seed200       # egress-counter check -> data/m5b-seed200.json, .txt
+#   .venv/bin/python analysis/m5/score.py --seed200       # egress-counter check -> data/m5b-cal2-seed200.json, .txt
 #   .venv/bin/python analysis/m5/score.py --campaign B    # P5, P5b -> data/m5b-result.json, .txt
 #   .venv/bin/python analysis/m5/score.py --rehearsal     # the 27 existing seeds through the same
 #                                                         # path -> build/m5/rehearsal.* (tests the
@@ -22,7 +22,8 @@
 # Campaign B: seeds 231-250 (reserves 251-260), data/m5b-<mode>-<seed>, the
 #   changed program (arrival counter also read at egress). Judges P5 and P5b at
 #   both offset bounds; the other contrasts are reported as secondary. Seed 200
-#   (data/m5b-<mode>-200) is its calibration seed and is never scored.
+#   is its calibration seed and is never scored: data/m5b-cal2-<mode>-200 (the
+#   first attempt, data/m5b-<mode>-200, failed; Amendment 3).
 import argparse
 import json
 import os
@@ -82,7 +83,10 @@ CAMPAIGNS = {
           'cells': CELLS_A, 'changed': False, 'egress_from': 'interp', 'out': 'data/m5-result'},
     'B': {'prefixes': {'fifo': 'data/m5b-fifo-', 'prio': 'data/m5b-prio-'}, 'fresh': FE.FRESH, 'reserve': FE.RESERVE,
           'cells': CELLS_B, 'changed': True, 'egress_from': 'read', 'out': 'data/m5b-result'}}
-SEED200_OUT = 'data/m5b-seed200'
+# Seed 200, second attempt (Amendment 3); the first, data/m5b-<mode>-200 and
+# data/m5b-seed200.*, is kept and not read.
+SEED200_PREFIXES = {'fifo': 'data/m5b-cal2-fifo-', 'prio': 'data/m5b-cal2-prio-'}
+SEED200_OUT = 'data/m5b-cal2-seed200'
 EGRESS_SHARES = ((1, 0.95), (2, 0.99))      # |interpolated - read| <= packets for at least this share of probes
 SEED200_RULE = ('fifo run: |interpolated - read| <= 1 packet for at least 95% of the received probes '
                 'and <= 2 packets for at least 99%')
@@ -562,7 +566,7 @@ def write(out, path):
 def seed200():
     out = {'seed': FE.CAL, 'rule': SEED200_RULE}
     for mode in ('fifo', 'prio'):
-        p = '%s%03d' % (CAMPAIGNS['B']['prefixes'][mode], FE.CAL)
+        p = '%s%03d' % (SEED200_PREFIXES[mode], FE.CAL)
         if not run_recorded(p):
             sys.exit('%s is not recorded' % p)
         g = trimmed(C.s1_rows(p + '.csv'), int(read_kv(p + '.sent')['sent']))

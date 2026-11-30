@@ -6,6 +6,7 @@
 #   .venv/bin/python tests/test_m5_score.py
 import os
 import sys
+import tempfile
 
 import numpy as np
 import pandas as pd
@@ -186,6 +187,25 @@ assert not S.egress_check(g1.assign(arr_since=off))['pass']
 assert '%%' not in S.SEED200_RULE and S.EGRESS_SHARES == ((1, 0.95), (2, 0.99))
 assert S.SEED200_RULE == ('fifo run: |interpolated - read| <= 1 packet for at least 95% of the received probes '
                           'and <= 2 packets for at least 99%')
+# Amendment 3: seed 200 again under the prefix m5b-cal2. The check reads those
+# runs and writes its own files; the failed first attempt (data/m5b-*-200,
+# data/m5b-seed200.*) is neither read nor overwritten.
+assert S.SEED200_PREFIXES == {'fifo': 'data/m5b-cal2-fifo-', 'prio': 'data/m5b-cal2-prio-'}
+assert S.SEED200_OUT == 'data/m5b-cal2-seed200'
+_cwd = os.getcwd()
+with tempfile.TemporaryDirectory() as _d:
+    os.chdir(_d)
+    os.mkdir('data')
+    with open('data/m5b-fifo-200.run', 'w') as _f:       # the first attempt is not taken for the second
+        _f.write('run=m5b-fifo-200\nseed=200\ncheck_csv=pass\n')
+    for fn, want in ((S.seed200, 'data/m5b-cal2-'), (S.egress_thresholds, 'data/m5b-cal2-seed200.json')):
+        try:
+            fn()
+            raise AssertionError('%s ran without the m5b-cal2 files' % fn.__name__)
+        except SystemExit as e:
+            assert want in str(e), str(e)
+    assert os.listdir('data') == ['m5b-fifo-200.run']
+    os.chdir(_cwd)
 
 # ---- which program recorded a run ---------------------------------------------
 S.program_check(g1, 'fifo', changed=False)                                  # a file without the field
