@@ -486,3 +486,149 @@ So that P5 is read for what it is:
   the counter at every second probe rebuilt from the other half (a 4 ms gap):
   within 1 packet for 97.5% of the probes, never above 2. The pass rule of
   section 4 was proposed with this in view.
+
+---
+
+# Amendment 2 (2026-11-30): P5 as non-inferiority, recording order, versions
+
+Written before seed 200 or any fresh run is recorded; no run of Milestone 5
+exists. Decided by the user; it is the decision on P5's wording that
+Amendment 1 (section 7) left open. Where this amendment and the text above,
+Amendment 1 included, differ, this amendment applies. Everything it does not
+mention stays as written above.
+
+## 1. P5 (primary): non-inferiority instead of equivalence
+
+**P5** FA-egress − FQ: the lower end of the interval lies above −0.05
+(FA-egress is not worse than FQ by more than 0.05).
+
+- Contrast, data and predictor as in Amendment 1, section 1: the per-seed F1
+  of the in-hand scorer (the F1 of every prediction above; `lag_f1` in
+  `analysis/m4/cells.py`), paired within the fifo run of each kept seed of
+  Campaign B, LightGBM, both 95% intervals.
+- Judged at h = 10 and h = 25 and at both offset bounds, lower and upper.
+  PASS only if it holds in all four combinations; otherwise FAIL, and the
+  result in each is reported. (P1 to P4 stay judged at the lower bound only.)
+- "Above" is strict, as in Amendment 1, section 6.
+- A FAIL is "outside the margin" if both intervals lie entirely below −0.05,
+  otherwise "not resolved".
+- Fewer than 5 kept seeds in Campaign B: P5 is not judged.
+
+Why: the ±0.05 equivalence wording would count FA-egress doing better than FQ
+as a failure, which is not what P5 tests. The change removes the upper
+limit. It also adds one requirement: P5 must hold at the upper offset bound
+as well.
+
+## 2. P5b (secondary)
+
+**P5b** FA-egress − FQ: the lower end of the interval lies above 0
+(FA-egress is better than FQ).
+
+Same contrast, data and judging as P5 (both intervals, both horizons, both
+bounds, strict). It was suggested by the in-sample rehearsal on the 27
+Milestone 4 seeds (section 7) and is tested only on Campaign B's fresh seeds.
+Its verdict is reported next to P5's; P5 is the primary prediction.
+
+## 3. FA-egress − FA-ingress (secondary, no verdict)
+
+Campaign B's program records both counters in every probe: `arr_cnt`, read at
+ingress, and `arr_since` (Amendment 1, section 2). On Campaign B's fifo runs,
+FA (the counter read at ingress) and FA-egress (the counter at egress) are
+therefore computed on the same runs. FA-egress − FA is reported, paired by
+seed, at both horizons, both bounds and with both intervals, for the primary
+predictor and in each secondary setting. No verdict.
+
+## 4. The tolerance of `tests/p4_timed.py`
+
+Commit `1660f62` (2026-11-17, after Amendment 1 was committed in `02bc3f0`,
+before any run of Milestone 5) loosened two checks of the timed BMv2 test, one
+of the tests the variant must pass before seed 200 is recorded (Amendment 1,
+section 4):
+
+- The data rate measured from the counter at egress: within 10% of the
+  550 pkt/s sent, instead of 5%. Why: in this harness egress times jitter by
+  a few ms, and the rate is measured over 0.12 s.
+- The interpolated counter against the counter read: within 1 + 550 pkt/s × L
+  packets for at least 95% of the probes and within 2 + 550 pkt/s × L for at
+  least 99%, instead of 1 and 2 packets. L is the 95th percentile, over the
+  test run's probes, of the part of a probe's stay that its queueing does not
+  explain (`egress_ts − ingress_ts − qtime`). For example, L = 1 ms widens the
+  bounds from 1 and 2 to 1.55 and 2.55 packets. Why: `ingress_ts` is stamped
+  when BMv2 receives the packet, but `arr_cnt` is read when the ingress thread
+  processes it. In this harness that thread can lag by milliseconds, and the
+  interpolated counter then runs ahead of the one read, by the data that
+  arrives during the lag.
+
+The seed-200 pass rule (Amendment 1, section 4) is unchanged: within 1 packet
+for at least 95% of the fifo run's received probes AND within 2 packets for
+at least 99%. If the same lag occurs on the testbed and the check fails, the
+fallback of Amendment 1, section 4 applies.
+
+## 5. Software versions in the run records
+
+Every run recorded for Milestone 5 (seed 200, Campaign B, any fallback
+training seeds, Campaign A, and the reserves of either campaign) carries four
+more lines in its `.run` record, written by `scripts/gen_dataset.sh`: the
+kernel (`kernel=`), BMv2 (`bmv2=`), p4c (`p4c=`) and bpftool (`bpftool=`)
+versions. Nothing else in the recording changes. With this, Campaign A's
+records also differ from Milestone 4's in these four lines, in addition to
+the `arr_since` column (Amendment 1, section 1). Milestone 4's runs have no
+such lines; `SPEC.md` (Phase 0) gives BMv2 1.15.6-0bf80968 and p4c 1.2.5.17
+for that milestone.
+
+## 6. Recording order
+
+1. Seed 200, with the changed program (`make run-egress`;
+   `sudo CAMPAIGN=m5b scripts/m4_campaign.sh 200 200`), once the variant tests
+   of Amendment 1, section 4 pass. Then its calibration checks and its
+   egress-counter check.
+2. If both pass: Campaign B, seeds 231 to 250, with any reserve seeds (251 to
+   260) that its exclusion rules call for. Then Campaign A (`make run`;
+   `sudo CAMPAIGN=m5 scripts/m4_campaign.sh 201 220`), with any reserve seeds
+   (221 to 230) that its exclusion rules call for.
+3. If the egress-counter check fails: the training seeds 261 to 280 with the
+   changed program; the FA-egress freeze on them
+   (`analysis/m5/freeze_egress.py --recorded`), committed; Campaign B;
+   Campaign A. The rest of Amendment 1, section 4 applies.
+4. If a calibration check of seed 200 fails: Campaign B is not recorded and
+   the user is told (Amendment 1, section 4). Nothing else, Campaign A
+   included, is recorded until the user decides.
+
+## 7. What was seen before this amendment
+
+The rehearsal of Amendment 1, section 7 (`analysis/m5/score.py --rehearsal`,
+output `build/m5/rehearsal.txt`): the 27 Milestone 4 seeds the thresholds were
+chosen on, with LightGBM scored on the seeds it was fitted on. It tests the
+script and is not a test of any prediction.
+
+FA-egress − FQ, LightGBM, mean of the per-seed differences of F1 with the
+bootstrap and the t-based 95% intervals:
+
+| Bound | h | Mean | Bootstrap | t-based |
+|---|---|---|---|---|
+| lower | 10 | +0.036 | [+0.025, +0.046] | [+0.025, +0.047] |
+| lower | 25 | +0.042 | [+0.032, +0.051] | [+0.031, +0.052] |
+| upper | 10 | +0.028 | [+0.017, +0.038] | [+0.017, +0.038] |
+| upper | 25 | +0.038 | [+0.028, +0.047] | [+0.028, +0.049] |
+
+- On these numbers, P5 as worded now would hold in all four combinations, and
+  so would P5b.
+- In every secondary setting of the rehearsal (strict deadline, EWMA+slope,
+  Holt, lead of at least 2 ms and of at least 5 ms) the lower ends of
+  FA-egress − FQ were above 0; the smallest was +0.004 (Holt, h = 25,
+  t-based).
+- The original equivalence result (the rule of Amendment 1, lower bound):
+  holds at h = 10; not resolved at h = 25 (both intervals cross +0.05); P5
+  FAIL. **Superseded by Amendment 2 before recording.**
+- Also in the rehearsal: the pooled F1 of FA and FA-egress (LightGBM, lower
+  bound): 0.756 and 0.938 at h = 10, 0.739 and 0.926 at h = 25. The per-seed
+  contrast FA-egress − FA (section 3) was not computed.
+- The rehearsal's other contrasts are listed in Amendment 1, section 7.
+
+## 8. Code changes, committed before seed 200
+
+- `analysis/m5/score.py` and `tests/test_m5_score.py`: P5's new rule at both
+  bounds, P5b, and the FA-egress − FA contrast.
+- `scripts/gen_dataset.sh`: the four version lines.
+
+Their commits are written here before seed 200 is recorded.
