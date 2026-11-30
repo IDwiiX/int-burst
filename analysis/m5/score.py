@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# Milestone 5, Step 3 (data/m5-prereg.md and its amendment of 2026-11-17):
+# Milestone 5, Step 3 (data/m5-prereg.md and its amendments of 2026-11-17 and
+# 2026-11-30):
 # score the fresh seeds with the frozen thresholds and models and report every
 # prediction as PASS or FAIL with both of its intervals.
 #   .venv/bin/python analysis/m5/score.py --campaign A    # P1-P4 -> data/m5-result.json, .txt
 #   .venv/bin/python analysis/m5/score.py --seed200       # egress-counter check -> data/m5b-seed200.json, .txt
-#   .venv/bin/python analysis/m5/score.py --campaign B    # P5 -> data/m5b-result.json, .txt
+#   .venv/bin/python analysis/m5/score.py --campaign B    # P5, P5b -> data/m5b-result.json, .txt
 #   .venv/bin/python analysis/m5/score.py --rehearsal     # the 27 existing seeds through the same
 #                                                         # path -> build/m5/rehearsal.* (tests the
 #                                                         # script, not the predictions)
@@ -19,9 +20,9 @@
 # Campaign A: seeds 201-220 (reserves 221-230), data/m5-<mode>-<seed>, the
 #   unchanged Milestone 4 program. Judges P1, P2, P3, P4.
 # Campaign B: seeds 231-250 (reserves 251-260), data/m5b-<mode>-<seed>, the
-#   changed program (arrival counter also read at egress). Judges P5; the other
-#   contrasts are reported as secondary. Seed 200 (data/m5b-<mode>-200) is its
-#   calibration seed and is never scored.
+#   changed program (arrival counter also read at egress). Judges P5 and P5b at
+#   both offset bounds; the other contrasts are reported as secondary. Seed 200
+#   (data/m5b-<mode>-200) is its calibration seed and is never scored.
 import argparse
 import json
 import os
@@ -67,10 +68,14 @@ CONTRASTS = {'PQ-FQ': (('PQ', 1), ('FQ', -1)), 'FA-FQ': (('FA', 1), ('FQ', -1)),
              'P3': (('FQ', 1), ('FA', -1), ('PA', -1), ('PQ', 1)),          # (FQ - FA) - (PA - PQ)
              'PA-PQ': (('PA', 1), ('PQ', -1)), 'PA-FA': (('PA', 1), ('FA', -1)),
              'FAe-FQ': (('FAe', 1), ('FQ', -1))}
-# prediction -> (campaign, contrast or None for the information age, rule)
-PREDICTIONS = {'P1': ('A', 'PQ-FQ', ('within', MARGIN)), 'P2': ('A', 'FA-FQ', ('below', 0.0)),
-               'P3': ('A', 'P3', ('above', 0.0)), 'P4': ('A', None, ('above', AGE_MS)),
-               'P5': ('B', 'FAe-FQ', ('within', MARGIN))}
+# prediction -> (campaign, contrast or None for the information age, rule,
+# offset bounds it is judged at). Amendment 2 (2026-11-30): P5 is
+# non-inferiority and P5b is added, both judged at both bounds.
+PREDICTIONS = {'P1': ('A', 'PQ-FQ', ('within', MARGIN), ('lo',)), 'P2': ('A', 'FA-FQ', ('below', 0.0), ('lo',)),
+               'P3': ('A', 'P3', ('above', 0.0), ('lo',)), 'P4': ('A', None, ('above', AGE_MS), ('lo',)),
+               'P5': ('B', 'FAe-FQ', ('noninferior', MARGIN), ('lo', 'hi')),
+               'P5b': ('B', 'FAe-FQ', ('above', 0.0), ('lo', 'hi'))}
+BOUND_SETTING = {'lo': 'primary', 'hi': 'upper bound'}
 CAMPAIGNS = {
     'A': {'prefixes': {'fifo': 'data/m5-fifo-', 'prio': 'data/m5-prio-'}, 'fresh': F.FRESH, 'reserve': F.RESERVE,
           'cells': CELLS_A, 'changed': False, 'egress_from': 'interp', 'out': 'data/m5-result'},
@@ -112,12 +117,14 @@ def _one(ci, rule):
     kind, x = rule
     if kind == 'within':
         return -x <= ci[0] and ci[1] <= x
+    if kind == 'noninferior':
+        return ci[0] > -x
     return ci[1] < x if kind == 'below' else ci[0] > x
 
 
 def holds(iv, rule):
     """Both intervals satisfy the rule: ('within', m): inside [-m, +m];
-    ('below', x); ('above', x)."""
+    ('noninferior', m): lower end above -m; ('below', x); ('above', x)."""
     return bool(iv['boot'] is not None and iv['t'] is not None and _one(iv['boot'], rule) and _one(iv['t'], rule))
 
 
@@ -126,16 +133,23 @@ def _outside(iv, m):
                 and all(ci[0] > m or ci[1] < -m for ci in (iv['boot'], iv['t'])))
 
 
+def _below(iv, m):
+    return bool(iv['boot'] is not None and iv['t'] is not None and all(ci[1] < -m for ci in (iv['boot'], iv['t'])))
+
+
 def judge(by_h, rule):
-    """by_h: {h: intervals}. PASS only if the rule holds at every horizon. A
-    failed equivalence is 'outside the margin' if both intervals lie entirely
-    outside it, else 'not resolved'."""
+    """by_h: {horizon, or horizon and bound: intervals}. PASS only if the rule
+    holds in every entry. A failed equivalence is 'outside the margin' if both
+    intervals lie entirely outside it, a failed non-inferiority if both lie
+    entirely below -margin; else 'not resolved'."""
     out = {}
     for h, iv in by_h.items():
         if holds(iv, rule):
             out[h] = 'holds'
         elif rule[0] == 'within':
             out[h] = 'outside the margin' if _outside(iv, rule[1]) else 'not resolved'
+        elif rule[0] == 'noninferior':
+            out[h] = 'outside the margin' if _below(iv, rule[1]) else 'not resolved'
         else:
             out[h] = 'does not hold'
     return {'verdict': 'PASS' if all(v == 'holds' for v in out.values()) else 'FAIL', 'by_h': out}
@@ -348,18 +362,22 @@ def evaluate(data, cells, thr, boosters, holt):
 
 
 def predictions(res, campaign, min_seeds=MIN_SEEDS):
-    """The predictions this campaign judges, on the primary setting."""
+    """The predictions this campaign judges, on the primary setting (lower
+    offset bound) and, where a prediction says so, on the upper bound too
+    (entries '10 hi', '25 hi')."""
     out = {}
-    prim = res['settings']['primary']
-    for name, (camp, contrast, rule) in PREDICTIONS.items():
+    for name, (camp, contrast, rule, bounds) in PREDICTIONS.items():
         if camp != campaign:
             continue
-        p = {'rule': list(rule), 'contrast': contrast}
+        p = {'rule': list(rule), 'contrast': contrast, 'bounds': list(bounds)}
         if contrast is None:
             p['intervals'] = {k: res['age_diff'][k] for k in ('n', 'mean', 'boot', 't')}
             verdict = {'verdict': 'PASS' if holds(res['age_diff'], rule) else 'FAIL'}
         else:
-            by_h = {h: prim[h]['contrasts'][contrast] for h in prim}
+            by_h = {}
+            for b in bounds:
+                st = res['settings'][BOUND_SETTING[b]]
+                by_h.update({h if b == 'lo' else '%s %s' % (h, b): st[h]['contrasts'][contrast] for h in st})
             p['intervals'] = {h: {k: iv[k] for k in ('n', 'mean', 'boot', 't')} for h, iv in by_h.items()}
             verdict = judge(by_h, rule)
         if len(res['seeds']) < min_seeds:
@@ -422,6 +440,8 @@ def _ci(ci, fmt='%+.3f'):
 
 def _rule(rule):
     kind, x = rule
+    if kind == 'noninferior':
+        return 'lower end above -%g' % x
     return 'within [-%g, +%g]' % (x, x) if kind == 'within' else 'entirely %s %g' % (kind, x)
 
 
@@ -430,18 +450,19 @@ def render(out):
     L += ['Milestone 5, campaign %s: %s' % (out['campaign'], out['note']),
           'kept seeds (%d): %s' % (len(out['kept']), ' '.join(str(s) for s in out['kept'])),
           'excluded: %s' % ('; '.join('%s (%s)' % kv for kv in out['excluded'].items()) or 'none'), '']
-    L += ['Predictions (primary: LightGBM, lower offset bound; both 95% intervals must satisfy the rule)',
-          '%-3s %-8s %-22s %3s %3s %8s %-18s %-18s %s' % ('', 'contrast', 'rule', 'h', 'n', 'mean', 'bootstrap',
+    L += ['Predictions (primary: LightGBM, lower offset bound; "hi": upper offset bound; both 95% intervals '
+          'must satisfy the rule)',
+          '%-3s %-8s %-22s %5s %3s %8s %-18s %-18s %s' % ('', 'contrast', 'rule', 'h', 'n', 'mean', 'bootstrap',
                                                           't-based', 'result')]
     for name, p in out['predictions'].items():
         if p['contrast'] is None:
             iv = p['intervals']
-            L.append('%-3s %-8s %-22s %3s %3d %8s %-18s %-18s %s' % (
+            L.append('%-3s %-8s %-22s %5s %3d %8s %-18s %-18s %s' % (
                 name, 'age, ms', _rule(p['rule']), '-', iv['n'], '   -' if iv['mean'] is None else '%+.2f' % iv['mean'],
                 _ci(iv['boot'], '%+.2f'), _ci(iv['t'], '%+.2f'), p['verdict']))
         else:
             for h, iv in p['intervals'].items():
-                L.append('%-3s %-8s %-22s %3s %3d %8s %-18s %-18s %s' % (
+                L.append('%-3s %-8s %-22s %5s %3d %8s %-18s %-18s %s' % (
                     name, p['contrast'], _rule(p['rule']), h, iv['n'], '   -' if iv['mean'] is None else '%+.3f' % iv['mean'],
                     _ci(iv['boot']), _ci(iv['t']), p.get('by_h', {}).get(h, '')))
             L.append('%-3s %s%s' % (name, p['verdict'], ' (%s)' % p['why'] if 'why' in p else ''))

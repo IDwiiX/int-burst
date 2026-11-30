@@ -45,6 +45,20 @@ assert j['verdict'] == 'FAIL' and j['by_h'] == {'10': 'holds', '25': 'outside th
 assert S.judge({'10': mid, '25': ok}, ('within', 0.05))['by_h']['10'] == 'not resolved'
 assert S.judge({'10': mk((-0.3, -0.2), (-0.3, -0.1)), '25': mk((-0.1, 0.01), (-0.1, 0.02))},
                ('below', 0.0))['by_h'] == {'10': 'holds', '25': 'does not hold'}
+# P5 (Amendment 2): non-inferiority. Only the lower ends count, strictly above
+# -0.05; FA-egress better than FQ by more than the margin still holds.
+NI = ('noninferior', 0.05)
+assert S.holds(mk((-0.04, 0.01), (-0.049, 0.02)), NI) and S.holds(out, NI)
+assert not S.holds(mk((-0.04, 0.01), (-0.05, 0.02)), NI)                         # the end point fails
+assert not S.holds(mk((-0.06, 0.01), (-0.04, 0.02)), NI)                          # the bootstrap one fails
+below, across = mk((-0.12, -0.06), (-0.13, -0.051)), mk((-0.08, -0.01), (-0.09, 0.0))
+j = S.judge({'10': ok, '25': out, '10 hi': below, '25 hi': across}, NI)
+assert j['verdict'] == 'FAIL' and j['by_h'] == {'10': 'holds', '25': 'holds', '10 hi': 'outside the margin',
+                                                '25 hi': 'not resolved'}
+assert S.judge({'10': ok, '25': out, '10 hi': ok, '25 hi': out}, NI)['verdict'] == 'PASS'
+assert S.PREDICTIONS['P5'] == ('B', 'FAe-FQ', NI, ('lo', 'hi'))
+assert S.PREDICTIONS['P5b'] == ('B', 'FAe-FQ', ('above', 0.0), ('lo', 'hi'))
+assert all(S.PREDICTIONS[p][3] == ('lo',) for p in ('P1', 'P2', 'P3', 'P4'))
 
 # ---- which seeds are kept ----------------------------------------------------
 fresh, reserve = [201, 202, 203], [221, 222]
@@ -231,9 +245,22 @@ assert set(res['pooled']) == set(S.CELLS_B) and 0.0 <= res['pooled']['FQ']['lgbm
 assert set(res['age']) == {'FQ', 'FA', 'PQ', 'PA', 'FAe'} and res['age']['FAe'] == res['age']['FQ']
 assert res['age']['FA']['lo']['median'] > res['age']['FQ']['lo']['median'] + 10.0
 assert set(res['age_diff']['per_seed']) == {'1', '2', '3'} and res['age_diff']['n'] == 3
-# Campaign A judges P1 to P4, Campaign B only P5; fewer than 5 seeds: nothing.
+# Campaign A judges P1 to P4, Campaign B P5 and P5b; fewer than 5 seeds: nothing.
 pa, pb = S.predictions(res, 'A', min_seeds=3), S.predictions(res, 'B', min_seeds=3)
-assert list(pa) == ['P1', 'P2', 'P3', 'P4'] and list(pb) == ['P5']
+assert list(pa) == ['P1', 'P2', 'P3', 'P4'] and list(pb) == ['P5', 'P5b']
+# P5 and P5b: both horizons at both offset bounds, from the primary and the
+# upper-bound settings; PASS only if all four hold.
+for name in ('P5', 'P5b'):
+    p = pb[name]
+    assert p['bounds'] == ['lo', 'hi'] and list(p['by_h']) == ['10', '25', '10 hi', '25 hi'], p['by_h']
+    for key, (st, h) in {'10': ('primary', '10'), '25': ('primary', '25'),
+                         '10 hi': ('upper bound', '10'), '25 hi': ('upper bound', '25')}.items():
+        iv = res['settings'][st][h]['contrasts']['FAe-FQ']
+        assert p['intervals'][key] == {k: iv[k] for k in ('n', 'mean', 'boot', 't')}
+        assert (p['by_h'][key] == 'holds') == S.holds(iv, S.PREDICTIONS[name][2])
+    assert p['verdict'] == ('PASS' if all(v == 'holds' for v in p['by_h'].values()) else 'FAIL')
+assert pb['P5']['rule'] == ['noninferior', 0.05] and pb['P5b']['rule'] == ['above', 0.0]
+assert pa['P1']['bounds'] == ['lo']
 assert all(p['verdict'] in ('PASS', 'FAIL') for p in list(pa.values()) + list(pb.values()))
 assert set(pa['P1']['by_h']) == {'10', '25'} and pa['P4']['rule'] == ['above', 10.0] and 'by_h' not in pa['P4']
 assert pa['P1']['contrast'] == 'PQ-FQ' and pa['P2']['contrast'] == 'FA-FQ' and pb['P5']['contrast'] == 'FAe-FQ'
@@ -246,4 +273,5 @@ assert res_a['settings']['primary']['25']['f1']['PA'] == prim['25']['f1']['PA']
 text = S.render({'campaign': 'B', 'kept': [1, 2, 3], 'excluded': {}, 'result': res, 'predictions': pb,
                  'stalls': {}, 'note': 'test'})
 assert 'P5' in text and 'FAe-FQ' in text and 'bootstrap' in text and 't-based' in text
+assert 'P5b' in text and 'lower end above -0.05' in text and '25 hi' in text
 print('ok')
