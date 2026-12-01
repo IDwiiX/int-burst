@@ -1,0 +1,7 @@
+clock gate: PASS
+asked: 600 s at one sample per 1 s, limit 1.000 ms
+samples: 601, 2026-12-01T06:33:46.121 to 2026-12-01T06:43:46.122
+changes above the limit: 0; largest change between samples: 0.113 ms
+largest read width: 231.7 us
+time sync before: systemd-timesyncd=inactive hv_utils.timesync_implicit=N
+time sync after: systemd-timesyncd=inactive hv_utils.timesync_implicit=N
