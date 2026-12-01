@@ -305,3 +305,70 @@ The test seeds. `evaluate_m4.py` checks that `frozen.json` is committed and unmo
 (cd report && latexmk -pdf report.tex)
 ```
 `report_m4.py` reads `data/m4-test.json`; its burst figure also reads the two CSVs of test seed 111. The check without seeds 101 and 119 in `data/m4-report.json` is exploratory (not pre-registered).
+
+## Milestone 5: the in-hand clock on fresh seeds
+
+Pre-registered in `data/m5-prereg.md`, with three dated amendments. Milestone 4's exploration (`analysis/m4/explore_inhand.py`, `data/m4-explore.json`) is tested here on seeds no analysis had seen. The scorer counts each warning's window from the time its report is in hand. There are two campaigns:
+- **Campaign A** (P1-P4): seeds 201-220, recorded on the unchanged Milestone 4 program.
+- **Campaign B** (P5, P5b): seeds 231-250, recorded on a variant that also reads the arrival counter at egress.
+
+| path | what |
+|---|---|
+| `p4/arr_at_egress.patch` | the variant: one more `arr_cnt` read in egress, written into the hop record's spare 16 bits (`make p4-egress`, `make run-egress`) |
+| `analysis/m5/freeze.py`, `freeze_egress.py` | thresholds and LightGBM models frozen on the 27 Milestone 4 seeds (`data/m5-thresholds*.json`, `data/m5-models/` with their SHA-256). Do not edit them |
+| `analysis/m5/score.py` | the scoring script. It fits and chooses nothing, and it refuses to score if a frozen file changed, a needed seed is missing, or a run was recorded by the wrong program |
+| `scripts/clock_gate.py` | time-sync check, the 10-minute clock gate, and the per-run clock log (Amendment 3) |
+| `scripts/m4_campaign.sh` | `CAMPAIGN=` sets the file prefix; the clock gate runs before the first run, and nothing is recorded if it fails (exit 4) |
+| `analysis/ml/deadline_check.py` | exploratory: Milestone 3's in-time shares against the corrected deadline (`data/m3-deadline.json`) |
+| `analysis/m5/report_m5.py` | the report's tables `report/m3_deadline.tex`, `m4_*.tex`, `m5_*.tex`, and `data/m5-report.json`, from the result files only |
+
+Unit tests (no root, no Mininet):
+```
+for t in tests/test_m5_*.py tests/test_clock_gate.py tests/test_gen_dataset_clock.py tests/test_m4_campaign.py tests/test_ml_deadline.py tests/test_m4_explore.py; do .venv/bin/python $t; done
+```
+
+The freeze. It was already run and committed; these commands reproduce it.
+```
+.venv/bin/python analysis/m5/freeze.py            # data/m5-thresholds.json, data/m5-models/
+.venv/bin/python analysis/m5/freeze_egress.py     # data/m5-thresholds-egress.json, data/m5-models/FAe_h*.txt
+.venv/bin/python analysis/m5/score.py --rehearsal # build/m5/rehearsal.*: the script on the 27 freeze seeds; not a result
+```
+
+Variant tests, on an idle machine, before seed 200:
+```
+make p4-egress
+.venv/bin/python tests/test_p4_variant.py
+P4_PROGRAM=int_burst_egress ~/p4dev-python-venv/bin/python tests/p4_offline.py
+P4_PROGRAM=int_burst_egress ~/p4dev-python-venv/bin/python tests/p4_timed.py
+.venv/bin/python tests/test_parser.py
+```
+
+Recording needs root and Mininet, with nothing else busy on the machine. BMv2 stamps and paces packets on the realtime clock, so first pause both time syncs, and keep them paused until the last run:
+```
+sudo timedatectl set-ntp false
+echo 0 | sudo tee /sys/module/hv_utils/parameters/timesync_implicit
+```
+Seed 200 is Campaign B's calibration seed and is never scored. It was recorded again as `m5b-cal2` after the clock incident of Amendment 3; the first attempt (`data/m5b-*-200.*`) stays in the repository. Run `make run-egress` in another terminal, then:
+```
+sudo CAMPAIGN=m5b-cal2 scripts/m4_campaign.sh 200 200
+.venv/bin/python analysis/m4/calibrate.py data/m5b-cal2-fifo-200 data/m5b-cal2-prio-200 --out data/m5b-cal2-calibration
+.venv/bin/python analysis/m5/score.py --seed200   # data/m5b-cal2-seed200.{json,txt}
+sudo CAMPAIGN=m5b scripts/m4_campaign.sh 231 250  # Campaign B
+```
+Then stop the testbed, start `make run`, and record Campaign A:
+```
+sudo CAMPAIGN=m5 scripts/m4_campaign.sh 201 220   # Campaign A
+```
+If the exclusion rules drop a seed, record the next reserve seed with the same command and both bounds set to it (Campaign A: 221-230; Campaign B: 251-260, in that order). `score.py` refuses to score if a reserve seed was recorded without being needed. After the last run, restore the time syncs:
+```
+sudo timedatectl set-ntp true
+echo 1 | sudo tee /sys/module/hv_utils/parameters/timesync_implicit
+```
+
+Scoring and the report, one step at a time:
+```
+.venv/bin/python analysis/m5/score.py --campaign B   # data/m5b-result.{json,txt}: P5, P5b, FA-egress - FA
+.venv/bin/python analysis/m5/score.py --campaign A   # data/m5-result.{json,txt}: P1-P4
+.venv/bin/python analysis/m5/report_m5.py            # report tables and data/m5-report.json
+(cd report && latexmk -pdf report.tex)
+```
