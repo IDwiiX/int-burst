@@ -888,9 +888,12 @@ training runs.
 
 \subsection{Motivation}
 
-Milestones~2 and~3 ended on the telemetry lag: a probe that rides in the
-congested queue reports it late, and a better predictor does not change that
-(Section~\ref{sec:m3}). In a starling flock (Fig.~\ref{fig:starlings}), a change of direction starts
+Milestones~2 and~3, as first reported, ended on the telemetry lag: a probe
+that rides in the congested queue reports it late, and a better predictor did
+not seem to change that (Section~\ref{sec:m3}). That reading motivated this
+milestone. It rested on a misplaced deadline (Section~\ref{sec:discussion}),
+and this milestone's own exploratory analysis is where the error showed
+(Section~\ref{sec:m4explore}). In a starling flock (Fig.~\ref{fig:starlings}), a change of direction starts
 locally and crosses the flock as a wave with negligible
 attenuation~\cite{attanasi2014starlings}. We take two ideas from that picture,
 as an analogy only. A bird turns in time because it reacts to the wave
@@ -958,7 +961,9 @@ the collector, so it rebuilds the real backlog from arrivals alone.
 \textbf{Scoring.} An alarm belongs to the probe that raised it. It is sent
 at the probe's send time and in hand when the collector receives the probe.
 It is a true positive only if an onset follows within $h$ samples (of 2\,ms)
-of the send time \emph{and} the report is in hand before that onset. From
+of the send time \emph{and} the report is in hand before that onset. We call
+this the \emph{send-time anchor}: the window is counted from when the probe
+was sent, not from when its report is in hand. From
 these counts come the lag-adjusted precision, recall and F1, the in-time
 share (bursts warned in time over bursts with an alarm in the window) and
 the lead after lag in ms. The offset between s1's clock and the collector's
@@ -1022,7 +1027,7 @@ on the test seeds (318 bursts in FIFO, 313 in prio).
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{m4-ceiling.png}
-\caption{Test seeds: the ceiling of the lag-adjusted recall. A burst counts
+\caption{\PR\ Test seeds: the ceiling of the lag-adjusted recall. A burst counts
 if some probe sent in the $h$ samples before its onset was in hand before
 the onset. Lower clock-offset bound; the upper bound and the shifted FIFO
 onsets change no bar by more than two bursts.}
@@ -1030,7 +1035,7 @@ onsets change no bar by more than two bursts.}
 \end{figure}
 
 \begin{table*}[t]
-\caption{Milestone~4 verdicts on the 10 test seeds, as registered. Each cell
+\caption{\PR\ Milestone~4 verdicts on the 10 test seeds, as registered. Each cell
 gives the range of the mean per-seed paired difference over its comparisons
 (two clock-offset bounds; for H1 also the two versions of the FIFO onsets)
 and, in brackets, the envelope of their bootstrap 95\% intervals. Bold: every
@@ -1045,7 +1050,7 @@ seeds.}
 \end{table*}
 
 \begin{table*}[t]
-\caption{Test seeds, pooled, with the thresholds frozen on the training
+\caption{\PR\ Test seeds, pooled, with the thresholds frozen on the training
 seeds, at the lower clock-offset bound. Precision, recall and F1 are
 lag-adjusted; F1 (upper) is the F1 at the upper bound. In time: share of the
 predicted bursts whose warning was in hand before the onset. Lead: median
@@ -1062,7 +1067,7 @@ rate features only.}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.92\textwidth]{m4-burst.png}
-\caption{One burst in the four cells (test seed 111, the matched burst whose
+\caption{\PR\ One burst in the four cells (test seed 111, the matched burst whose
 onset difference between the transports is closest to the seed's median).
 Grey: the backlog at s1. Coloured: the cell's signal, drawn at the time each
 probe's report is in hand at the collector. The circle marks the first
@@ -1070,45 +1075,53 @@ report that shows 20.}
 \label{fig:m4burst}
 \end{figure*}
 
-\textbf{The ceiling.} The main result needs no predictor
+\textbf{The ceiling.} \PR\ The main registered result needs no predictor
 (Fig.~\ref{fig:m4ceiling}). In FIFO, a probe sent in the last 20\,ms before
 a burst was in hand before the onset for 1 of 318 bursts. With the priority
 lane it was for 308 of 313. Per seed, the difference in that share is
 $+0.978$ to $+0.984$, with intervals inside $[+0.959, +0.994]$. The reason
 is arithmetic: a FIFO probe that meets a queue about to reach 20 packets
-waits about $20/750$\,s $= 26.7$\,ms, longer than the window. At $h=5$ the
+waits about $20/750$\,s $= 26.7$\,ms, longer than the window. (The ceiling
+is a property of that window, counted from the send time, and not of what
+the collector knows; Section~\ref{sec:m4explore}.) At $h=5$ the
 count is 0 of 318 against 306 of 313. At $h=25$ (50\,ms) both transports can
 warn, for 312 of 318 and 310 of 313 bursts, and the difference is no longer
 distinguishable from 0 ($+0.007$ to $+0.010$, intervals inside
 $[-0.012, +0.035]$).
 
-\textbf{With the lane, simple predictors warn in time.} In PQ at $h=10$,
+\textbf{With the lane, simple predictors warn in time.} \PR\ In PQ at $h=10$,
 EWMA+slope and Holt have their warning in hand before the onset for 93--96\%
 of the bursts they predict, and LightGBM for 95--96\%
 (Table~\ref{tab:m4}); that is 92--96\% of all bursts. The lag-adjusted F1 is
 0.71--0.75 in PQ and 0.73--0.78 in PA. In Milestone~3, with the probes in
-the FIFO and a scorer in sample index, it stayed below 0.1 at this horizon
-(Table~\ref{tab:m3lag}).
+the FIFO and the recorded deadline, it stayed below 0.1 at this horizon
+(Table~\ref{tab:m3lag}). \EX\ With the corrected deadline, EWMA+slope and
+LightGBM reached 0.629 and 0.746 there (Table~\ref{tab:m3deadline}), on
+other runs and other labels, so the two milestones are not directly
+comparable.
 
-\textbf{Verdicts.} Table~\ref{tab:m4verdicts} lists every verdict with its
+\textbf{Verdicts.} \PR\ Table~\ref{tab:m4verdicts} lists every verdict with its
 comparisons. Three are supported and seven are not.
 
-\textbf{H1} has three verdicts. The ceiling at $h=10$ is supported, and so
+\textbf{H1} \PR\ has three verdicts. The ceiling at $h=10$ is supported, and so
 is the 50\% condition: PQ's pooled in-time share is 0.93--0.96 for all three
 predictors. The comparison of predictors at $h=25$ is \emph{not} supported,
 because it has two parts and only one holds. The lag-adjusted F1 is higher
 in PQ than in FQ for every predictor, with both onset versions and at both
 bounds: $+0.28$ to $+0.31$, all intervals above $+0.24$. The in-time share
 is higher only for Holt ($+0.044$ to $+0.063$); for EWMA+slope and LightGBM
-the difference is $+0.006$ to $+0.014$ with intervals that include 0. At
+the difference is $+0.006$ to $+0.014$ with intervals that include 0. \EX\ At
 50\,ms almost every predicted burst is warned in time in both transports
-(0.92--0.98 in FQ, 0.98--0.99 in PQ), so the share has no room to differ.
+(0.92--0.98 in FQ, 0.98--0.99 in PQ), so the share has no room to differ,
+and the F1 gap is a gap in precision (0.33--0.35 in FQ against 0.69--0.71 in
+PQ, Table~\ref{tab:m4}); Section~\ref{sec:m4explore} traces it to the
+send-time anchor.
 The cross-validation on the training seeds had shown the same (0.93--0.99 in
 FQ, 0.97--0.99 in PQ; \texttt{data/m4-cv.json} as committed in
 \texttt{dd28113}, before the test evaluation), and the registered rule was
 left as it was.
 
-\textbf{H2} is not supported in any transport or horizon, for any
+\textbf{H2} \PR\ is not supported in any transport or horizon, for any
 predictor. In prio the arrival-side cell warns earlier only for Holt at
 $h=10$ ($+2.9$ to $+3.5$\,ms) and only for EWMA+slope at $h=25$ ($+4.9$ to
 $+5.3$\,ms), and its precision is not lower: the differences range from
@@ -1116,19 +1129,19 @@ $-0.001$ to $+0.051$. In FIFO at $h=25$ the precision is lower as
 hypothesised for all three predictors ($-0.053$ to $-0.079$), but the lead
 is not larger: the differences are $-1.0$ to $-2.6$\,ms.
 
-\textbf{H3} is not supported. In prio the difference in LightGBM's gain is
+\textbf{H3} \PR\ is not supported. In prio the difference in LightGBM's gain is
 $+0.003$ to $+0.009$ with intervals that include 0. In FIFO at $h=25$ it is
 $-0.019$ to $-0.024$.
 
-\textbf{H4} is supported for all three predictors: the arrival-side gain in
+\textbf{H4} \PR\ is supported for all three predictors: the arrival-side gain in
 lag-adjusted F1 is larger in prio than in FIFO by $+0.075$ to $+0.106$,
 with all intervals above $+0.05$. This is the wave and the crowd of the
 motivation in one number: sensing arrivals pays off only when the warning
-travels on its own fast lane. In the pooled numbers of Table~\ref{tab:m4}
+travels on its own fast lane. \EX\ In the pooled numbers of Table~\ref{tab:m4}
 the two parts have opposite signs: at $h=25$ the arrival-side cell is 0.06
 to 0.10 below the queue-side cell in FIFO and 0.01 to 0.02 above it in prio.
 
-\textbf{Ablation.} The arrival-side gain comes from the virtual backlog, not
+\textbf{Ablation.} \PR\ The arrival-side gain comes from the virtual backlog, not
 from the rate alone. With the rate features only, LightGBM's lag-adjusted F1
 in prio is 0.58--0.59 at $h=10$ and 0.71 at $h=25$, against 0.78 and
 0.84--0.85 with the virtual backlog, and below the queue-side cell
@@ -1136,49 +1149,115 @@ in prio is 0.58--0.59 at $h=10$ and 0.71 at $h=25$, against 0.78 and
 0.43--0.44. The ablation was registered as a reported
 number, without a verdict rule; its $h=25$ part was added in the amendment.
 
-\textbf{Stalls.} A stall report defined the same way in both transports
+\textbf{Stalls.} \PR\ A stall report defined the same way in both transports
 (a gap in s1's departures while a probe waits in its queue, beyond what
 pacing explains) gives 2\,775\,ms of stall in the FIFO test runs (0.31\% of
 the recorded time) and 569\,ms in the prio runs (0.06\%). Per seed, FIFO
 minus prio is $+221$\,ms with the interval $[-39, +571]$, which includes 0;
-by the registered rule no transport has clearly more stall time. The total
+by the registered rule no transport has clearly more stall time. \EX\ The total
 is not spread evenly: 2\,752 of the 2\,775\,ms are in two FIFO runs, seeds
 101 and 119.
 
 \subsection{Exploratory analyses}
+\label{sec:m4explore}
 
-Nothing in this subsection was pre-registered. It changes no verdict.
+Nothing in this subsection was pre-registered, and it changes no verdict.
+Everything after the first paragraph was run after the test evaluation, on
+the same 10 test seeds (\texttt{analysis/m4/explore\_inhand.py}, commit
+\texttt{621a985}, \texttt{data/m4-explore.json}). Milestone~5 then turned it
+into registered predictions and tested them on fresh seeds
+(Section~\ref{sec:m5}).
 
-\textbf{Without seeds 101 and 119.} FQ's LightGBM at $h=25$ does worst in
+\textbf{Without seeds 101 and 119.} \EX\ FQ's LightGBM at $h=25$ does worst in
 these two seeds (lag-adjusted F1 0.45 and 0.44, in-time share 0.83 and
 0.90). Repeating the comparisons across transports on the other eight seeds
 changes the support of none of them: the lag-adjusted F1 of PQ minus FQ at
 $h=25$ is $+0.25$ to $+0.29$ (intervals inside $[+0.23, +0.31]$), H4 is
 $+0.09$ to $+0.12$, and the ceiling difference at $h=10$ is unchanged.
 
-\textbf{What the ceiling does and does not say.} The scorer counts the
-horizon from a probe's send time. A FIFO probe reads the queue when it
-leaves it, so its reading is not old when it reaches the collector: in
-Fig.~\ref{fig:m4burst} the reported backlog shows 20 at the collector
-1.9\,ms after the onset in FQ and 2.0\,ms after it in PQ. What is late in
-FIFO is the probe, not the reading. A probe sent 20\,ms before the onset is
-still queued at the onset, while the collector already holds equally recent
-readings from probes sent earlier, which the scorer places outside the
-20\,ms window. The ceiling therefore says that no FIFO probe sent in the
-window returns in time; it does not say that the collector knows less about
-the queue. The leads agree: at $h=25$ the median lead after lag is 27\,ms in
-FQ against 22--30\,ms in PQ. The signal that is old in hand is FIFO's
-arrival counter: in the same figure the virtual backlog shows 20 at
-$+28.7$\,ms in FA and at $-3.5$\,ms in PA. A scorer that counts the horizon
-from the time a report is in hand was not registered and has not been run,
-so how much of the gap between FQ and PQ would remain under it is open.
+\begin{table}[t]
+\caption{\EX\ Information age: at each test burst's onset, the age of the
+reading carried by the newest probe in hand, on s1's clock, in ms (10 test
+seeds of Milestone~4). PQ's backlog is written by the last data packet that
+left. \texttt{data/m4-explore.json}.}
+\label{tab:m4age}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{m4_age.tex}
+\end{table}
 
-\textbf{Why H2 and H3 failed.} We have tested no explanation. For FIFO the
-design suggests one, untested: \texttt{arr\_cnt} is read at the probe's
-ingress and then waits in the queue with the probe, so in hand it is older
-than the depth the same probe reads at its egress. That would make the
-arrival-side cell both later and less precise in FIFO, as observed. We have
-no explanation for the higher precision of the arrival-side cell in prio.
+\begin{table*}[t]
+\caption{Milestone~4's 10 test seeds rescored. Registered \PR: the
+registered scorer, whose window is counted from the probe's send time
+(Table~\ref{tab:m4}). In hand \EX: the window is counted from the time the
+report is in hand; ``same thr.'' keeps the registered thresholds and models,
+so only the anchor changes; ``re-chosen'' chooses the thresholds again on the
+training seeds under this scorer, by the registered rule, and fits LightGBM
+on the matching target. Pooled, lower offset bound. The registered design
+froze nothing for the FIFO cells at $h=10$. \texttt{data/m4-test.json},
+\texttt{data/m4-explore.json}.}
+\label{tab:m4inhand}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{m4_inhand.tex}
+\end{table*}
+
+\textbf{The reading is fresh; the probe is late.} \EX\ A FIFO probe reads
+the queue when it leaves it, so its reading is not old when it reaches the
+collector: in Fig.~\ref{fig:m4burst} the reported backlog shows 20 at the
+collector 1.9\,ms after the onset in FQ and 2.0\,ms after it in PQ.
+Table~\ref{tab:m4age} measures this over all test bursts. For each burst and
+cell, it takes the newest probe in hand before the onset and gives the age
+of that probe's reading at the onset. The queue reading in hand is a median
+of 4.1\,ms old in FQ and 5.3\,ms in PQ (lower offset bound). What is late in
+FIFO is the probe, not the reading: a probe sent 20\,ms before the onset is
+still queued at the onset, while the collector already holds equally recent
+readings from probes sent earlier. The registered leads agree: at $h=25$
+the median lead after lag is 27\,ms in FQ against 22--30\,ms in PQ. The one
+signal that is old in hand is FIFO's arrival counter. FA's reading is taken
+when the probe enters the queue, and at the onset it is a median of
+24.9\,ms old, against 4.8\,ms in PA, where the probe does not wait.
+
+\textbf{The ceiling and the H1 precision gap come from the send-time
+anchor.} \EX\ The registered scorer counts an alarm only if an onset falls
+within $h$ samples after its probe was sent. A FIFO probe near $Q$ waits up
+to about 27\,ms before its report can be in hand, and that time comes out of
+its window. At $h=10$ (20\,ms) nothing of the window is left: that is the
+ceiling. At $h=25$ (50\,ms) about 23\,ms are left. An alarm in hand 30\,ms
+before an onset, from a FIFO probe that waited 27\,ms, was sent 57\,ms before
+the onset and counts as false; the same alarm from a probe on the lane
+counts as true. That is the precision gap behind H1. To check this, we
+rescored the test seeds on the \emph{in-hand clock}: an alarm in hand at $T$
+is a true positive if an onset falls in $(T, T+h\times 2\,\text{ms}]$, and a
+burst is predicted if an alarm is in hand in the $h\times 2$\,ms before its
+onset (Table~\ref{tab:m4inhand}). With the registered thresholds and models,
+so that only the anchor changes, FQ's precision at $h=25$ rises from
+0.33--0.35 to 0.65--0.72 and PQ's from 0.69--0.71 to 0.78--0.84. The
+per-seed PQ $-$ FQ difference in F1 falls from $+0.28$--$+0.31$ to $+0.046$
+(EWMA+slope), $+0.047$ (Holt) and $+0.123$ (LightGBM). With the thresholds
+chosen again under the in-hand scorer, and LightGBM fitted on its target,
+it is $+0.036$ $[+0.025, +0.048]$, $+0.043$ $[+0.016, +0.067]$ and $+0.008$
+$[-0.015, +0.030]$. At $h=10$, where the registered design had no FIFO
+predictor, it is $+0.003$ $[-0.018, +0.028]$, $+0.037$ $[+0.010, +0.065]$
+and $-0.002$ $[-0.022, +0.022]$ (lower bound, bootstrap 95\% intervals over
+the 10 seeds). On the in-hand clock the lane adds little to the queue-side
+signal. The arrival-side signal still differs between the transports: for
+LightGBM, FA $-$ FQ is $-0.237$ $[-0.273, -0.198]$ at $h=10$ and $-0.213$
+$[-0.240, -0.189]$ at $h=25$, and PA $-$ PQ is $+0.039$ $[+0.019, +0.057]$
+and $+0.013$ $[-0.000, +0.027]$. The registered ceiling and H1 verdicts stand
+as registered. They answer the question that was registered, which counted
+each probe's window from its send time.
+
+\textbf{Why H2 and H3 failed in FIFO.} \EX\ The design suggested one
+explanation: \texttt{arr\_cnt} is read at the probe's ingress and then waits
+in the queue with the probe, so in hand it is older than the depth the same
+probe reads at its egress. Table~\ref{tab:m4age} measures that age (a median
+of 24.9 against 4.1\,ms). An older reading would make the arrival-side cell
+both later and less precise in FIFO, as observed. Milestone~5 confirmed the
+age gap on fresh seeds (P4, Section~\ref{sec:m5}). We have no explanation
+for the higher precision of the arrival-side cell in prio.
 
 \subsection{Limitations}
 
