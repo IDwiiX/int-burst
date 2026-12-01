@@ -10,6 +10,11 @@
 
 % Placeholder for anything that needs a measured value or a decision.
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+% What kind of number a paragraph or table reports (see the Introduction):
+% pre-registered = the analysis, scoring included, was committed before the
+% data it reports were read; exploratory = decided after the data were seen.
+\DeclareRobustCommand{\PR}{{\normalfont\sffamily\footnotesize[pre-registered]}}
+\DeclareRobustCommand{\EX}{{\normalfont\sffamily\footnotesize[exploratory]}}
 
 \begin{document}
 
@@ -94,6 +99,16 @@ the baselines, with and without the telemetry lag (Section~\ref{sec:m3}).
 Milestone~4 moves the probes to a strict-priority queue and adds an
 arrival-side signal, in a pre-registered 2$\times$2 study
 (Section~\ref{sec:m4}).
+
+\textbf{Two kinds of number.} Every result paragraph and table below is
+tagged \PR\ or \EX. Pre-registered means that the analysis, including how it
+is scored, was committed before the data it reports were read: Milestone~3's
+single evaluation on its test runs (its configuration and metrics were
+frozen first; it registered no hypotheses), Milestone~4's four hypotheses,
+and Milestone~5's predictions. Exploratory means that the analysis was
+decided after the data were seen. It can suggest a hypothesis but cannot
+confirm one. Milestones~1 and~2 measure the testbed and registered nothing,
+so their numbers are exploratory in this sense.
 
 Contributions of these milestones:
 \begin{itemize}
@@ -353,8 +368,9 @@ and is part of the repository.
 \section{Evaluation}
 \label{sec:eval}
 
-All numbers below come from runs on the setup in Section~\ref{sec:impl}.
-We made five recorded runs: 20\,s of probes with no background
+\EX\ All numbers below and in Section~\ref{sec:discussion} come from runs on
+the setup in Section~\ref{sec:impl}; none of them tests a registered
+prediction. We made five recorded runs: 20\,s of probes with no background
 traffic (20\,000 probes), a 10\,s calibration run with fixed 1\,s ON / 1\,s
 OFF bursts (10\,000 probes), the 60\,s main run with bursts (60\,000
 probes), and two 5\,s runs in XDP pass and drop mode (5\,000 probes each).
@@ -564,32 +580,43 @@ EWMA+slope has the higher F1 from $h=5$ on. Precision varies between runs:
 0.34--0.88 at $h=10$. At that horizon, 145 to 146 of the 965 bursts have a
 stall in the 10 samples before onset (first and corrected stall rule), and
 recall on the other bursts is 0.996 with either. Lead is
-counted by send index, so it leaves out the telemetry lag discussed in
-Section~\ref{sec:discussion}.
+counted by send index. Section~\ref{sec:discussion} compares it with the
+lead measured on the switch's clock.
 
 \section{Discussion}
 \label{sec:discussion}
 
-\textbf{Telemetry lag.} A probe reports s1's queue depth when it leaves
+\textbf{Telemetry lag.} \EX\ A probe reports s1's queue depth when it leaves
 that queue, so its report reaches the collector at least one queueing delay
 after the probe was sent. The deeper the queue, the later the report. At
 depth $Q=20$ and $R=750$\,pkt/s, the delay is $20/750$\,s $=26.7$\,ms, or
 13.3 samples. On the 27 training runs, probes that read depth 20 had waited
-a median of 14.1 samples (p10--p90: 10.7--20.4). The lead times in
-Section~\ref{sec:eval} count samples by send index, so they leave this
-delay out. Take EWMA+slope at $h=10$ on the training runs. The first alarm
-before a predicted burst comes a median of 6 samples before the onset probe
-is sent. But the probe that raised the alarm had itself waited a median of
-9.0 samples in the queue. After subtracting that wait, the alarm's report
-is in hand before the onset probe is sent for only 16\% of the 944
-predicted bursts (median $-2.4$ samples). The path after s1 adds more
-delay, so even that is an upper bound. Measured against the time the onset
-is \emph{reported}, the alarms still come first, because the onset probe
-waits longer (a median of 10.6 samples). That is the wrong deadline for an
-action at s1, though: the packets that will meet the burst are already in
-the queue. The lag grows with the very queue being predicted, so it cuts
-usable lead time most when a warning is needed. Lead times measured in
-sample index overstate what a controller could use.
+a median of 14.1 samples (p10--p90: 10.7--20.4). The probes wait, but the
+reading they carry does not age while they wait. A probe reads the depth as
+it leaves the queue, so it carries the depth of that moment, and only the
+path from s1 to the sink lies between the reading and the collector. What
+is late is the probe, not its reading.
+
+\textbf{The deadline, corrected.} \EX\ The first version of this section
+compared each warning with the wrong time. Take EWMA+slope at $h=10$ on the
+training runs. Its first alarm before a predicted burst comes a median of 6
+samples before the onset probe is sent, and the probe that raised it had
+itself waited a median of 9.0 samples. We subtracted that wait, asked
+whether the alarm's report left s1 before the onset probe was \emph{sent},
+found that it did for only 16\% of the 944 predicted bursts (median $-2.4$
+samples), and concluded that the lag consumes the warning. But the onset
+probe's send time is not when the burst starts. The probe reports the burst
+when it leaves the queue, a median of 10.6 samples after it was sent, and
+the queue reached $Q$ between the departure of the probe before it and its
+own. The time that matters for an action at s1 is when the queue reaches $Q$
+there. Measured against that time on the collector's clock, with the clock
+offset bounded from both sides, the same alarms are in hand in time for 91\%
+of the predicted bursts if the queue reached $Q$ as early as it can have
+(the previous probe's departure), and for 94\% if it reached $Q$ at the onset
+probe's departure, with a median lead of 13.8\,ms (lower offset bound;
+Table~\ref{tab:m3deadline}, \texttt{data/m3-deadline.json}). This recheck
+was made after Milestone~4. Lead counted by send index still leaves the lag
+out, but the lag does not cancel the lead.
 
 \section{Milestone 3: Learned Predictors}
 \label{sec:m3}
@@ -658,7 +685,10 @@ probe is sent. We also report precision and recall against a required lead
 of $L$ samples after lag: a burst counts if its lead after lag is at least
 $L$, and an alarm counts if an onset follows within $h$ samples and the
 alarm's own report precedes it by $L$. Path delay after s1 is ignored, so
-these figures are upper bounds.
+these figures are upper bounds. This rule was part of the frozen protocol,
+and the recorded results below use it. Its deadline, the onset probe's send
+time, is the misplaced one of Section~\ref{sec:discussion}; a recheck with
+the corrected deadline follows the recorded results.
 
 \subsection{Results}
 
@@ -667,8 +697,10 @@ these figures are upper bounds.
 configuration frozen on the training runs. PR-AUC: average precision of the
 per-sample target outside bursts; the baselines are single operating points.
 Lead: by send index, over predicted bursts, in samples of 2\,ms. Lead after
-lag and in time: see Section~\ref{sec:m3}. F1 (CV): out-of-fold F1 on the
-27 training runs.}
+lag and in time: see Section~\ref{sec:m3}; they use the recorded deadline,
+the onset probe's send time (Table~\ref{tab:m3deadline} gives the corrected
+one). F1 (CV): out-of-fold F1 on the 27 training runs, which is exploratory.
+All other columns are \PR.}
 \label{tab:m3}
 \centering
 \small
@@ -679,28 +711,29 @@ lag and in time: see Section~\ref{sec:m3}. F1 (CV): out-of-fold F1 on the
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{m3-summary.png}
-\caption{Test runs. Left: event-based F1. Right: share of predicted bursts
-whose alarm report is in hand before the onset probe is sent.}
+\caption{\PR\ Test runs. Left: event-based F1. Right: share of predicted
+bursts whose alarm report is in hand before the onset probe is sent (the
+recorded deadline; Table~\ref{tab:m3deadline} gives the corrected one).}
 \label{fig:m3summary}
 \end{figure}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.92\textwidth]{m3-lead-after-lag.png}
-\caption{Test runs: cumulative distribution of the lead after lag over the
-bursts each predictor predicted. A warning is in time to the right of the
-dashed line.}
+\caption{\PR\ Test runs: cumulative distribution of the lead after lag over
+the bursts each predictor predicted, against the recorded deadline. A
+warning is in time to the right of the dashed line.}
 \label{fig:m3lead}
 \end{figure*}
 
-\textbf{Cross-validation.} On the training runs, LightGBM has the best
+\textbf{Cross-validation.} \EX\ On the training runs, LightGBM has the best
 out-of-fold F1 at every horizon: 0.774, 0.829 and 0.853 at $h=5$, 10 and 25,
 against 0.329, 0.773 and 0.705 for EWMA+slope. The GRU follows (0.741,
 0.813, 0.823), then logistic regression (0.566, 0.671, 0.737). Folds differ:
 at $h=10$, F1 per fold is 0.74--0.89 for LightGBM and 0.68--0.88 for
 EWMA+slope.
 
-\textbf{Test.} Table~\ref{tab:m3} and Fig.~\ref{fig:m3summary} give the
+\textbf{Test.} \PR\ Table~\ref{tab:m3} and Fig.~\ref{fig:m3summary} give the
 single evaluation on the test runs. Every predictor scores lower than in
 cross-validation, the baselines included (EWMA+slope 0.715 against 0.773 at
 $h=10$), and the order is the same. LightGBM reaches F1 0.728, 0.785 and
@@ -711,7 +744,7 @@ against 0.566. The GRU is close behind (0.681, 0.762, 0.791). Logistic
 regression loses the most between cross-validation and test (0.671 to 0.554
 at $h=10$) and is below EWMA+slope at $h=10$.
 
-\textbf{Stall-free bursts.} Removing the bursts with a stall in the $h$
+\textbf{Stall-free bursts.} \PR\ Removing the bursts with a stall in the $h$
 samples before onset, together with the alarms in that window, leaves 352,
 324 and 294 of the 410 bursts. LightGBM's recall at $h=10$ rises from 0.815
 to 0.914 and its F1 from 0.785 to 0.821, so many of the bursts it misses
@@ -719,8 +752,9 @@ follow a stall. EWMA+slope's recall is nearly unchanged (0.971 to 0.988) and
 its F1 falls to 0.683. LightGBM and the GRU stay ahead of the baselines
 at every horizon.
 
-\textbf{After the lag.} The picture reverses (Fig.~\ref{fig:m3summary},
-right, and Fig.~\ref{fig:m3lead}). At $h=5$ no predictor warns in time:
+\textbf{After the lag, by the recorded deadline.} \PR\ The picture
+reverses (Fig.~\ref{fig:m3summary}, right, and Fig.~\ref{fig:m3lead}).
+At $h=5$ no predictor warns in time:
 at most 2\% of predicted bursts, and the median lead after lag is between
 $-4.4$ and $-8.0$ samples. At $h=10$, logistic regression and LightGBM are
 in time for 39\% and 25\% of the bursts they predict, against 15\% for
@@ -737,11 +771,12 @@ threshold baseline is in time for 77\% of the bursts it predicts at
 $h=10$, but with precision 0.09.
 
 \begin{table}[t]
-\caption{Test runs, all bursts: precision, recall and F1 after the telemetry
-lag. An alarm is a true positive only if an onset follows within $h$ samples
-and the alarm's report is in hand before the onset probe is sent. A burst is
-predicted only if its first alarm meets the same condition. This is the
-required lead $L=0$ of Section~\ref{sec:m3}.}
+\caption{\PR\ Test runs, all bursts: precision, recall and F1 after the
+telemetry lag, by the recorded deadline. An alarm is a true positive only if
+an onset follows within $h$ samples and the alarm's report is in hand before
+the onset probe is sent. A burst is predicted only if its first alarm meets
+the same condition. This is the required lead $L=0$ of
+Section~\ref{sec:m3}.}
 \label{tab:m3lag}
 \centering
 \footnotesize
@@ -749,7 +784,7 @@ required lead $L=0$ of Section~\ref{sec:m3}.}
 \input{m3_lag_results.tex}
 \end{table}
 
-\textbf{Lag-adjusted F1.} Table~\ref{tab:m3lag} repeats the scoring of
+\textbf{Lag-adjusted F1.} \PR\ Table~\ref{tab:m3lag} repeats the scoring of
 Table~\ref{tab:m3} with that stricter rule for a true positive. Every F1
 falls sharply: LightGBM's goes from 0.728, 0.785 and 0.821 to 0.000, 0.071
 and 0.238. At $h=5$ no predictor exceeds 0.003. At $h=10$ all are below 0.1;
@@ -759,7 +794,53 @@ lag-adjusted F1, 0.414, ahead of logistic regression (0.356), the GRU
 (0.327) and LightGBM (0.238), and ahead of all three on precision and recall
 as well.
 
-\textbf{Feature importance.} In cross-validation, LightGBM at $h=5$ and 10
+\begin{table*}[t]
+\caption{Milestone~3's in-time share of the predicted bursts and lag-adjusted
+F1, by the recorded deadline \PR\ and by the corrected one \EX. Recorded: the
+alarm's report leaves s1 before the onset probe is sent (path after s1
+ignored). Egress: the alarm's probe reaches the collector before the onset
+probe leaves s1, on the collector's clock, lower offset bound. Strict: before
+the probe ahead of the onset probe leaves s1, the earliest time the queue can
+have reached $Q$. Same alarms, bursts and $h$-windows as the frozen protocol;
+training runs: out-of-fold scores; test runs: the frozen configuration. The
+upper offset bound raises no share by more than 4 points.
+\texttt{data/m3-deadline.json}.}
+\label{tab:m3deadline}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{m3_deadline.tex}
+\end{table*}
+
+\textbf{The deadline corrected.} \EX\ After Milestone~4 we recomputed the
+in-time rule with the deadline of Section~\ref{sec:discussion}
+(\texttt{analysis/ml/deadline\_check.py}, commit \texttt{3a16461}). A warning
+is in time if the probe that raised the alarm reaches the collector before
+the onset probe leaves s1. The offset between s1's clock and the
+collector's is bounded from both sides per run (the bounds are a median of
+1.6\,ms apart on the training runs and 1.5\,ms on the test runs). The alarms,
+bursts and $h$-windows are those of the frozen protocol. On the training runs
+the recheck uses the out-of-fold scores. On the test runs it uses the frozen
+configuration: the models themselves were not saved, so each was fitted
+again exactly as in the single evaluation, with the same configuration and
+data and nothing chosen. The recheck reproduces all 30 recorded in-time
+shares (15 training, 15 test) to within 0.0005.
+
+Table~\ref{tab:m3deadline} gives the result. On the test runs, against the
+onset probe's departure, 84--92\% of the predicted bursts are warned in time
+at $h=5$ (recorded: 0--2\%), 89--96\% at $h=10$ (recorded: 15--77\%) and
+93--95\% at $h=25$ (recorded: 53--99\%). The strict deadline gives 51--85\%,
+85--93\% and 90--94\%. At $h=25$ the corrected share is lower than the
+recorded one for the threshold (94\% against 99\%) and EWMA+slope (95\%
+against 97\%), because the corrected rule counts the path from s1 to the
+collector, which the recorded one left out. The lag-adjusted F1 changes
+most. On the test runs LightGBM reaches 0.666, 0.746 and 0.781 at $h=5$, 10
+and 25, against 0.000, 0.071 and 0.238 by the recorded deadline, and against
+0.266, 0.629 and 0.612 for EWMA+slope. With the corrected deadline, LightGBM
+has the highest lag-adjusted F1 of the five predictors at every horizon, and
+it loses 0.04--0.06 against its F1 by send index (0.728, 0.785, 0.821).
+
+\textbf{Feature importance.} \EX\ In cross-validation, LightGBM at $h=5$ and 10
 relies on two features: the maximum of s1's depth over the last 10 samples
 (67\% and 63\% of the total gain) and the current depth (18\% and 17\%). At
 $h=25$ the EWMA with $\alpha=0.5$ leads (42\%), followed by the slope of
@@ -771,20 +852,25 @@ by less than 0.01.
 
 \subsection{Discussion}
 
-\textbf{The learned models do not beat EWMA+slope on usable lead.}
-They are clearly better by send index. After the lag, logistic regression
-and LightGBM are ahead at $h=10$, where most of their warnings are still
-late, and all three models are clearly behind at $h=25$, where warnings can
-be on time. The reason is the same in both cases: they alarm later. At $h=25$,
-LightGBM's first alarm comes a median of 8 samples before the onset, against
-21 for EWMA+slope. The target treats an alarm one sample before the onset
-like one 25 samples before, and the threshold is chosen for F1. Precision
-is easiest to get just before the onset, when the queue is almost at $Q$, so
-the F1-optimal operating point spends the lead that the lag then takes away.
-The comparison is still fair to the protocol we fixed in advance, but it
-means these models were optimised for a metric that a controller cannot use.
+\textbf{Usable lead: the recorded result and the recheck disagree.} \PR\ By
+the recorded deadline, the learned models do not beat EWMA+slope on usable
+lead. They are clearly better by send index. After the lag, logistic
+regression and LightGBM are ahead at $h=10$, where most of their warnings
+are still late, and all three models are clearly behind at $h=25$, where
+warnings can be on time. They alarm later: at $h=25$, LightGBM's first alarm
+comes a median of 8 samples before the onset probe is sent, against 21 for
+EWMA+slope. We read this as the F1-optimal threshold spending the lead that
+the lag then takes away. \EX\ That reading rested on the misplaced deadline.
+Counted to the time the queue reaches $Q$, LightGBM's later alarms are still
+in hand in time for 92--96\% of the bursts it predicts on the test runs, and
+it has the highest lag-adjusted F1 at every horizon
+(Table~\ref{tab:m3deadline}). The recorded result stands as what the frozen
+protocol gave. The recheck was made after the test runs had been read, so it
+is not a test, and no later milestone registered a prediction about this
+comparison of predictors; Milestone~5 only reports the baselines next to
+LightGBM.
 
-\textbf{Where the signal is.} Almost all of it is in the level and trend of
+\textbf{Where the signal is.} \EX\ Almost all of it is in the level and trend of
 s1's own queue. s2's telemetry adds nothing measurable, which is expected
 with a single bottleneck. The GRU, which sees only raw samples, comes close
 to LightGBM, so the engineered features are not what limits the result.
