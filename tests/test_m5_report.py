@@ -67,6 +67,8 @@ if all(os.path.exists(p) for p in R.INPUTS):
     p5b = [tuple(x) for x in sec['FAe-FQ lower end <= 0 (P5b rule fails)']]
     assert p5b == [(s, h) for s in R.SETTING_ORDER[1:] for h in ('10', '25')
                    if R.lower_at_most(b['result']['settings'][s][h]['contrasts']['FAe-FQ'], 0.0)]
+    for k in ('A PA-FA h=10 primary', 'A PA-PQ h=25 primary', 'B FAe-FA h=25 lead >= 5 ms'):
+        assert k in sec['secondary intervals'], k
     assert nums['m5_superseded_equivalence']['label'] == 'exploratory'
     assert nums['m5_predictions']['label'] == 'pre-registered'
     # Milestone 3: the recorded in-time shares are those the recompute reproduced.

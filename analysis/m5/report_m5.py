@@ -340,7 +340,8 @@ def m5_numbers(a, b):
     fa = [b['result']['settings'][s][h]['contrasts']['FAe-FA'] for s in SETTING_ORDER for h in ('10', '25')]
     sec['FAe-FA mean range, all settings'] = [min(iv['mean'] for iv in fa), max(iv['mean'] for iv in fa)]
     sec['secondary intervals'] = {}
-    for camp, contrast in (('A', 'PQ-FQ'), ('A', 'FA-FQ'), ('A', 'P3'), ('B', 'FAe-FQ'), ('B', 'FAe-FA')):
+    for camp, contrast in (('A', 'PQ-FQ'), ('A', 'FA-FQ'), ('A', 'P3'), ('A', 'PA-FA'), ('A', 'PA-PQ'),
+                           ('B', 'FAe-FQ'), ('B', 'FAe-FA')):
         for s in SETTING_ORDER:
             for h in ('10', '25'):
                 iv = (a if camp == 'A' else b)['result']['settings'][s][h]['contrasts'][contrast]
