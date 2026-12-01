@@ -28,53 +28,39 @@ MA.Kabiri@aui.ma}}
 \maketitle
 
 \begin{abstract}
-Microbursts are queue build-ups that last from microseconds to a few
-milliseconds. They are too short for counters polled every second, but long
-enough to cause loss and latency spikes. Our longer-term goal is to predict
-them from in-band network telemetry (INT) before they happen. This report
-covers four steps: a working telemetry path (Milestone~1), a benchmarked
-testbed with a seeded multi-run dataset (Milestone~2), learned
-predictors evaluated on that dataset (Milestone~3), and a pre-registered
-study of how the warning should travel and what it should sense
-(Milestone~4). A
-host sends UDP probes at a fixed rate. Each P4 switch (BMv2, v1model) appends
-a 16-byte hop record with its dequeue queue depth, queueing delay and egress
-timestamp. At the sink, an XDP program parses the hop stack and pushes one
-record per hop to user space through a BPF ring buffer, where a libbpf
-collector writes a time series. Background traffic with an on/off pattern
-builds queues on a rate-limited bottleneck: iperf3 in Milestone~1, and in
-Milestone~2 a UDP sender with three independent heavy-tailed on/off flows.
-For Milestone~2, each switch is pinned to its own CPU core, a UDP
-forwarding benchmark caps peak load at 70\% of the measured ceiling, and 40
-seeded runs are split into training and test runs. An offline script labels
-bursts, flags switch stalls, and scores two non-learning baselines (a fixed
-threshold and EWMA with slope) at predicting a burst $h$ samples ahead, for
-a range of $h$. On BMv2, the pipeline delivered INT for 99.4–99.9\% 
-of probes with no collector loss and produced a 39-run dataset with 965 training bursts.
-A slope-based baseline reaches F1 0.77 when warning 10 samples (20 ms) ahead but only 0.33 at 5 samples, 
-and its precision falls beyond 10 samples.
-Milestone~3 trains logistic regression, LightGBM and a small GRU on the 27
-training runs, with every choice made by cross-validation grouped by run, and
-scores them once on the 12 test runs (410 bursts). LightGBM reaches F1 0.73,
-0.79 and 0.82 at 5, 10 and 25 samples, against 0.32, 0.72 and 0.66 for the
-slope baseline. The gain does not survive the telemetry lag: a probe reports
-a queue only after waiting in it. At 25 samples the slope baseline's warning
-is in hand before the burst starts for 97\% of the bursts it predicts,
-against 53\% for LightGBM. At 10 samples the learned models reach 16--39\%
-against 15\%, and at 5 samples no predictor exceeds 2\%.
-Milestone~4 crosses two probe transports, the data queue (FIFO) or a
-strict-priority lane, with two signals, the reported queue or a virtual
-backlog rebuilt from an arrival counter, on 27 new seeds recorded in both
-transports. On the 10 test seeds, a FIFO probe sent in the last 20\,ms
-before a burst was in hand before the onset for 1 of 318 bursts; with the
-lane it was for 308 of 313, and EWMA+slope and Holt then warn in time for
-93--96\% of the bursts they predict. Sensing arrivals pays off only on the
-lane: the arrival-side gain in lag-adjusted F1 is 0.08--0.11 larger there
-than in FIFO. Three hypotheses were not supported as registered. At 50\,ms
-the lane raises the lag-adjusted F1 by 0.28--0.31 but not the share of
-warnings in time, which is near 1 in both transports. The arrival-side
-signal does not warn earlier at a lower precision, and LightGBM gains no
-more from it than the baselines do.
+Microbursts are queue build-ups too short for counters polled every second
+but long enough to cause loss. We ask whether in-band network telemetry
+(INT) can predict them, and what it takes for a warning to arrive in time.
+Milestones~1--3 build the pipeline and the predictors. P4 switches (BMv2)
+write each UDP probe's dequeue queue depth and timestamps into it, an XDP sink
+and a libbpf collector turn the probes into a time series, a benchmarked
+testbed yields 39 seeded runs with labelled bursts, and two baselines and
+three learned models predict bursts $h$ samples ahead. Milestone~3 concluded
+that a probe reports the queue only after waiting in it, so the warning
+comes too late. Milestone~4 tested two remedies in a pre-registered
+2$\times$2 study: a strict-priority lane for the probes, and an arrival
+counter as the signal. As registered, a FIFO probe sent in the last 20\,ms
+before a burst was in hand before the onset for 1 of 318 bursts, against
+308 of 313 on the lane. Its exploratory analysis showed that this ``lag''
+came from counting each warning's window from its probe's send time. The
+queue reading a probe takes at egress is a median of 4.1\,ms old at the
+onset; only the arrival counter, read at ingress, is old (24.9\,ms).
+Rechecked against the time the queue crosses the threshold, Milestone~3's
+predictors warn in time for 84--96\% of the bursts they predict
+(exploratory). Milestone~5 tested this account on 40 fresh seeds with six
+pre-registered predictions, scored at the time each report is in hand. All
+six passed. The lane changes the F1 of the queue reading by $-0.006$ and
+$+0.031$ at 20 and 50\,ms, inside the $\pm0.05$ margin. The ingress counter
+is worse ($-0.224$, $-0.150$) and 21.2\,ms older. The counter read at egress
+is not worse than the queue reading ($+0.016$, $+0.055$), and it gains
+$+0.245$ and $+0.213$ over the ingress read (a registered secondary result).
+Two results are fragile: the lane's equivalence holds by 0.001 at 50\,ms,
+and the egress counter's edge over the queue reading disappears in some
+secondary settings. The design rule is to read queue state at egress, to read
+entry-side signals at egress or give them a fast lane, and to score
+telemetry predictions on the switch's clock, not the probe index. We also
+found that BMv2 timestamps and paces packets on the realtime clock, which
+time synchronisation steps on WSL2.
 \end{abstract}
 
 \section{Introduction}
@@ -89,16 +75,27 @@ precedes it.
 Prediction needs data first: a per-hop queue time series sampled densely
 enough to contain the run-up to a burst. INT~\cite{kim2015int,intspec}
 provides such data by having each switch write its local state into the
-packet as it forwards it. This report describes the first four milestones of
-the project. Milestone~1 builds that telemetry path end to end on a software
-P4 switch, validates it, and defines the labelling and scoring that later
-predictors will be compared against. Milestone~2 measures the testbed's
-forwarding capacity and uses it to record a seeded multi-run dataset.
-Milestone~3 trains learned predictors on that dataset and compares them with
-the baselines, with and without the telemetry lag (Section~\ref{sec:m3}).
-Milestone~4 moves the probes to a strict-priority queue and adds an
-arrival-side signal, in a pre-registered 2$\times$2 study
-(Section~\ref{sec:m4}).
+packet as it forwards it. This report describes five milestones.
+Milestones~1--3 build the pipeline and the predictors. Milestone~1 builds
+that telemetry path end to end on a software P4 switch, validates it, and
+defines the labelling and scoring that later predictors are compared
+against. Milestone~2 measures the testbed's forwarding capacity and uses it
+to record a seeded multi-run dataset. Milestone~3 trains learned predictors
+on that dataset and compares them with the baselines, with and without the
+telemetry lag (Section~\ref{sec:m3}).
+
+Milestones~2 and~3 concluded that the lag consumes the warning: a probe that
+waits in the congested queue reports it late. Milestone~4 tested two
+remedies in a pre-registered 2$\times$2 study: a strict-priority lane for
+the probes, and an arrival-side signal (Section~\ref{sec:m4}). Its
+registered results stay exactly as registered. Its exploratory analysis,
+however, showed that the FIFO ``lag'' came from scoring. Each warning's
+window was counted from its probe's send time, yet the queue reading the
+probe carries is taken as it leaves the queue and is fresh when it arrives;
+only a signal read at ingress is old in hand (Section~\ref{sec:m4explore}).
+The same misplaced deadline had produced Milestone~3's lag
+(Section~\ref{sec:discussion}). Milestone~5 tested this corrected account on
+fresh seeds with pre-registered predictions (Section~\ref{sec:m5}).
 
 \textbf{Two kinds of number.} Every result paragraph and table below is
 tagged \PR\ or \EX. Pre-registered means that the analysis, including how it
@@ -126,10 +123,20 @@ Contributions of these milestones:
   into training and test runs (Section~\ref{sec:m2data});
 \item three learned predictors, tuned by cross-validation grouped by run and
   scored once on the test runs, with a lead metric that subtracts the
-  telemetry lag (Section~\ref{sec:m3});
+  telemetry lag, and a recheck of that metric's deadline
+  (Section~\ref{sec:m3});
 \item a pre-registered comparison of FIFO and strict-priority probe
   transport with queue-side and arrival-side signals, scored once on held-out
-  seeds with per-seed bootstrap intervals (Section~\ref{sec:m4}).
+  seeds with per-seed bootstrap intervals (Section~\ref{sec:m4});
+\item an exploratory measure of the age of each signal in hand, and a scorer
+  that counts each warning's window from the time its report is in hand
+  (Section~\ref{sec:m4explore});
+\item a pre-registered test of that account on 40 fresh seeds in two
+  campaigns, with a P4 change that reads the arrival counter at egress
+  (Section~\ref{sec:m5});
+\item the finding that BMv2 timestamps and paces packets on the realtime
+  clock, and a clock gate that keeps that clock still while recording
+  (Section~\ref{sec:clock}).
 \end{itemize}
 
 \section{Related Work}
@@ -1701,13 +1708,9 @@ target such as a Tofino switch.
 
 \section{Future Work}
 \begin{itemize}
-\item \emph{Lag-aware training.} Define the target and choose the alarm
-  threshold by lead after lag, e.g.\ require $L$ samples, instead of F1 by
-  send index.
-\item \emph{A scorer on the collector's clock.} Count the horizon from the
-  time a report is in hand instead of the probe's send time, so that FIFO
-  and the priority lane are compared on what the collector knows
-  (Section~\ref{sec:m4}).
+\item \emph{Lead-aware thresholds.} Choose the alarm threshold for a required
+  lead on the in-hand clock rather than for F1. FA-egress's edge over FQ
+  disappears when a lead of 5\,ms is required (Section~\ref{sec:m5}).
 \item \emph{A lane of realistic size.} Repeat Milestone~4 with probes that
   take a small share of the port, not two thirds.
 \item \emph{In-switch inference.} Move a small predictor (an EWMA rule or
@@ -1719,33 +1722,54 @@ target such as a Tofino switch.
 \end{itemize}
 
 \section{Conclusion}
-We built an INT telemetry path on BMv2 with an XDP sink, measured the
-testbed's capacity, and recorded 39 usable seeded runs with burst labels and
-an event-based scoring method. On the 12 test runs, LightGBM and a small GRU
-predict bursts with a higher F1 than the EWMA+slope baseline at every
-horizon (LightGBM 0.73--0.82 against 0.32--0.72). That advantage is counted
-by send index. Once the telemetry lag is subtracted, no predictor warns in
-time at 5 samples, only the imprecise threshold rule is mostly in time at 10
-samples, and at 25 samples the baseline is in time for 97\% of the bursts it
-predicts against 53--80\% for the learned models. The learned models do not beat the
-baseline on usable lead. The lag, not the predictor, is the main limit in
-this setup.
+We built an INT telemetry path on BMv2 with an XDP sink, recorded seeded
+datasets with labelled bursts, and trained predictors that warn of bursts
+from per-hop queue telemetry. One question ran through the milestones: why
+did the warnings seem to come too late? Milestones~2 and~3 blamed the
+probe's wait in the queue. Milestone~4's pre-registered study, scored the
+same way, found that a FIFO probe sent in the last 20\,ms before a burst was
+in hand in time for 1 of 318 bursts, against 308 of 313 on a priority lane
+\PR. That result and Milestone~4's other verdicts stand as registered, but
+the explanation does not. The probes wait, but the queue reading they carry
+is taken as they leave the queue, and it is a median of 4.1\,ms old at the
+onset \EX. The lateness came from counting each warning's window from the
+probe's send time. On 40 fresh seeds, scored at the time each report is in
+hand, all six predictions of Milestone~5 passed \PR. The lane changes the F1
+of the queue reading by $-0.006$ and $+0.031$, inside $\pm0.05$. A counter
+read at ingress loses 0.224 and 0.150 and is 21.2\,ms older. The same counter
+read at egress is not worse than the queue reading ($+0.016$, $+0.055$), and
+it gains $+0.245$ and $+0.213$ over the ingress read.
 
-Milestone~4 removed it for the probes. In a pre-registered study on held-out
-seeds, a FIFO probe sent in the last 20\,ms before a burst was in hand
-before the onset for 1 of 318 bursts, and a probe on a strict-priority lane
-for 308 of 313. On the lane, EWMA+slope and Holt warn in time for 93--96\%
-of the bursts they predict at that horizon, with a lag-adjusted F1 of
-0.71--0.73. An arrival-side signal, a virtual backlog rebuilt from an
-arrival counter, helps on the lane and hurts in FIFO (H4, supported); the
-gain comes from the rebuilt backlog, not from the arrival rate alone. The
-other hypotheses were not supported as registered: at 50\,ms the lane
-raises the lag-adjusted F1 by 0.28--0.31 but not the in-time share, the
-arrival-side signal does not trade precision for lead, and LightGBM is no
-further ahead of the baselines on it. Two cautions apply. The probes took
-two thirds of the port, and the ceiling counts the horizon from a probe's
-send time: the queue reading that reaches the collector is as recent in
-FIFO as on the lane.
+Three rules follow for prediction from INT at a bottleneck like ours:
+\begin{enumerate}
+\item \emph{Read queue state at egress.} The dequeue depth a probe carries is
+  fresh when it arrives, in FIFO as on a lane, and the lane adds less than
+  the margin to it (P1).
+\item \emph{Read entry-side signals at egress, or give them a fast lane.} A
+  counter read at ingress ages with the probe in the queue (P2, P4). Reading
+  it again at egress, with one more register read in P4, makes it no worse
+  than the queue reading (P5), and better in the primary setting (P5b) \PR.
+  Moving the probe to the lane works
+  as well: on fresh seeds PA beats FA by $+0.244$ and $+0.192$ (a registered
+  secondary result) \PR.
+\item \emph{Score telemetry predictions on the switch's clock, not the probe
+  index.} A window counted in probes from the send time charges the queueing
+  delay to the warning. Counted from when the report is in hand, against the
+  time the queue reaches the threshold on s1's clock, it does not. Rechecked
+  this way, Milestone~3's predictors warn in time for 84--96\% of the bursts
+  they predict \EX. By the recorded deadline, none exceeded 2\% at $h=5$
+  \PR.
+\end{enumerate}
+
+Each rule rests on one testbed. The lane's equivalence at 50\,ms holds by
+0.001, and only in the registered primary setting. FA-egress's edge over the
+queue reading disappears with a stricter deadline, with Holt, or with a
+required lead. The probes took two thirds of the port, so a lane's cost to
+the data is not measured. All runs come from one software switch in one VM,
+whose clock runs about 2\% slow, with one synthetic workload. And BMv2
+timestamps and paces packets on the realtime clock, which time
+synchronisation steps on WSL2. Pausing it while recording is the first thing
+to do on such a host.
 
 \appendices
 \section{Lead-time distributions of Milestone~4}
