@@ -1532,6 +1532,52 @@ lead at $h=25$ ($t$-based lower end $+0.0002$).
 frozen thresholds and models, and the scorer are those of Milestone~4 and
 its exploration.
 
+\subsection{A practical finding: BMv2 keeps time on the realtime clock}
+\label{sec:clock}
+
+\EX\ The investigation behind Amendment~3 found how BMv2 keeps time
+(\texttt{data/m5-prereg.md}, Amendment~3, section~2).
+\begin{itemize}
+\item \emph{Timestamps.} \texttt{simple\_switch} takes the ingress and egress
+  timestamps, the enqueue timestamp and the dequeue delay from the time since
+  start on the C++ \texttt{high\_resolution\_clock} (BMv2 1.15.6-0bf80968,
+  \path{targets/simple_switch/simple_switch.h:78}). In libstdc++ (GCC 13.3),
+  \texttt{high\_resolution\_clock} is \texttt{system\_clock}
+  (\path{bits/chrono.h:1289}), and its \texttt{now()} reads
+  \texttt{CLOCK\_REALTIME}, as the disassembly of the installed library
+  confirms.
+\item \emph{Pacing.} The queues' rate limiter uses the same clock
+  (\path{include/bm/bm_sim/queueing.h}). Each packet may leave at the
+  later of ``now'' and the previous departure plus $1/\text{rate}$.
+\end{itemize}
+A step of the realtime clock therefore shifts every timestamp the switch
+writes against any other clock. By the same code, a forward step makes
+every queued packet due at once, and a backward step holds the queue until
+the clock catches up. The effect on pacing is read from the code and was
+not checked in the data.
+
+On WSL2, \texttt{systemd-timesyncd} runs by default and steps the realtime
+clock. In a 10-minute log with nothing recording, the realtime clock moved
+forward 9 times, by 1.15 to 1.89\,s each and 12.1\,s in total, at intervals
+of 34 to 142\,s. Each step matched a ``Clock change detected'' entry in the
+journal. The raw log was not committed; the amendment records these numbers.
+The clock falls about 2\% behind between NTP replies, so each step is
+large.
+
+For anyone measuring time with BMv2 on such a host: pause time
+synchronisation while recording, and log realtime $-$ monotonic, as
+Milestone~5 did. Otherwise a step corrupts both the timestamps and, by the
+code, the pacing.
+
+No kept Milestone~4 run has a lasting clock step by the 5\,ms rule. The
+journal does not reach back to the earlier recordings. One Milestone~2 run
+may have met a step. In \texttt{ds040}, the clocks of both switches fell
+0.67\,s behind the collector's, and the 331 probes sent in that time were
+lost. A halt of the
+switch would explain the losses but not the clock moving against the
+collector's. A backward step of 0.67\,s would explain both. This is a
+hypothesis; we did not test it.
+
 \section{Limitations}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
@@ -1613,21 +1659,32 @@ switches and the sink. In Milestone~2, pinning keeps our own processes on
 separate cores, but WSL2 cannot reserve those cores, so Windows and other
 VM work can still take them. The late runs in Section~\ref{sec:m2data} and
 the failure of \texttt{ds035} fit such interference, but we have no
-host-side trace to confirm it. The switches can also halt outright: in
-\texttt{ds040} the clocks of both switches fell 0.67\,s behind the
-collector's while the probe sender kept its schedule, and the 331 probes
-sent in that time were lost. The kernel is the WSL2 build (5.15), and
-native XDP was only tested on veth interfaces.
+host-side trace to confirm it. In \texttt{ds040} the clocks of both switches
+fell 0.67\,s behind the collector's while the probe sender kept its
+schedule, and the 331 probes sent in that time were lost. We first read this
+as a halt of the switches. A backward step of the realtime clock fits it
+better, but that has not been tested (Section~\ref{sec:clock}). The kernel
+is the WSL2 build (5.15), and native XDP was only tested on veth interfaces.
 
-\textbf{Clock rate.} BMv2 stamps packets with the VM's realtime clock
-(\texttt{CLOCK\_REALTIME}); the collector and the senders use its monotonic
-clock. In a 10-minute measurement made for Milestone~5 (pre-registration,
-Amendment~3), the two clocks ran at the same rate between steps, and both
-ran about 2\% slow against the time server: time synchronisation stepped the
-realtime clock forward by 12.1\,s in 599\,s, and the host's clock then agreed
-with it within 1\,s. Every rate and delay in this study is therefore in the
-VM's clock, not in true seconds. Whether the VM's clock ran at the same rate
-during the Milestone~4 recordings is not known.
+\textbf{Time sync on WSL2.} \EX\ BMv2 keeps time on the realtime clock,
+which time synchronisation steps on WSL2 (Section~\ref{sec:clock}).
+Milestone~5 paused synchronisation and checked that the clock stood still.
+For Milestones~1--3 we do not know whether a step hit a run; only
+\texttt{ds040} shows a sign of one. In Milestone~4, no kept run has a step
+larger than the 5\,ms rule detects.
+
+\textbf{Clock rate: all rates are in VM time.} \EX\ The VM's clock runs
+about 2\% slow. In a 10-minute measurement made for Milestone~5
+(pre-registration, Amendment~3), BMv2's realtime clock and the monotonic
+clock of the collector and senders ran at the same rate between steps.
+Both ran about 2\% slow against the time server: time synchronisation
+stepped the realtime clock forward by 12.1\,s in 599\,s, and the host's clock
+then agreed with it within 1\,s. Every rate and delay in this report is
+therefore in VM time, not in true seconds. That includes the 750\,pkt/s
+bottleneck, the 500\,Hz probes, the horizons and every lead. With
+synchronisation paused, nothing corrected the clock during Milestone~5's
+recordings. Whether the VM's clock ran at the
+same rate during Milestones~1--4 is not known.
 
 \textbf{Probe resolution.} With 1\,kHz probes (Milestone~1) the series has
 1\,ms resolution, and with 500\,Hz probes (Milestone~2) 2\,ms. Bursts
