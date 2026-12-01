@@ -18,11 +18,10 @@
 
 \begin{document}
 
-\title{Collecting Per-Hop Queue Telemetry for Microburst Prediction\\
-with P4 INT on BMv2 and an XDP Sink}
+\title{Read at Egress: Fresh In-Band Telemetry for Microburst Prediction on BMv2}
 
 \author{\IEEEauthorblockN{Mohamed Ali Kabiri}
-\IEEEauthorblockA{Al Akhawayn University, Computer Network \& AI\\
+\IEEEauthorblockA{Hanyang University (exchange student, Al Akhawayn University)\\
 MA.Kabiri@aui.ma}}
 
 \maketitle
@@ -30,37 +29,27 @@ MA.Kabiri@aui.ma}}
 \begin{abstract}
 Microbursts are queue build-ups too short for counters polled every second
 but long enough to cause loss. We ask whether in-band network telemetry
-(INT) can predict them, and what it takes for a warning to arrive in time.
-Milestones~1--3 build the pipeline and the predictors. P4 switches (BMv2)
-write each UDP probe's dequeue queue depth and timestamps into it, an XDP sink
-and a libbpf collector turn the probes into a time series, a benchmarked
-testbed yields 39 seeded runs with labelled bursts, and two baselines and
-three learned models predict bursts $h$ samples ahead. Milestone~3 concluded
-that a probe reports the queue only after waiting in it, so the warning
-comes too late. Milestone~4 tested two remedies in a pre-registered
-2$\times$2 study: a strict-priority lane for the probes, and an arrival
-counter as the signal. As registered, a FIFO probe sent in the last 20\,ms
-before a burst was in hand before the onset for 1 of 318 bursts, against
-308 of 313 on the lane. Its exploratory analysis showed that this ``lag''
-came from counting each warning's window from its probe's send time. The
-queue reading a probe takes at egress is a median of 4.1\,ms old at the
-onset; only the arrival counter, read at ingress, is old (24.9\,ms).
-Rechecked against the time the queue crosses the threshold, Milestone~3's
-predictors warn in time for 84--96\% of the bursts they predict
-(exploratory). Milestone~5 tested this account on 40 fresh seeds with six
-pre-registered predictions, scored at the time each report is in hand. All
-six passed. The lane changes the F1 of the queue reading by $-0.006$ and
-$+0.031$ at 20 and 50\,ms, inside the $\pm0.05$ margin. The ingress counter
-is worse ($-0.224$, $-0.150$) and 21.2\,ms older. The counter read at egress
-is not worse than the queue reading ($+0.016$, $+0.055$), and it gains
-$+0.245$ and $+0.213$ over the ingress read (a registered secondary result).
-Two results are fragile: the lane's equivalence holds by 0.001 at 50\,ms,
-and the egress counter's edge over the queue reading disappears in some
-secondary settings. The design rule is to read queue state at egress, to read
-entry-side signals at egress or give them a fast lane, and to score
-telemetry predictions on the switch's clock, not the probe index. We also
-found that BMv2 timestamps and paces packets on the realtime clock, which
-time synchronisation steps on WSL2.
+(INT) can predict them in time. P4 switches (BMv2) write each probe's
+dequeue queue depth into the packet, an XDP sink and a libbpf collector turn
+the probes into a time series, and a benchmarked testbed yields 39 seeded
+runs with labelled bursts, on which two baselines and three learned models
+predict bursts. Our first evaluation concluded that a probe waiting in the
+congested queue reports it too late. A pre-registered 2$\times$2 study of
+probe transport (FIFO or a strict-priority lane) and signal (queue depth or
+an arrival counter), and its exploratory analysis, traced that lateness to
+the scoring: each warning's window was counted from its probe's send time.
+A probe waits, but the depth it reads as it leaves the queue is a median of
+4.1\,ms old when a burst starts; only signals read at ingress go stale
+(24.9\,ms). We tested this account on 40 fresh seeds with six
+pre-registered predictions, and all six held. The lane changes the queue
+reading's F1 by $-0.006$ and $+0.031$ at 20 and 50\,ms, inside a $\pm0.05$
+margin that the second meets by only 0.001. An arrival counter read at
+ingress loses 0.15--0.22 F1; read at egress, it is no worse than the queue
+reading and gains 0.21--0.25 over the ingress read. The design rule: read
+queue state at egress, read entry-side signals at egress or give them a fast
+lane, and score telemetry predictions on the switch's clock, not the probe
+index. We also found that BMv2 timestamps and paces packets on the realtime
+clock, which time synchronisation steps on WSL2.
 \end{abstract}
 
 \section{Introduction}
