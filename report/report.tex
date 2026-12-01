@@ -1303,6 +1303,235 @@ synthetic workload, as in Milestones~2 and~3.
 decided after the cross-validation on the training seeds and before the
 test. It was not in the original registration.
 
+\section{Milestone 5: The In-Hand Clock on Fresh Seeds}
+\label{sec:m5}
+
+\subsection{Design}
+
+\textbf{What is tested.} Milestone~4's exploration (Section~\ref{sec:m4explore})
+was run on seeds that its registered test had already used, so it can only
+suggest. Milestone~5 wrote its readings down as predictions before any fresh
+seed was recorded (\texttt{data/m5-prereg.md}, 2026-11-16, with three dated
+amendments) and tested them on seeds that no analysis had seen. The scorer
+is the in-hand clock. The primary predictor is LightGBM fitted on the
+in-hand target with Milestone~3's settings; EWMA+slope and Holt are
+secondary. Thresholds and models were frozen on all 27 kept seeds of
+Milestone~4 (5-fold cross-validation grouped by seed), and the models were
+stored with their SHA-256 and loaded, not fitted again. The scoring script
+fits and chooses nothing. It refuses to score if a frozen file has changed,
+a needed seed is missing, a reserve seed was recorded without being needed,
+or a run was recorded by the wrong program. Each prediction is judged on
+per-seed paired differences of F1 with two 95\% intervals, a percentile
+bootstrap (10\,000 resamples of the seeds) and a $t$-based one, and holds
+only if both satisfy it. Unless stated otherwise, it is judged at the lower
+offset bound and must hold at both $h=10$ and $h=25$. As finally worded:
+\begin{itemize}
+\item \emph{P1}: PQ $-$ FQ lies inside $[-0.05, +0.05]$. With the reading
+  taken at egress, the lane adds nothing beyond the margin to the
+  queue-side signal.
+\item \emph{P2}: FA $-$ FQ lies entirely below 0. An arrival counter read
+  at ingress is worse in FIFO.
+\item \emph{P3}: (FQ $-$ FA) $-$ (PA $-$ PQ) lies entirely above 0. The
+  arrival-side cell loses more against the queue-side cell in FIFO than it
+  gains on the lane.
+\item \emph{P4}: per seed, the median age of FA's reading at the onsets
+  minus that of FQ's lies entirely above 10\,ms.
+\item \emph{P5}: FA-egress $-$ FQ has its lower end above $-0.05$, at both
+  offset bounds. FA-egress is the arrival-side cell in FIFO with the
+  counter read at the probe's egress, so it is not worse than FQ by more
+  than the margin.
+\item \emph{P5b} (secondary): the same with the lower end above 0, so
+  FA-egress is better than FQ.
+\end{itemize}
+The margin of $\pm0.05$ F1 is one sixth of the $+0.28$ to $+0.31$ that the
+registered Milestone~4 scorer gave the lane, so a gap of that size cannot
+pass.
+
+\textbf{Why two campaigns.} FA-egress needs the arrival counter at the
+probe's egress, which the Milestone~4 program does not read. A patch
+(\texttt{p4/arr\_at\_egress.patch}) reads the counter once more in egress and
+writes the difference into the 16 spare bits of the hop record, so the
+record keeps its size. So that this change cannot affect P1--P4,
+Amendment~1 split the fresh data in two:
+\begin{itemize}
+\item \emph{Campaign A} (P1--P4): seeds 201--220 (reserves 221--230),
+  recorded with the unchanged Milestone~4 program.
+\item \emph{Campaign B} (P5, P5b): seeds 231--250 (reserves 251--260),
+  recorded with the patched program.
+\end{itemize}
+Before scoring, the data show which program recorded each run: the spare
+field is 0 throughout under the unchanged one. Both campaigns use
+Milestone~4's traffic, testbed settings and procedure, both transports per
+seed, and the same two exclusion rules: \texttt{check\_csv}, and a lasting
+step of more than 5\,ms of s1's clock against the collector's, because the
+scorer assumes one offset per run. An excluded seed is replaced by the next
+reserve seed. FA-egress was frozen on the 27 existing seeds, with the
+counter at each probe's egress interpolated from the readings of the probes
+around it. Seed 200, recorded with the patched program and never scored,
+checks this interpolation against the counter the program reads. Its pass
+rule, fixed in advance, is within 1 packet for at least 95\% of the FIFO
+run's probes and within 2 packets for at least 99\%. Seed 200 is also put
+through Milestone~4's calibration checks. The recording order was seed 200,
+then Campaign~B, then Campaign~A.
+
+\subsection{Amendments}
+
+\textbf{Amendment 1 (2026-11-17), before any run:} the two campaigns, the
+patch, the FA-egress freeze and the scoring script, as above.
+
+\textbf{Amendment 2 (2026-11-30), before any run: P5's wording.} P5 was
+first registered as equivalence: FA-egress $-$ FQ inside $[-0.05, +0.05]$ at
+the lower bound. A rehearsal of the scoring script on the 27 seeds the
+thresholds were chosen on, which tests the script and not the prediction,
+gave $+0.036$ $[+0.025, +0.046]$ (bootstrap) and $[+0.025, +0.047]$ ($t$) at
+$h=10$, and $+0.042$ $[+0.032, +0.051]$ and $[+0.031, +0.052]$ at $h=25$
+(\texttt{data/m5-prereg.md}, Amendment~2, section~7). Under the equivalence
+wording, P5 would hold at $h=10$ and be ``not resolved'' at $h=25$, and so
+fail, because FA-egress was \emph{better} than FQ. Before seed 200 or any
+fresh run existed, P5 was restated as non-inferiority with the upper offset
+bound added as a second requirement, and P5b was added as a secondary
+prediction; the rehearsal had suggested both. The equivalence result above
+is superseded. \EX\ Applied to Campaign~B, the superseded rule would have
+given the same: it holds at $h=10$, and at $h=25$ the intervals
+$[+0.043, +0.066]$ and $[+0.042, +0.067]$ cross $+0.05$, so it is not
+resolved. As first worded, P5 would have failed on the fresh seeds.
+Amendment~2 also fixed the recording order and added the kernel, BMv2, p4c
+and bpftool versions to every run record. Every Milestone~5 run records the
+same versions: kernel 5.15.167.4, BMv2 1.15.6-0bf80968, p4c 1.2.5.17,
+bpftool 7.4.0.
+
+\textbf{Amendment 3 (2026-11-30), after the first attempt at seed 200: the
+clock.} The first recording of seed 200 failed one calibration check:
+\emph{onsets}. None of its 34 FIFO onsets matched a prio onset within
+20\,ms (limit 85\%), and in both runs the two bounds on the clock offset
+crossed, by $-2367$\,ms (FIFO) and $-1365$\,ms (prio). As Amendment~1
+requires, Campaign~B was not recorded. The cause was that s1's clock stepped
+forward against the collector's: once in the prio run ($+1366.7$\,ms) and
+twice in the FIFO run ($+1186.6$ and $+1182.6$\,ms). BMv2 stamps packets with
+the realtime clock, which the time-sync daemon stepped forward whenever an
+NTP reply arrived, while the collector and the senders use the monotonic
+clock. The fix changed no scoring rule. Both time syncs (\texttt{systemd-timesyncd}
+and the Hyper-V implicit sync) were paused from before the next recording
+until after the last Milestone~5 run. A clock gate before every
+campaign sampled realtime $-$ monotonic once per second for 10 minutes and
+allowed recording only if no change between samples exceeded 1\,ms. Every
+run logged the same difference throughout. Seed 200 was then recorded again
+under a new prefix; the failed attempt stays in the repository and is never
+scored. \PR\ The second attempt passed all six calibration checks: 32 of 34
+onsets matched (94\%), and the offset bounds were 1.85 and 1.92\,ms apart.
+It also passed the egress-counter check: in the FIFO run, 99.74\% of the
+probes were within 1 packet and 99.83\% within 2. \EX\ All three gates
+passed, with a largest change between samples of 0.003, 0.003 and
+0.113\,ms. None of the 82 runs recorded after the fix logged a change over
+1\,ms; the largest was 0.035\,ms.
+
+\subsection{Results}
+
+\begin{table*}[t]
+\caption{\PR\ Milestone~5's predictions on fresh seeds: LightGBM on the
+in-hand clock; mean of the per-seed paired differences of F1 (P4: of median
+information age, ms) over the 20 kept seeds of the campaign, with both 95\%
+intervals. A prediction holds in an entry only if both intervals satisfy
+its rule, and passes only if it holds in every entry. Campaign~A: seeds
+201--220; Campaign~B: seeds 231--250; no seed excluded, no reserve recorded.
+\texttt{data/m5-result.json}, \texttt{data/m5b-result.json}.}
+\label{tab:m5}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\input{m5_predictions.tex}
+\end{table*}
+
+\begin{table*}[t]
+\caption{\PR\ Milestone~5's secondary analyses (registered as reported, no
+verdict): each changes one thing against the primary setting. Mean of the
+per-seed differences of F1, with the envelope of the bootstrap and $t$-based
+95\% intervals. $^\dagger$: here the rule that the primary setting judges
+would not hold (PQ $-$ FQ outside $\pm0.05$; FA-egress $-$ FQ not above 0,
+the P5b rule; FA $-$ FQ never fails P2's rule); applying the rules to these
+settings was not registered \EX. FA-egress $-$ FA has no rule.
+\texttt{data/m5-result.json}, \texttt{data/m5b-result.json}.}
+\label{tab:m5sec}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{m5_secondary.tex}
+\end{table*}
+
+\textbf{Data.} \PR\ All 20 fresh seeds of each campaign passed both
+exclusion rules, so no reserve seed was recorded. Both campaigns were
+recorded on 2026-12-01, Campaign~B first.
+
+\textbf{Every prediction passes.} \PR\ Table~\ref{tab:m5} gives each
+prediction with both intervals.
+\begin{itemize}
+\item \emph{P1}: PQ $-$ FQ is $-0.006$ at $h=10$ and $+0.031$ at $h=25$,
+  both inside the margin.
+\item \emph{P2}: FA $-$ FQ is $-0.224$ and $-0.150$.
+\item \emph{P3}: $+0.198$ and $+0.139$.
+\item \emph{P4}: FA's reading is a median of 25.0\,ms old at the onsets and
+  FQ's 4.0\,ms, a per-seed difference of $+21.23$\,ms $[+20.97, +21.49]$
+  (envelope of both intervals).
+\item \emph{P5 and P5b}: FA-egress $-$ FQ is $+0.016$ and $+0.055$ at the
+  lower bound, and $+0.020$ and $+0.049$ at the upper bound. Every
+  interval lies above 0.
+\end{itemize}
+Pooled over the seeds, LightGBM's F1 in Campaign~A is 0.877 and 0.858 in
+FQ, 0.870 and 0.888 in PQ, and 0.649 and 0.705 in FA ($h=10$ and 25). In
+Campaign~B it is 0.885 and 0.872 in FQ, 0.901 and 0.927 in FA-egress, and
+0.657 and 0.717 in FA.
+
+\textbf{Reading the counter at egress.} \PR\ On the same FIFO runs,
+FA-egress $-$ FA is $+0.245$ $[+0.230, +0.261]$ at $h=10$ and $+0.213$
+$[+0.192, +0.235]$ at $h=25$ (secondary, no verdict; envelopes of both
+intervals). It is positive in every secondary setting, from $+0.051$ to
+$+0.471$, with every interval above 0 (Table~\ref{tab:m5sec}). Read at
+egress, the counter is as fresh as the queue reading: FA-egress's
+information age equals FQ's (median 4.1\,ms), against 25.0\,ms for FA.
+
+\textbf{Stalls.} \PR\ The stall report gives 337\,ms of stall in Campaign~A's
+FIFO runs and 203\,ms in its prio runs (0.019\% and 0.011\% of the recorded
+time), and 435 and 544\,ms in Campaign~B (0.024\% and 0.030\%).
+
+\subsection{Caveats}
+
+\textbf{P1 is narrow at $h=25$, and its interval lies above 0.} \PR\ The
+$t$-based interval at $h=25$ is $[+0.012, +0.049]$, inside the margin by
+0.001, and the bootstrap's is $[+0.014, +0.048]$. Both lie entirely above 0.
+At 50\,ms the lane does improve the queue-side F1 on fresh seeds, by about
+0.03, an amount that the registered margin counts as equivalent.
+
+\textbf{P5b is not robust in the secondary settings.} \EX\ In 5 of the 12
+secondary entries of Table~\ref{tab:m5sec}, an interval of FA-egress $-$ FQ
+reaches 0 or below: the strict deadline at $h=10$, Holt at $h=25$, a lead of
+at least 2\,ms at $h=10$, and a lead of at least 5\,ms at both horizons. With
+a required lead of 5\,ms at $h=10$, FA-egress is worse than FQ: $-0.017$
+$[-0.026, -0.009]$. In the in-sample rehearsal, every secondary lower end had
+been above 0 (\texttt{data/m5-prereg.md}, Amendment~2, section~7). P5's
+non-inferiority holds in every secondary entry, where the lowest lower end
+is $-0.026$. FA-egress is not worse than FQ, but that it is better rests on
+the primary setting only.
+
+\textbf{PQ $-$ FQ leaves the margin in some secondary settings.} \EX\ In 5
+of the 12 secondary entries, an interval of PQ $-$ FQ leaves $\pm0.05$:
+\begin{itemize}
+\item strict deadline: $-0.033$ $[-0.054, -0.011]$ at $h=10$ and $+0.033$
+  $[+0.010, +0.056]$ at $h=25$;
+\item Holt at $h=10$: $+0.041$ $[+0.024, +0.058]$;
+\item lead of at least 2\,ms at $h=10$: $-0.034$ $[-0.053, -0.014]$;
+\item lead of at least 5\,ms at $h=25$: $+0.065$ $[+0.040, +0.090]$.
+\end{itemize}
+The departures go both ways. FIFO is ahead with a stricter deadline or a
+required lead at $h=10$, and the lane is ahead with Holt, at $h=25$ with the
+strict deadline, and with the 5\,ms lead. P1's equivalence holds for the
+registered primary setting only. FA $-$ FQ stays below 0 in every
+secondary entry, and P3's contrast stays above 0, narrowly so for a 5\,ms
+lead at $h=25$ ($t$-based lower end $+0.0002$).
+
+\textbf{What is fresh.} The seeds are new. The testbed, the workload, the
+frozen thresholds and models, and the scorer are those of Milestone~4 and
+its exploration.
+
 \section{Limitations}
 \textbf{BMv2 is not a hardware switch.} Its queues, scheduling and
 timestamps come from a user-space process. Queueing delay and
