@@ -1,0 +1,28 @@
+% Milestone 3, data/m3-deadline.json. "recorded": the in-time share and lag-adjusted F1 of the
+% frozen protocol (pre-registered: committed before the test runs were read). "strict" and
+% "egress": the corrected deadline, lower offset bound (exploratory recompute).
+\begin{tabular}{@{}lrcccccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{Training runs: in time} & \multicolumn{3}{c}{Test runs: in time} & \multicolumn{2}{c}{Test runs: lag-adj.\ F1} \\
+\cmidrule(lr){3-5} \cmidrule(lr){6-8} \cmidrule(lr){9-10}
+Predictor & $h$ & recorded & strict & egress & recorded & strict & egress & recorded & egress \\
+\midrule
+threshold & 5 & 2\% & 90\% & 92\% & 2\% & 85\% & 88\% & 0.000 & 0.073 \\
+EWMA+slope & 5 & 1\% & 59\% & 89\% & 0\% & 51\% & 84\% & 0.000 & 0.266 \\
+logistic & 5 & 1\% & 83\% & 91\% & 2\% & 77\% & 85\% & 0.002 & 0.343 \\
+LightGBM & 5 & 0\% & 86\% & 96\% & 0\% & 85\% & 92\% & 0.000 & 0.666 \\
+GRU & 5 & 0\% & 80\% & 94\% & 1\% & 80\% & 90\% & 0.003 & 0.600 \\
+\midrule
+threshold & 10 & 77\% & 93\% & 94\% & 77\% & 89\% & 92\% & 0.034 & 0.146 \\
+EWMA+slope & 10 & 16\% & 91\% & 94\% & 15\% & 87\% & 89\% & 0.051 & 0.629 \\
+logistic & 10 & 40\% & 90\% & 94\% & 39\% & 85\% & 89\% & 0.093 & 0.469 \\
+LightGBM & 10 & 27\% & 93\% & 96\% & 25\% & 93\% & 96\% & 0.071 & 0.746 \\
+GRU & 10 & 10\% & 89\% & 95\% & 16\% & 86\% & 91\% & 0.063 & 0.688 \\
+\midrule
+threshold & 25 & 99\% & 94\% & 95\% & 99\% & 94\% & 94\% & 0.191 & 0.282 \\
+EWMA+slope & 25 & 97\% & 94\% & 95\% & 97\% & 93\% & 95\% & 0.414 & 0.612 \\
+logistic & 25 & 80\% & 92\% & 94\% & 80\% & 90\% & 93\% & 0.356 & 0.598 \\
+LightGBM & 25 & 58\% & 95\% & 97\% & 53\% & 93\% & 95\% & 0.238 & 0.781 \\
+GRU & 25 & 66\% & 94\% & 96\% & 69\% & 92\% & 94\% & 0.327 & 0.732 \\
+\bottomrule
+\end{tabular}
