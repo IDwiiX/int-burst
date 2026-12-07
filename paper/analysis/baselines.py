@@ -17,7 +17,9 @@
 #            same Campaign B FIFO runs. (Milestone 4's seeds carry an
 #            interpolated egress counter, as in the FA-egress freeze.)
 # Reference: FQ LightGBM (frozen) on the same runs, from the registered result
-# files; per-seed differences of F1 against it, both intervals.
+# files; per-seed differences of F1 against it, both intervals. Also: pooled F1
+# with a required lead of 2 and 5 ms, and the fluid model's egress - ingress
+# difference on the same runs.
 import os
 import sys
 
@@ -74,13 +76,24 @@ def choose(views, fn, h, folds):
     return t_all, {b: C.lag_f1(oof[b]) for b in C.BOUNDS}
 
 
+def pooled_f1(cs, lead):
+    """Pooled F1 counting only warnings with at least this lead (ms)."""
+    a, n = sum(c['alarms'] for c in cs), sum(c['bursts'] for c in cs)
+    p = sum(c['alarms_in_time'][lead] for c in cs) / a if a else None
+    r = sum(c['bursts_in_time'][lead] for c in cs) / n if n else None
+    return None if p is None or r is None else (0.0 if p + r == 0 else 2 * p * r / (p + r))
+
+
 def scored(views, alarms, h):
+    """Pooled metrics and per-seed F1 per bound; also F1 with a required lead
+    of 2 and 5 ms (the registered secondary settings)."""
     out = {}
     for b in C.BOUNDS:
-        cs = [C.score(v, al, h, b) for v, al in zip(views, alarms)]
+        cs = [C.score(v, al, h, b, required=S.LEADS) for v, al in zip(views, alarms)]
         r = C.report(cs)
         out[b] = {'precision': r['lag_precision'], 'recall': r['lag_recall'], 'f1': r['lag_f1'],
                   'alarms': r['alarms'], 'episodes_per_min': r['episodes_per_min'],
+                  'f1_lead': {str(L): pooled_f1(cs, L) for L in S.LEADS if L},
                   'f1_per_seed': {str(v['seed']): S.f1_at(c) for v, c in zip(views, cs)}}
     return out
 
@@ -134,7 +147,7 @@ def main():
             'delay_ms': {b: dict(K.X.quantiles(d), p10=float(np.percentile(d, 10)), found=len(d), bursts=bursts)
                          for b, d in delays.items()}}
         K.log('reactive h=%d: F1 %.3f, delay median %.1f ms' % (h, row['lo']['f1'], np.median(delays['lo'])))
-        # Fluid model, Campaign B.
+        # Fluid model, Campaign B; then egress - ingress on the same runs.
         for name, (vk, rk) in FLUID.items():
             fc4 = [fluid_forecast(v['sig'][vk], v['sig'][rk], h) for v in m4]
             fn = lambda i, t, fc4=fc4: (fc4[i][0] >= CV.LEVELS[t]) & fc4[i][1]
@@ -144,6 +157,11 @@ def main():
             out['baselines']['%s, h=%d' % (name, h)] = {'campaign': 'B', 'level': CV.LEVELS[t], 'cv_f1': cv_f1,
                                                        'm5': row, 'vs_FQ_lgbm': versus(row, ref('B', h))}
             K.log('%s h=%d: level %d, F1 %.3f' % (name, h, CV.LEVELS[t], row['lo']['f1']))
+        fl = [out['baselines']['%s, h=%d' % (name, h)]['m5'] for name in FLUID]
+        out['baselines']['fluid, egress - ingress counter, h=%d' % h] = {
+            'campaign': 'B', 'paired': {b: {k: v for k, v in S.intervals(E.minus(fl[1][b]['f1_per_seed'],
+                                                                                 fl[0][b]['f1_per_seed'])).items()
+                                            if k in ('n', 'mean', 'boot', 't')} for b in C.BOUNDS}}
     K.write_result('baselines', out)
 
 
