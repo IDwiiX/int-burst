@@ -71,11 +71,14 @@ def main():
         log_line = ', '.join('%s %s' % (m, p['by_margin'][str(m)]['verdict']) for m in MARGINS)
         K.log('%s: %s; holds from margin %.4f' % (name, log_line, p['critical_margin']))
     # Secondary settings: each changes one thing against the primary one.
-    for name, (camp, contrast, kind, _) in JUDGED.items():
+    # The upper bound is not secondary for P5: it is judged there.
+    for name, (camp, contrast, kind, bounds) in JUDGED.items():
         if name == 'P5 as first worded':
             continue
         sec = {}
         for st in SECONDARY:
+            if st == K.S.BOUND_SETTING['hi'] and 'hi' in bounds:
+                continue
             for h in ('10', '25'):
                 iv = res[camp]['result']['settings'][st][h]['contrasts'][contrast]
                 sec['%s, h=%s' % (st, h)] = dict(strip(iv), critical_margin=critical_margin(iv, kind),
