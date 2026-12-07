@@ -115,4 +115,56 @@ Score warnings on the clock on which their reports are in hand, never from the
 probe's send time. A priority lane for probes buys little with dense sampling;
 it pays off for sparse probes and for signals read at ingress.
 
+% ---------------------------------------------------------------------------
+\section{Background and Related Work}
+
+\begin{table*}[t]
+\caption{Positioning: what each line of work reads, and what it is for.}
+\label{tab:related}
+\footnotesize
+\begin{tabular}{@{}p{0.27\textwidth}p{0.40\textwidth}p{0.29\textwidth}@{}}
+\toprule
+Work & Reads & Used for \\
+\midrule
+INT-MD vs.\ INT-XD~\cite{int21} & per-hop metadata, embedded in the packet or exported per node (``postcards'') & carrying telemetry \\
+HPCC~\cite{li2019hpcc} & INT load information carried in data packets & congestion control \\
+PINT~\cite{basat2020pint} & probabilistic per-packet INT & low-overhead telemetry \\
+InfoSen-INT~\cite{xu2024infosen} & INT added by each switch according to its information content & overhead against accuracy \\
+NTP-INT~\cite{zhang2025ntpint} & INT on switches predicted to be loaded & probe path planning \\
+HINT~\cite{sacco2023hint} & INT delivered to end hosts & learned congestion control \\
+ConQuest~\cite{chen2019conquest}, BurstRadar~\cite{joshi2018burstradar} & queue state inside the switch & culprits of a build-up \\
+QALL~\cite{liu2024qall} & local queue occupancy and its trend & load balancing \\
+Planck~\cite{rasley2014planck} & mirrored packets, millisecond scale & monitoring, rerouting \\
+Age of Information~\cite{kaul2012aoi,yates2021aoi} & age of the newest status update & update scheduling \\
+\midrule
+This work & queue depth and arrival counter, read at ingress or at egress & warning ahead of a build-up, scored on the age of the reading in hand \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{INT and its modes.} The INT specification~\cite{int21} lets a node
+embed per-hop metadata in a packet (INT-MD) or export it per node to a
+collector, a mode also known as ``postcards'' (INT-XD). We use embedded
+metadata in dedicated probes, read by an XDP~\cite{hoiland2018xdp} sink. Much
+INT work trades overhead against information: PINT~\cite{basat2020pint}
+bounds per-packet overhead probabilistically, InfoSen-INT~\cite{xu2024infosen}
+lets each switch decide what is worth adding, and NTP-INT~\cite{zhang2025ntpint}
+predicts which switches will be loaded and probes those. HPCC~\cite{li2019hpcc}
+and HINT~\cite{sacco2023hint} feed INT to congestion control. These works
+decide \emph{what} to read and \emph{how often}; we ask \emph{where on the
+switch} a signal is read and how old it is when a decision can use it.
+
+\textbf{Queue build-ups.} In data centers, microbursts last tens to hundreds
+of microseconds~\cite{zhang2017microbursts}. Inside the switch, they are
+measured by ConQuest~\cite{chen2019conquest} and by
+BurstRadar~\cite{joshi2018burstradar}, and QALL~\cite{liu2024qall} balances
+load locally on queue occupancy and its trend. Planck~\cite{rasley2014planck} showed that sampling at millisecond
+scale changes what monitoring can react to. We work at the collector, one
+network hop away, which is where the age of a reading appears.
+
+\textbf{Freshness.} Age of Information~\cite{kaul2012aoi,yates2021aoi}
+measures how old the newest update at a monitor is. Our in-hand age is the age
+of the newest probe reading at the moment a build-up starts, and the read
+point adds to it or not.
+
 \end{document}
