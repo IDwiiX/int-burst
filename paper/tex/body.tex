@@ -167,4 +167,42 @@ measures how old the newest update at a monitor is. Our in-hand age is the age
 of the newest probe reading at the moment a build-up starts, and the read
 point adds to it or not.
 
+% ---------------------------------------------------------------------------
+\section{Testbed and Signals}
+\label{sec:testbed}
+
+\textbf{Topology and rates.} A dumbbell in Mininet~\cite{lantz2010mininet}
+with two BMv2~\cite{bmv2} switches running a P4~\cite{bosshart2014p4} program,
+on one laptop under WSL2. Switch s1's port toward s2 is paced at
+\nv{tb-shaperate}\,pkt/s with a depth of \nv{tb-depth} packets. Probes cross it
+at \nv{tb-proberate}\,pkt/s (period $\Delta = 2$\,ms), \nv{tb-share} of the
+port, next to \nv{tb-bgflows} UDP background flows of
+\nv{tb-bgratemin}--\nv{tb-bgratemax}\,pkt/s with log-normal on-times (median
+\nv{tb-onmedian}\,s) and exponential off-times (mean \nv{tb-offmean}\,s), seeded
+per run; each run lasts \nv{tb-durations}\,s. In the \emph{FIFO} transport,
+probes share the one queue. In the \emph{prio} transport, they take a
+strict-priority queue, and the data queue is paced at \nv{tb-data}\,pkt/s, the
+share the probes leave it, so its backlog follows the same path.
+
+\textbf{Scale.} A build-up is a backlog of at least $Q=20$ packets for at
+least 10\,ms, gaps under 100\,ms merged. At \nv{tb-shaperate}\,pkt/s a packet
+takes \nv{tb-pkt-ms}\,ms and $Q$ packets drain in \nv{tb-qmu}\,ms
+(\nv{tb-qmu-prio}\,ms at \nv{tb-data}\,pkt/s in prio). These are millisecond-scale
+build-ups, two to three orders of magnitude slower than data-center
+microbursts~\cite{zhang2017microbursts}; we state times in milliseconds and in
+packets so that the reader can rescale them.
+
+\textbf{Signals.} Each probe's 32-byte hop record carries its own dequeue depth
+and wait, its ingress and egress timestamps, a counter of data packets that
+entered s1 toward the port (read at the probe's ingress), and the depth and
+time of the last data departure. The \emph{queue-side} signal is the reported
+backlog $W$; the \emph{arrival-side} signal is a virtual backlog
+$V \leftarrow \min(64,\max(0, V + \text{arrivals} - 250\,\delta t))$ rebuilt
+from consecutive counter readings, with the arrival rate. The cells are FQ, FA
+(FIFO, queue and arrival side) and PQ, PA (prio). A patch to the P4 program
+reads the arrival counter once more at the probe's egress and writes the
+difference into spare bits; \FAe\ is the arrival-side cell in FIFO built from
+that egress reading. The ground truth is the backlog of the queue that holds
+data, on s1's clock, on a 2\,ms grid.
+
 \end{document}
