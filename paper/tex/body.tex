@@ -351,7 +351,7 @@ reading is \nv{am-err-fa}\,ms younger than predicted: at an onset, the probe
 in hand read \nv{am-q-on} packets (median) and left a queue that was still
 filling, so it waited \nv{am-w-on}\,ms, behind about \nv{am-ahead} packets
 rather than $Q$. $R$ at the onsets is \nv{am-r-on}\,ms, not 1, because the
-onset sits on a grid point after the reading that defines it. The registered
+onset sits on a grid point after the reading that defines it. The pre-specified
 prediction P4 (FA's median age minus FQ's, per seed, above 10\,ms) holds with
 \nv{p4-m}\,ms \nv{p4-ci}. Read at egress, the counter is as fresh as the queue
 depth (\FAe: \nv{age-b-fae}\,ms).
@@ -448,7 +448,9 @@ seeds.
 \section{Robustness and Threats}
 \label{sec:robust}
 
-\textbf{Build-up definition.}\ex\ Changing $Q$ (15, 25), the minimum length (6,
+Every analysis in this section is exploratory.
+
+\textbf{Build-up definition.} Changing $Q$ (15, 25), the minimum length (6,
 20\,ms) or the merge gap (50, 200\,ms), with thresholds re-chosen and
 EWMA+slope and Holt only (refitting LightGBM was estimated at well over an
 hour), FA$\,-\,$FQ stays below 0 in \nv{bd-p2} entries (highest interval end
@@ -456,12 +458,12 @@ hour), FA$\,-\,$FQ stays below 0 in \nv{bd-p2} entries (highest interval end
 at least \nv{bd-faefa-min}. P1's equivalence holds in \nv{bd-p1} and P5b's
 superiority in \nv{bd-p5b}.
 
-\textbf{Lost probes.}\ex\ Probes are lost only in FIFO, when the queue is full
+\textbf{Lost probes.} Probes are lost only in FIFO, when the queue is full
 (\nv{ms-loss-a} and \nv{ms-loss-b}). Dropping them from the features instead of
 carrying their last value forward moves no contrast by more than
 \nv{ms-maxshift}; P1's upper end then becomes \nv{ms-p1-tup}.
 
-\textbf{Margins and multiplicity.}\ex\ P1 passes its margin by \nv{mg-p1-slack}
+\textbf{Margins and multiplicity.} P1 passes its margin by \nv{mg-p1-slack}
 and would fail at 0.03; P5 holds at any margin. With Holm, \nv{ho-all}
 predictions survive; P1 ($p=\nv{ho-p1-pt}$, $t$-based) survives as the last
 step, and under Bonferroni it would not ($\nv{ho-bonf-thr}$).
