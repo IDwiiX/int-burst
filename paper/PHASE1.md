@@ -168,3 +168,34 @@ margin, since every judged lower end of FA-egress − FQ is above 0."*
 Sources: `margins.json`:
 - `predictions/<P>/{critical_margin,entries,by_margin}`;
 - `secondary/<P>/holding`.
+
+## 4. Multiplicity (Holm)
+
+**Family.** The six registered predictions, P1, P2, P3, P4, P5 and P5b. Each
+gets one p-value: the largest over its entries, by intersection–union, with
+TOST for P1.
+
+**p-values.**
+
+| | P1 | P5b | P5 | P2 | P3 | P4 |
+|---|---|---|---|---|---|---|
+| t-based | 0.0217 | 0.00098 | 4.0e-12 | 6.7e-11 | 5.8e-10 | 7.5e-27 |
+| bootstrap | 0.0134 | ≈ 0.0001 | ≈ 0.0001 | ≈ 0.0001 | ≈ 0.0001 | ≈ 0.0001 |
+
+Every bootstrap p-value except P1's is at the floor of 1/10,001.
+
+**Holm.** At one-sided α = 0.025, the level of the registered two-sided 95%
+intervals, all six survive under both kinds of p-value. They also survive at
+α = 0.05, and in the family without P5b. P1 survives only as the last step,
+where it is compared with α itself.
+
+**Bonferroni.** At 0.025/6 = 0.0042 it would not keep P1: both 0.0217 and
+0.0134 are above that. It keeps the other five.
+
+**Sentence it supports:** *"All six registered predictions survive a Holm
+correction over the family. P1, the narrowest, survives only because the
+other five are rejected first."*
+
+Sources: `holm.json`:
+- `predictions/<P>/{p_t,p_boot,entries}`;
+- `holm/{"all six","without P5b"}/{0.025,0.05}/{survives,bonferroni_survives}`.
