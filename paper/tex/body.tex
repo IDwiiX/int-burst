@@ -304,4 +304,144 @@ prediction and TOST~\cite{schuirmann1987tost} for equivalence. Everything not
 among the six predictions and their pre-specified secondary settings is
 exploratory, marked \ex\ in tables and figures.
 
+% ---------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{anchor}
+\caption{\ex\ The same alarms (M4's frozen EWMA+slope, \nv{m4-test-seeds} test seeds) scored
+from the send time (dashed) and on the in-hand clock (solid). Top: share of
+warned build-ups whose warning was in hand in time; the line marks the model's
+$h^*$. Bottom: F1.}
+\label{fig:anchor}
+\end{figure}
+
+\subsection{The apparent lag}
+
+Fig.~\ref{fig:anchor} scores one fixed set of alarms (levels \nv{an-lvl-fq}
+and \nv{an-lvl-pq} packets) at every horizon, once from the send time and once
+on the in-hand clock. From the send time, FQ's warnings are in time for none
+of the build-ups up to 20\,ms; the share is \nv{an-it-fq-12} at 24\,ms,
+\nv{an-it-fq-13} at 26\,ms and \nv{an-it-fq-16} at 32\,ms. The model puts the
+threshold at \nv{am-hstar-ms}\,ms with $\hat W=Q/\mu$ and \nv{am-hstar-on-ms}\,ms
+with the wait measured at onsets. PQ, whose probes do not wait, is in time
+from the first horizons (\nv{an-it-pq-10} at 20\,ms). In F1, the lane's
+advantage with these alarms is \nv{an-ew-send-10-m} \nv{an-ew-send-10-ci} at
+20\,ms and \nv{an-ew-send-25-m} \nv{an-ew-send-25-ci} at 50\,ms from the send
+time, and \nv{an-ew-hand-10-m} \nv{an-ew-hand-10-ci} and
+\nv{an-ew-hand-25-m} \nv{an-ew-hand-25-ci} on the in-hand clock. Holt behaves
+the same; what remains is the residue of thresholds tuned for the old anchor.
+
+\subsection{How old is a reading?}
+
+\begin{table}[t]
+\caption{Median age (ms) of the newest reading in hand at the onsets: the
+model of Eq.~\ref{eq:age} with a-priori terms, and measured. Lower bound;
+\nv{bursts-a-fifo} and \nv{bursts-b-fifo} FIFO build-ups.\ex}
+\label{tab:age}
+\footnotesize
+\input{tab_age}
+\end{table}
+
+The predicted ages are within \nv{am-err-max}\,ms of the measured ones for every
+egress-read or lane cell, in both campaigns (Table~\ref{tab:age}). FA's
+reading is \nv{am-err-fa}\,ms younger than predicted: at an onset, the probe
+in hand read \nv{am-q-on} packets (median) and left a queue that was still
+filling, so it waited \nv{am-w-on}\,ms, behind about \nv{am-ahead} packets
+rather than $Q$. $R$ at the onsets is \nv{am-r-on}\,ms, not 1, because the
+onset sits on a grid point after the reading that defines it. The registered
+prediction P4 (FA's median age minus FQ's, per seed, above 10\,ms) holds with
+\nv{p4-m}\,ms \nv{p4-ci}. Read at egress, the counter is as fresh as the queue
+depth (\FAe: \nv{age-b-fae}\,ms).
+
+\subsection{The read point}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{forest}
+\caption{Per-seed paired differences of F1 with the envelope of both 95\%
+intervals. M5 rows: \nv{n-a} fresh seeds each; M4 rows: \nv{m4-test-seeds} seeds. Grey band: the
+pre-specified margin of $\pm0.05$.}
+\label{fig:forest}
+\end{figure}
+
+Fig.~\ref{fig:forest} shows the confirmatory contrasts. An arrival counter
+read at ingress is worse than the queue depth (P2: \nv{p2-10-m} \nv{p2-10-ci}
+at 20\,ms, \nv{p2-25-m} \nv{p2-25-ci} at 50\,ms), and it loses more against the
+queue in FIFO than it gains on the lane (P3: \nv{p3-10-m}, \nv{p3-25-m}). Read
+at egress, on the same runs, the counter gains \nv{faefa-b-10-m}
+\nv{faefa-b-10-ci} and \nv{faefa-b-25-m} \nv{faefa-b-25-ci} over the ingress
+read, and it is as good as the queue depth: P5 asks that \FAe$\,-\,$FQ be
+above $-0.05$, and it is \nv{p5-10-m} \nv{p5-10-ci} and \nv{p5-25-m}
+\nv{p5-25-ci} (upper bound: \nv{p5-10hi-m}, \nv{p5-25hi-m}). The secondary P5b
+(above 0) also held, but it is fragile (Section~\ref{sec:robust}), so we
+claim ``as good as'', not ``better''. The read point matters without learning
+too: a fluid model, $V + (\hat\lambda-\mu)h\Delta$ on the same counter, scores
+\nv{bl-fdiff-10-m} \nv{bl-fdiff-10-ci} and \nv{bl-fdiff-25-m}
+\nv{bl-fdiff-25-ci} better read at egress than at ingress.
+
+\subsection{The transport}
+
+With the queue depth, the lane's advantage shrinks with the scoring clock and
+the thresholds that go with it: from \nv{an-ew-send-10-m} and
+\nv{an-ew-send-25-m} to \nv{an-ew-hand-10-m} and \nv{an-ew-hand-25-m} with the
+same alarms, and to \nv{p1-10-m} \nv{p1-10-ci} and \nv{p1-25-m} \nv{p1-25-ci}
+on fresh seeds (P1). P1's equivalence passed, but its interval at 50\,ms
+lies above 0, and it needs a margin of at least \nv{mg-p1-crit}; we rest the
+transport claim on how much the gap shrinks, not on equivalence. The lane
+still matters where the signal is read at ingress: PA$\,-\,$FA is
+\nv{pafa-a-10-m} and \nv{pafa-a-25-m}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{rate}
+\caption{\ex\ The lane's gain for the queue depth (PQ$\,-\,$FQ, Campaign~A,
+probes thinned offline) and, in grey, the same with every prio report delayed
+by $\Delta R$, the FIFO$\,-\,$prio difference in $R$ at that rate.}
+\label{fig:rate}
+\end{figure}
+
+\textbf{The sampling-rate boundary.} Thinning the probes offline leaves the
+read-point results intact at every rate down to 50\,Hz: FA$\,-\,$FQ is at most
+\nv{sa-fafq-max}, and \FAe$\,-\,$FQ stays within
+[\nv{sa-fae-lo}, \nv{sa-fae-hi}]. The transport result does not hold at sparse
+rates (Fig.~\ref{fig:rate}). PQ$\,-\,$FQ is \nv{sa-gap-500-min} to
+\nv{sa-gap-500-max} at 500\,Hz but \nv{sa-gap-low-min} to
+\nv{sa-gap-low-max} at 100 and 50\,Hz, with every interval above 0. One cause
+is that during a build-up a FIFO probe leaves later than the one before it by
+the growth of its wait, so reports arrive \nv{z-ratio-min}--\nv{z-ratio-max}
+times further apart than probes were sent, matching $1+dW/dt$
+(\nv{z-one-min}--\nv{z-one-max}); in prio the ratio is \nv{z-ratio-prio}. $R$
+then grows faster in FIFO: by \nv{z-dr-1}, \nv{z-dr-2}, \nv{z-dr-5} and
+\nv{z-dr-10}\,ms more than in prio at 500, 250, 100 and 50\,Hz. Delaying every
+prio report by that difference removes a median of \nv{z-share-med}
+(\nv{z-share-min}--\nv{z-share-max}) of the gap at 100 and 50\,Hz, and
+\nv{z-left-pos} remaining intervals stay above 0. The stretched spacing
+explains part of the lane's gain at sparse sampling, not all of it.
+
+\subsection{Baselines}
+\label{sec:baselines}
+
+\begin{table}[t]
+\caption{F1 on fresh seeds (lower bound). LightGBM rows are the frozen models;
+baselines\ex\ use thresholds chosen by the same rule on the M4 seeds.}
+\label{tab:baselines}
+\footnotesize
+\input{tab_baselines}
+\end{table}
+
+Polling the queue every 100\,ms or every second cannot warn of millisecond-scale
+build-ups (Table~\ref{tab:baselines}). A detector that reacts once the queue
+reaches $Q$ has its report in hand a median \nv{bl-react-delay}\,ms after the
+onset: it learns of the build-up almost at once, but too late to warn. A
+two-term fluid model on the counter read at egress differs from FQ's LightGBM
+by only \nv{bl-fleg-vsfq-10-m} and \nv{bl-fleg-vsfq-25-m}; learning
+refines the signals, but the read point decides which signal is worth
+refining. Across cells, LightGBM's warnings are in hand a median of
+\nv{cu-lead-min}--\nv{cu-lead-max}\,ms before the onset, and its frozen
+thresholds are within \nv{cu-gap-max} F1 of the best threshold on the fresh
+seeds.
+
 \end{document}
