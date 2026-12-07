@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+# Paper, Phase 2: the number macros (paper/analysis/numbers.py): formatting,
+# and that every \nv{key} the paper uses is defined.
+#   .venv/bin/python paper/tests/test_numbers.py
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'analysis'))
+import numbers_tex as N  # noqa: E402
+
+# ---- formatting ---------------------------------------------------------------------
+assert N.sgn(0.0162) == '+0.016' and N.sgn(-0.2241) == '\\textminus 0.224' and N.sgn(0.0) == '0.000'
+assert N.sgn(-0.0004) == '0.000'                       # no negative zero
+assert N.sgn(21.234, 2) == '+21.23' and N.uns(0.8768) == '0.877' and N.uns(4.03, 1) == '4.0'
+assert N.pct(0.00453) == '0.45\\%' and N.pct(0.94, 0) == '94\\%'
+# The envelope of the two registered intervals: lowest lower end, highest upper end.
+iv = {'boot': [0.008, 0.025], 't': [0.007, 0.026]}
+assert N.env(iv) == (0.007, 0.026) and N.ci(iv) == '[+0.007, +0.026]'
+assert N.ci({'boot': [-0.25, -0.199], 't': [-0.252, -0.196]}) == '[\\textminus 0.252, \\textminus 0.196]'
+
+# ---- the store: a key is defined once, with its source ----------------------------------
+s = N.Store()
+s.put('p1-10-m', '+0.001', 'data/m5-result.json: predictions/P1/intervals/10/mean')
+try:
+    s.put('p1-10-m', '+0.002', 'x')
+    raise AssertionError('a key may be defined only once')
+except KeyError:
+    pass
+try:
+    s.put('bad key', '1', 'x')
+    raise AssertionError('keys are letters, digits and dashes')
+except ValueError:
+    pass
+tex = s.tex()
+assert '\\expandafter\\def\\csname nv@p1-10-m\\endcsname{+0.001}' in tex
+assert 'data/m5-result.json: predictions/P1/intervals/10/mean' in tex
+
+# ---- every key the paper uses is defined (once the paper exists) ------------------------
+TEX = os.path.join(HERE, '..', 'tex')
+defined = os.path.join(TEX, 'numbers.tex')
+if os.path.exists(defined):
+    have = set(re.findall(r'\\csname nv@([A-Za-z0-9-]+)\\endcsname', open(defined).read()))
+    used = set()
+    for name in os.listdir(TEX):
+        if name.endswith('.tex') and name != 'numbers.tex':
+            used |= set(re.findall(r'\\nv\{([^}]*)\}', open(os.path.join(TEX, name)).read()))
+    missing = sorted(used - have)
+    assert not missing, 'used but not defined: %s' % missing
+print('ok')
