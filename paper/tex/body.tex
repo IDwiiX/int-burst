@@ -254,4 +254,54 @@ age at the onsets, and Eq.~\ref{eq:anchor} predicts that FIFO probes can warn
 in time only from $h^*=(\hat a+\hat W+\hat d)/\Delta=\nv{am-hstar}$ periods
 (\nv{am-hstar-ms}\,ms) on.
 
+% ---------------------------------------------------------------------------
+\section{Method}
+\label{sec:method}
+
+\textbf{Three stages.} We report one study in three stages. A preliminary
+comparison on a separate \nv{m3-runs}-run dataset (M3) chose the predictor: with
+corrected deadlines, LightGBM~\cite{ke2017lightgbm} had the highest F1 of
+\nv{m3-models} predictors at every horizon (\nv{m3-lg-5}--\nv{m3-lg-25}). An
+exploratory $2{\times}2$ study (M4, \nv{m4-seeds} seeds) is where the account
+above was found. The confirmation (M5) tested it on fresh seeds and is the
+primary evidence.
+
+\textbf{Labels and clocks.} Onsets come from the backlog on s1's clock. s1's
+clock is mapped to the collector's with one offset per run, known only
+between two bounds: a probe enters s1 after it is sent and reaches the sink
+after it leaves s1. The \emph{lower} bound places every deadline at its
+earliest and is primary. The upper bound can credit the reading that defines
+an onset when it arrives just before the onset's 2\,ms grid point: a detector
+that only reacts once the queue reaches $Q$ scores \nv{bl-react-hi-10} F1 at
+the upper bound, and \nv{bl-react-hi2-10} once a 2\,ms lead is required. We
+report both bounds where a prediction is judged at both.
+
+\textbf{Scorer and predictors.} On the in-hand clock, an alarm in hand at $T$
+is a true positive if an onset follows within $(T, T+h\Delta]$, alarms in hand
+inside a build-up are dropped, and a build-up is warned if an alarm is in hand
+in the $h\Delta$ before it. Horizons are $h=10$ and $25$ periods (20 and
+50\,ms). Per cell, LightGBM (primary) is trained on lags, moving averages,
+slopes and rolling statistics of the cell's two signals; EWMA+slope and Holt
+are secondary. Thresholds and models were frozen on the \nv{m4-seeds} M4 seeds
+(5-fold cross-validation grouped by seed) and stored with their SHA-256; the
+scoring script fits and chooses nothing.
+
+\textbf{Pre-specification.} The predictions, the margin of $\pm0.05$ F1, the
+scorer, the frozen thresholds and the scoring script were committed before any
+fresh seed was recorded, and are timestamped in git. Three amendments, all
+before any fresh run, are listed in Appendix~\ref{app:amend}. Campaign~A
+(\nv{n-a} seeds) used the unchanged program and judges P1--P4; Campaign~B
+(\nv{n-b} other seeds) used the egress-counter patch and judges P5 and P5b. Before
+each campaign, a 10-minute clock gate had to pass (Appendix~\ref{app:clock}).
+No seed was excluded.
+
+\textbf{Statistics.} Each prediction is judged on per-seed paired differences.
+A rule holds only if both a percentile bootstrap (10{,}000 resamples) and a
+$t$-based 95\% interval satisfy it; brackets give the envelope of
+the two. Across the six predictions we apply Holm's step-down
+procedure~\cite{aickin1996holm}, with an intersection--union $p$-value per
+prediction and TOST~\cite{schuirmann1987tost} for equivalence. Everything not
+among the six predictions and their pre-specified secondary settings is
+exploratory, marked \ex\ in tables and figures.
+
 \end{document}
