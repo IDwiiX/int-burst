@@ -45,7 +45,8 @@ if os.path.exists(defined):
     used = set()
     for name in os.listdir(TEX):
         if name.endswith('.tex') and name != 'numbers.tex':
-            used |= set(re.findall(r'\\nv\{([^}]*)\}', open(os.path.join(TEX, name)).read()))
+            text = re.sub(r'(?<!\\)%.*', '', open(os.path.join(TEX, name)).read())    # TeX comments
+            used |= set(re.findall(r'\\nv\{([^}]*)\}', text))
     missing = sorted(used - have)
     assert not missing, 'used but not defined: %s' % missing
 print('ok')

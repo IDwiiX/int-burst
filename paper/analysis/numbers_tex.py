@@ -118,7 +118,13 @@ def registered(s):
         for cell, by in res['result']['age'].items():
             s.put('age-%s-%s' % (camp, cell.lower()), uns(by['lo']['median'], 1),
                   '%s: result/age/%s/lo/median' % (f, cell))
+    s.put('n-total', len(A['kept']) + len(B['kept']), 'derived: kept seeds of data/m5-result.json + data/m5b-result.json')
+    for h in ('10', '25'):
+        s.put('p2-%s-abs' % h, uns(abs(A['predictions']['P2']['intervals'][h]['mean'])),
+              'data/m5-result.json: predictions/P2/intervals/%s/mean (absolute value)' % h)
     s.put('m4-seeds', len(K.m4_all()[1]), 'data/m4-split.json: train + test')
+    sp3 = J('data/split.json')
+    s.put('m3-runs', len(sp3['train']) + len(sp3['test']), 'data/split.json: train + test')
     s.put('m4-test-seeds', len(K.m4_test()[1]), 'data/m4-split.json: test')
 
 
@@ -127,6 +133,7 @@ def testbed(s):
     for k in ('probe_rate', 'shape_rate', 'depth', 'bg_flows', 'bg_rate_min', 'bg_rate_max', 'on_median',
               'off_mean', 'duration_s'):
         s.put('tb-' + k.replace('_', ''), kv[k], 'data/m5-fifo-201.run: %s (the same in every Milestone 5 run)' % k)
+    s.put('tb-bmv2', kv['bmv2'].split('-')[0], 'data/m5-fifo-201.run: bmv2 (version, before the build hash)')
     probe, shape = float(kv['probe_rate']), float(kv['shape_rate'])
     s.put('tb-data', '%d' % (shape - probe), 'derived: shape_rate - probe_rate (prio data queue)')
     s.put('tb-share', '2/3', 'derived: probe_rate / shape_rate = 500/750')
