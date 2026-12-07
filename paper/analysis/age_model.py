@@ -51,7 +51,7 @@ def per_burst(g, mode=None):
     """{'mode', 'bursts', bound: {R, d, W, S, age_egress, age_ingress,
     age_queue}} in ms, over the bursts that have a probe in hand before the
     onset. age_queue is the cell's queue-side reading: egress in fifo,
-    last_data_ts in prio."""
+    last_data_ts in prio. q: that probe's own queue reading (packets)."""
     tr = truth(g, mode)
     eg, ing, ld, kt, _ = _cols(g)
     assert np.all(np.diff(kt) >= 0), 'reports do not reach the collector in send order'
@@ -65,7 +65,8 @@ def per_burst(g, mode=None):
         out[b] = {'R': (1000 * o + off - kt[j]) / 1e6, 'd': (kt[j] - off - 1000 * eg[j]) / 1e6,
                   'W': (eg[j] - ing[j]) / 1e3, 'S': (eg[j] - ld[j]) / 1e3,
                   'age_egress': (o - eg[j]) / 1e3, 'age_ingress': (o - ing[j]) / 1e3,
-                  'age_queue': (o - q_read[j]) / 1e3}
+                  'age_queue': (o - q_read[j]) / 1e3,
+                  'q': g['qdepth'].to_numpy(dtype=np.int64)[j]}
     return out
 
 
@@ -90,8 +91,9 @@ def predict(t):
     """Predicted median age at the onset per cell from a-priori terms:
     t = {d, W_closed, W_emp, W_prio} in ms."""
     base = t['d'] + R_HAT
-    out = {'FQ': base, 'FA-egress': base, 'PQ': base + S_HAT, 'PA': base + t['W_prio'],
-           'FA (Q/mu)': base + t['W_closed']}
+    out = {'FQ': base, 'FA-egress': base, 'PQ': base + S_HAT, 'FA (Q/mu)': base + t['W_closed']}
+    if t.get('W_prio') is not None:
+        out['PA'] = base + t['W_prio']
     if t.get('W_emp') is not None:
         out['FA (near Q)'] = base + t['W_emp']
     return out
@@ -159,7 +161,7 @@ def analyse(prefixes, seeds, cells):
             wins = {str(h): [window(g, h, mode)[b] for g in gs] for h in WINDOWS}
             m['by_bound'][b] = {
                 'a_priori': terms,
-                'at_onsets': {k: q(cat(k)) for k in ('R', 'd', 'W', 'S', 'age_egress', 'age_ingress', 'age_queue')},
+                'at_onsets': {k: q(cat(k)) for k in ('R', 'd', 'W', 'S', 'q', 'age_egress', 'age_ingress', 'age_queue')},
                 'all_probes': {'d': q(d_all), 'a': q(a_all), 'W': q(w_all)},
                 'window': {h: {'bursts': sum(x['bursts'] for x in ws), 'bursts_in_time': sum(x['bursts_in_time'] for x in ws),
                                'L': q([v for x in ws for v in x['L']]), 'd': q([v for x in ws for v in x['d']])}

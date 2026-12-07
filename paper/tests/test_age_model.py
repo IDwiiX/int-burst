@@ -56,6 +56,7 @@ assert np.allclose(lo['age_egress'], lo['R'] + lo['d']) and np.allclose(lo['age_
 for bound in K.C.BOUNDS:
     assert np.allclose(b[bound]['age_queue'], X['queue'][bound]) and np.allclose(b[bound]['age_ingress'], X['arrival'][bound])
 assert np.allclose(b['hi']['d'], [0.0]) and np.allclose(b['hi']['R'], [17.0])
+assert list(lo['q']) == [19]                     # probe 99 read 19 packets
 
 # ---- per probe: the path delay, the stay at s1, sender to s1 ------------------
 p = A.per_probe(g)
