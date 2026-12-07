@@ -199,3 +199,39 @@ other five are rejected first."*
 Sources: `holm.json`:
 - `predictions/<P>/{p_t,p_boot,entries}`;
 - `holm/{"all six","without P5b"}/{0.025,0.05}/{survives,bonferroni_survives}`.
+
+## 5. Lost probes: dropped instead of carried forward
+
+**Where probes are lost.** Only in FIFO: 4,082 of 900,000 (0.45%) in Campaign
+A and 4,615 (0.51%) in Campaign B, at most 0.94% in one run. Of these, 4,082
+and 4,613 were due inside a build-up, while the queue was full. The prio runs
+lost none, so PQ and PA cannot change.
+
+**Effect on the contrasts.** Building each cell's features on the received
+probes only, instead of holding the last value, moves no contrast by more than
+0.0011 F1:
+
+| Contrast (h = 25, lower bound) | Carried | Dropped |
+|---|---|---|
+| P1 (PQ − FQ) | +0.0309 | +0.0320 |
+| P2 (FA − FQ) | −0.1499 | −0.1488 |
+| P5 (FA-egress − FQ) | +0.0546 | +0.0539 |
+| FA-egress − FA | | unchanged |
+
+At h = 10 every contrast is unchanged.
+
+**The registered rules still hold in every entry.** P1 has the least room. Its
+t-based upper end at h = 25 moves from 0.0494 to 0.0498, still inside 0.05.
+With values carried forward, the script reproduces the registered per-seed F1
+exactly.
+
+**Sentence it supports:** *"Probes are lost only when the FIFO queue is full
+(0.5%). Dropping them instead of carrying their last value forward moves no
+registered contrast by more than 0.001 F1 and changes no verdict, although
+P1's interval then clears its margin by only 0.0002."*
+
+Sources: `missing.json`:
+- `loss/<A|B>/<cell>`;
+- `contrasts/"<contrast> h=<h> <b>"/{carried,dropped,shift}` (with `holds`);
+- `max_abs_shift`;
+- `reproduction`.
