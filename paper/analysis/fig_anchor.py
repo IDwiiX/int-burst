@@ -19,7 +19,7 @@ import figstyle as FS  # noqa: E402
 PRED = 'ewma_slope'
 BOUND = 'lo'
 STYLE = {'send': dict(ls=(0, (3.5, 1.8))), 'hand': dict(ls='-')}
-ANCHOR_LABEL = {'send': 'send time', 'hand': 'in hand'}
+ANCHOR_LABEL = {'send': 'send', 'hand': 'in hand'}
 
 
 def series(r, cell, anchor, key):
@@ -30,7 +30,7 @@ def series(r, cell, anchor, key):
 def main():
     r = K.load_json('paper/results/anchor.json')
     FS.setup()
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(FS.COL_W, 3.3), sharex=True,
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(FS.COL_W, 2.7), sharex=True,
                                    gridspec_kw={'height_ratios': [1, 1.25], 'hspace': 0.12})
     hstar = K.PERIOD_MS * r['h_star']['fifo']['W = Q/mu']
     for ax in (ax1, ax2):
@@ -53,14 +53,15 @@ def main():
         for anchor in ('hand', 'send'):
             x, y = series(r, cell, anchor, 'f1')
             ax2.plot(x, y, color=FS.CELL_COLOR[cell], **STYLE[anchor], zorder=3,
-                     label='%s, %s' % (cell, ANCHOR_LABEL[anchor]))
+                     label='%s %s' % (cell, ANCHOR_LABEL[anchor]))
     ax2.set_ylim(-0.02, 1.0)
     ax2.set_yticks([0, 0.25, 0.5, 0.75, 1])
     ax2.set_ylabel('lag-adjusted F1')
     ax2.set_xlabel('horizon $h\\Delta$ (ms)')
     ax2.set_xlim(0, 80)
     ax2.set_xticks([0, 20, 40, 50, 60, 80])
-    ax2.legend(loc='lower right', ncol=1, handlelength=2.6, bbox_to_anchor=(1.0, 0.0))
+    ax2.legend(loc='lower right', ncol=2, handlelength=2.0, columnspacing=0.6, handletextpad=0.3,
+               bbox_to_anchor=(1.0, 0.0), fontsize=6.0)
     FS.save(fig, os.path.join(K.FIGS, 'anchor.pdf'))
     K.log('wrote paper/figs/anchor.pdf')
 

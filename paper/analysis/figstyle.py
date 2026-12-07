@@ -15,7 +15,7 @@ CELL_COLOR = {'FQ': '#257de0', 'PQ': '#f47230', 'FA': '#00b894', 'FA-egress': '#
 INK = '#191919'
 INK_2 = '#666666'
 GRID = '#e6e6e6'
-COL_W = 3.5          # in, one IEEE column
+COL_W = 3.33         # in, one column of ACM sigconf (241 pt)
 LINE = 1.3           # pt
 
 
