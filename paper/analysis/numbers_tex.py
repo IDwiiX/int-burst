@@ -99,7 +99,7 @@ def registered(s):
     for camp, res, f in (('a', A, 'data/m5-result.json'), ('b', B, 'data/m5b-result.json')):
         s.put('n-%s' % camp, len(res['kept']), '%s: kept' % f)
         st = res['result']['settings']['primary']
-        for con in ('FAe-FA', 'PA-PQ', 'FA-FQ'):
+        for con in ('FAe-FA', 'PA-PQ', 'FA-FQ', 'PA-FA'):
             for h in ('10', '25'):
                 if con in st[h]['contrasts'] and (camp == 'b' or con != 'FAe-FA'):
                     iv = st[h]['contrasts'][con]
