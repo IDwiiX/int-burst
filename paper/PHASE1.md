@@ -326,3 +326,62 @@ Sources: `baselines.json`:
 - `baselines/"reactive at Q, h=<h>"/delay_ms`;
 - `baselines/"fluid, egress - ingress counter, h=<h>"/paired`;
 - `reference`.
+
+## 8. Curves on Milestone 5
+
+**Setup.** The frozen LightGBM models, with the threshold swept
+(`paper/figs/pr.pdf`, `paper/figs/lead_cdf.pdf`).
+
+**The frozen thresholds were not off.** In every cell and horizon the frozen
+point is within 0.01 F1 of the best swept point: FQ (A) 0.877 against 0.881
+at h = 10, FA-egress 0.927 against 0.927 at h = 25.
+
+**At 20 ms the ordering holds along the whole curve.** Precision at recall
+0.25 / 0.5 / 0.75:
+
+| Cell | 20 ms | 50 ms |
+|---|---|---|
+| FQ (A) | 0.96 / 0.91 / 0.88 | 0.41 / 0.64 / 0.75 |
+| PQ | 0.94 / 0.93 / 0.91 | 0.78 / 0.84 / 0.85 |
+| FA-egress | 0.94 / 0.92 / 0.91 | 0.91 / 0.93 / 0.92 |
+| FA | 0.66 / 0.62 / 0.58 | 0.70 / 0.65 / 0.62 |
+
+**At 50 ms it holds only at high recall,** where the frozen thresholds sit. At
+recall 0.25, FQ falls below FA: 0.41 against 0.70 (Campaign B's FQ, 0.46). FQ's
+precision at 50 ms peaks at the frozen point (0.78) and falls for higher
+thresholds; why was not investigated.
+
+**Recall at precision ≥ 0.8:**
+
+| Cell | 20 ms | 50 ms |
+|---|---|---|
+| FQ (A) | 0.95 | never reaches 0.8 |
+| FQ (B) | 0.96 | 0.97 |
+| PQ | 0.94 | 0.97 |
+| FA-egress | 0.98 | 0.99 |
+| FA | never reaches 0.8 (highest 0.77) | never reaches 0.8 (highest 0.79) |
+
+**Leads at the frozen thresholds** (onset − the time the first warning is in
+hand), median at 20 ms / 50 ms:
+
+| Cell | Median lead (ms) |
+|---|---|
+| FQ | 12.8 / 15.4 |
+| PQ | 13.3 / 17.7 |
+| FA-egress | 11.4 / 13.6 |
+| FA | 16.2 / 32.5 |
+
+The 10th percentile is 5.3–9.6 ms in the egress-read and lane cells.
+
+**Sentence it supports:** *"At 20 ms, the ordering FQ ≈ PQ ≈ FA-egress > FA
+holds along the whole precision–recall curve. At 50 ms it holds in the
+high-recall region where the frozen thresholds sit, and those are within 0.01
+F1 of the best threshold on fresh seeds. Warnings are in hand a median 11–18
+ms before the build-up starts."*
+
+Sources: `curves.json`:
+- `curves/"<A|B> <cell> h=<h>"/{frozen,best_f1_swept,recall_at_precision,lead_ms,lead_ms_p10,points}`;
+- `reproduction_exact`.
+
+The precision at fixed recall was read off `points` by linear interpolation in
+recall, over swept points with at least 20 alarms, as in the figure.
