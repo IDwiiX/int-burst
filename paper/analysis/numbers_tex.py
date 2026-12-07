@@ -182,7 +182,8 @@ def age(s):
     cells = r['sets']['M5 A']['cells']
     errs = [abs(cells[c]['lo']['error'][c]) for c in ('FQ', 'PQ', 'PA')]
     s.put('am-err-max', uns(max(errs), 2), 'derived: max |error| of FQ, PQ, PA, age_model.json sets/M5 A/cells/*/lo/error')
-    s.put('am-err-fa', sgn(cells['FA']['lo']['error']['FA (Q/mu)'], 1), 'paper/results/age_model.json: sets/M5 A/cells/FA/lo/error/FA (Q/mu)')
+    s.put('am-err-fa', uns(abs(cells['FA']['lo']['error']['FA (Q/mu)']), 1),
+          'paper/results/age_model.json: sets/M5 A/cells/FA/lo/error/FA (Q/mu) (predicted - measured, absolute)')
     s.put('am-fae-b', uns(r['sets']['M5 B']['cells']['FA-egress']['lo']['measured_median'], 1),
           'paper/results/age_model.json: sets/M5 B/cells/FA-egress/lo/measured_median')
     # Table: predicted vs measured, M5 A and M5 B, lower bound.
