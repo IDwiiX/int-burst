@@ -205,4 +205,53 @@ difference into spare bits; \FAe\ is the arrival-side cell in FIFO built from
 that egress reading. The ground truth is the backlog of the queue that holds
 data, on s1's clock, on a 2\,ms grid.
 
+% ---------------------------------------------------------------------------
+\section{Timing Model}
+\label{sec:model}
+
+\begin{figure}[t]
+\centering
+\input{fig_timeline}
+\caption{One FIFO probe before an onset $o$: sent at $s$, enqueued at $i$,
+dequeued at $e$, in hand at the collector at $k$. A reading taken at egress is
+$d$ old in hand; one taken at ingress $W{+}d$. $R$ is the time from the newest
+report in hand to the onset. Scored from the send time, a warning counts only
+if $a{+}W{+}d<h\Delta$; on the in-hand clock the wait does not enter.}
+\label{fig:timeline}
+\end{figure}
+
+Fig.~\ref{fig:timeline} follows one probe. It is sent at $s$, enters s1 at
+$i=s+a$, waits $W$ and leaves at $e=i+W$, and its report is in hand at
+$k=e+d$, where $d$ is the path delay from s1's egress to the collector. Let $k$
+be the newest report in hand before an onset $o$, and $R=o-k$. Then the age of
+its reading at the onset is
+\begin{equation}
+\text{age}_{\text{egress}} = R + d, \qquad \text{age}_{\text{ingress}} = R + d + W .
+\label{eq:age}
+\end{equation}
+A FIFO probe's queue depth is read at egress. Its arrival counter is read at
+ingress and so carries the wait; read at egress, it would not.
+
+\textbf{The send-time anchor.} Suppose a warning's window is counted from the
+probe's send time, as in our first evaluation: the alarm counts if $o-s\le
+h\Delta$ and the report is in hand before the onset, $k<o$. Since
+$k-s=a+W+d$, a warning can only count if
+\begin{equation}
+a + W + d < h\Delta .
+\label{eq:anchor}
+\end{equation}
+For a FIFO probe sent just before an onset, $W$ is close to the time the
+queue needs to drain $Q$ packets, so at a 20\,ms horizon
+Eq.~\ref{eq:anchor} fails for every probe: that is the ``lag''. Nothing
+about the reading is late. Its age in hand is $d$; the window simply started
+counting before the probe was in the queue. The \emph{in-hand clock} places
+each alarm at $k$ and asks only that $o-k\le h\Delta$; the wait does not enter.
+
+\textbf{Prediction.} With a-priori terms only, namely the median path delay over all
+probes ($\hat d=\nv{am-d}$\,ms), half a probe period ($\hat R=1$\,ms), and
+$\hat W=Q/\mu=\nv{am-wq}$\,ms, Eq.~\ref{eq:age} predicts each cell's median
+age at the onsets, and Eq.~\ref{eq:anchor} predicts that FIFO probes can warn
+in time only from $h^*=(\hat a+\hat W+\hat d)/\Delta=\nv{am-hstar}$ periods
+(\nv{am-hstar-ms}\,ms) on.
+
 \end{document}
