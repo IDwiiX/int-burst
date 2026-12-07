@@ -435,3 +435,57 @@ Sources: `sampling.json`:
 
 The ranges above are minima and maxima over both predictors and both
 horizons at the lower bound.
+
+---
+
+## Departures from the plan
+
+Each one was decided after the data were seen.
+
+- **Item 1.** The in-hand probe's own reading at the onset (`q`) was added
+  after the FA prediction missed, to show why W at the onsets is below Q/μ.
+  The planned prediction terms were kept and are reported as planned.
+- **Item 2.** The plan did not say which predictor the figure shows. It shows
+  EWMA+slope, an alarm series fitted on neither target, so that only the
+  scorer changes. LightGBM and Holt are in the JSON.
+- **Item 5.** The registered rules were applied to each entry, as a check,
+  after P1's interval was seen to move toward its margin.
+- **Item 7.** F1 with a required lead of 2 and 5 ms, and the paired fluid
+  egress − ingress contrast, were added after the reactive detector's result
+  was seen to depend on the bound.
+- **Item 8.** The y-axis of the PR figure runs from 0 to 1, so that no swept
+  point is cut off. Swept thresholds with fewer than 20 alarms are left out
+  of the curves (display only).
+- **Items 6 and 9.** LightGBM was not refitted, as planned (estimated over one
+  hour). Both use EWMA+slope and Holt.
+- **Time.** The estimate was about 7 h for the core and 9.5 h in all. Most of
+  it was compute that turned out faster than estimated: the baselines'
+  cross-validation takes seconds. Item 6 took 12 minutes and item 9 under 4;
+  the rest took a minute or less each.
+
+## Open issues for the text
+
+1. **The upper offset bound can credit the reading that defines an onset.**
+   It arrives up to about 2 ms before the onset's grid point (item 7, reactive
+   detector: F1 0.75 that falls to 0.24 with a 2 ms lead). The primary lower
+   bound is not affected in the same way; the paper should say why the lower
+   bound is primary.
+2. **P1 is the fragile prediction.** It:
+   - passes its margin by 0.0006 (item 3);
+   - fails under Bonferroni, though not under Holm (item 4);
+   - clears its margin by 0.0002 when lost probes are dropped (item 5);
+   - fails in 8 of 28 alternative definitions with the baselines (item 6).
+
+   The claim should not rest on "the lane adds nothing". It should rest on the
+   size of the change: from +0.3–0.6 to about 0.03 when only the clock changes.
+3. **P5b (FA-egress better than FQ) is fragile;** P5 (not worse) is robust in
+   every analysis.
+4. **The age model's R term is misspecified** (1.8 ms at the onsets, not 1):
+   the onset grid sits after the reading that defines it. Either model it or
+   state it.
+5. **FQ's precision at 50 ms falls for thresholds above the frozen one**
+   (item 8). This was not investigated.
+6. **The priority lane helps the queue reading at low sampling rates.** At 100
+   and 50 Hz it adds 0.035–0.066 F1, with intervals above 0 (item 9). "Not on
+   how fast the probe travels" holds at the testbed's 500 Hz and has to be
+   scoped to dense sampling.
