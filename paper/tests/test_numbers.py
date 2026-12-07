@@ -11,14 +11,14 @@ sys.path.insert(0, os.path.join(HERE, '..', 'analysis'))
 import numbers_tex as N  # noqa: E402
 
 # ---- formatting ---------------------------------------------------------------------
-assert N.sgn(0.0162) == '+0.016' and N.sgn(-0.2241) == '\\textminus 0.224' and N.sgn(0.0) == '0.000'
+assert N.sgn(0.0162) == '+0.016' and N.sgn(-0.2241) == '\\ensuremath{-}0.224' and N.sgn(0.0) == '0.000'
 assert N.sgn(-0.0004) == '0.000'                       # no negative zero
 assert N.sgn(21.234, 2) == '+21.23' and N.uns(0.8768) == '0.877' and N.uns(4.03, 1) == '4.0'
 assert N.pct(0.00453) == '0.45\\%' and N.pct(0.94, 0) == '94\\%'
 # The envelope of the two registered intervals: lowest lower end, highest upper end.
 iv = {'boot': [0.008, 0.025], 't': [0.007, 0.026]}
 assert N.env(iv) == (0.007, 0.026) and N.ci(iv) == '[+0.007, +0.026]'
-assert N.ci({'boot': [-0.25, -0.199], 't': [-0.252, -0.196]}) == '[\\textminus 0.252, \\textminus 0.196]'
+assert N.ci({'boot': [-0.25, -0.199], 't': [-0.252, -0.196]}) == '[\\ensuremath{-}0.252, \\ensuremath{-}0.196]'
 
 # ---- the store: a key is defined once, with its source ----------------------------------
 s = N.Store()
