@@ -17,8 +17,9 @@ No run was recorded and nothing needed sudo.
   the in-hand scorer, at h = 10 (20 ms) and h = 25 (50 ms).
 
 The scripts are in `paper/analysis/` and their tests in `paper/tests/`. Each
-script checks that it reproduces the registered numbers it starts from, and
-every one did exactly (the `reproduction` keys of each file). Reproduce from
+script that rescores runs checks that it reproduces the registered numbers it
+starts from, and every one did exactly (the `reproduction` keys of each file).
+The margin and Holm scripts only read the registered intervals. Reproduce from
 the repository root, one at a time (`.venv/bin/python paper/analysis/<name>.py`):
 `margins`, `holm`, `age_model`, `anchor`, `fig_anchor`, `missing`, `curves`,
 `fig_curves`, `baselines`, `burstdef`, `sampling`.
@@ -53,8 +54,8 @@ measured ones:
 
 The egress-read and lane cells are within 1 ms, and the ingress-read cell is
 4.8 ms too old. Each cell's error is the same within 0.32 ms on Milestone 4's
-test seeds and on Campaign B. There, FA-egress is measured equal to FQ (4.10 ms), as a reading
-taken at egress must be.
+test seeds and on Campaign B. There, FA-egress is measured equal to FQ
+(4.10 ms), as a reading taken at egress must be.
 
 **Where the error comes from.** The components at the onsets name the two
 terms:
@@ -133,8 +134,9 @@ anchor. With thresholds chosen for the in-hand clock, PQ − FQ on fresh seeds
 is the registered −0.006 and +0.031 (P1).
 
 **Sentence it supports:** *"Scored from the send time, the same FIFO alarms
-cannot be in time below about 26 ms, where the window first exceeds the
-probe's wait plus the path delay. The lane then looks 0.3–0.6 F1 better.
+are in time for almost no build-up up to 20 ms. They reach half only at about
+26 ms, where the window first exceeds the probe's wait plus the path delay,
+and the lane looks 0.3–0.6 F1 better.
 Scored on the clock on which they are in hand, the gap falls to 0.05–0.09 with
 the same alarms."*
 
@@ -376,8 +378,9 @@ The 10th percentile is 5.3–9.6 ms in the egress-read and lane cells.
 **Sentence it supports:** *"At 20 ms, the ordering FQ ≈ PQ ≈ FA-egress > FA
 holds along the whole precision–recall curve. At 50 ms it holds in the
 high-recall region where the frozen thresholds sit, and those are within 0.01
-F1 of the best threshold on fresh seeds. Warnings are in hand a median 11–18
-ms before the build-up starts."*
+F1 of the best threshold on fresh seeds. In the queue-reading and
+egress-read cells, warnings are in hand a median 11–18 ms before the build-up
+starts."*
 
 Sources: `curves.json`:
 - `curves/"<A|B> <cell> h=<h>"/{frozen,best_f1_swept,recall_at_precision,lead_ms,lead_ms_p10,points}`;
@@ -477,7 +480,11 @@ Each one was decided after the data were seen.
    - fails in 8 of 28 alternative definitions with the baselines (item 6).
 
    The claim should not rest on "the lane adds nothing". It should rest on the
-   size of the change: from +0.3–0.6 to about 0.03 when only the clock changes.
+   size of the change in PQ − FQ:
+   - from +0.3–0.6 to +0.05–0.09 with the same alarms, when only the clock
+     changes (item 2);
+   - to −0.006 and +0.031 on fresh seeds, with thresholds chosen for the
+     in-hand clock (P1).
 3. **P5b (FA-egress better than FQ) is fragile;** P5 (not worse) is robust in
    every analysis.
 4. **The age model's R term is misspecified** (1.8 ms at the onsets, not 1):
