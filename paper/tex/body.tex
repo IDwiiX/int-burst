@@ -95,8 +95,8 @@ wait.
 from how the probe travels: in hand, a reading taken at egress is $d$ old (the
 path delay) and one taken at ingress $W+d$ old ($W$ the probe's wait). It
 predicts the measured ages, and it shows how scoring from the send time turns
-the wait into an apparent lag, which vanishes unless $W+d<h\Delta$
-(Section~\ref{sec:model}). (2)~A pre-specified test of this account on
+the wait into an apparent lag: a warning can then count only if
+$W+d<h\Delta$ (Section~\ref{sec:model}). (2)~A pre-specified test of this account on
 \nv{n-total} fresh, clock-gated seeds in two campaigns, one of them with
 a P4 change that reads the arrival counter again at egress. All six
 predictions hold and survive a Holm correction. The read point decides
@@ -106,8 +106,8 @@ advantage for the queue depth falls to \nv{p1-25-m} at most
 (Section~\ref{sec:results}). (3)~Robustness checks and a boundary: the read-point
 results hold across build-up definitions, lost-probe handling and simple
 baselines; the transport result holds only for dense sampling. When probes
-are thinned to 100\,Hz or less, the lane again adds
-\nv{sa-gap-low-min}--\nv{sa-gap-low-max} F1, and about half of that comes
+are thinned to 100\,Hz or less, the lane again adds between
+\nv{sa-gap-low-min} and \nv{sa-gap-low-max} F1, and about half of that comes
 from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 
 \textbf{Design rules.} Read queue state, and entry-side counters, at egress.
