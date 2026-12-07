@@ -385,3 +385,53 @@ Sources: `curves.json`:
 
 The precision at fixed recall was read off `points` by linear interpolation in
 recall, over swept points with at least 20 alarms, as in the figure.
+
+## 9. Sampling rate
+
+**Setup.** This is the telemetry's sampling rate, not probe overhead: the runs
+carried 500 probes/s, and thinning them offline changes nothing the testbed
+saw. Every 2nd, 5th or 10th probe was kept, giving 250, 100 and 50 Hz. The
+signals were rebuilt from the kept probes, the ground truth stayed at full
+rate, and the horizons stayed at 20 and 50 ms. EWMA+slope and Holt
+thresholds were re-chosen per rate on the thinned 27 Milestone 4 seeds; no
+LightGBM. At 500 Hz the script reproduces the frozen levels and the
+registered pooled F1 exactly.
+
+**F1 falls steeply with the rate.**
+
+| Rate | FQ, EWMA+slope (h = 10 / 25) | FQ, Holt (h = 10 / 25) |
+|---|---|---|
+| 500 Hz | 0.881 / 0.852 | 0.824 / 0.815 |
+| 250 Hz | 0.720 / 0.850 | 0.794 / 0.783 |
+| 100 Hz | 0.390 / 0.717 | 0.576 / 0.633 |
+| 50 Hz | 0.254 / 0.498 | 0.295 / 0.413 |
+
+**What holds at every rate,** for both predictors and both horizons:
+- FA − FQ stays below 0: −0.46 to −0.17 at 500 Hz, −0.15 to −0.085 at 50 Hz.
+- FA-egress − FA stays above 0: +0.16 to +0.47, then +0.10 to +0.15.
+- FA-egress − FQ stays near 0: every interval, t-based and bootstrap, lies
+  within [−0.027, +0.048].
+
+**What does not hold.** The lane's effect on the queue reading grows as the
+rate falls. PQ − FQ is +0.002 to +0.041 at 500 Hz and −0.023 to +0.025 at
+250 Hz. At 100 and 50 Hz it is +0.035 to +0.066, with every interval above 0,
+and the intervals reach 0.056–0.092.
+
+At 50 ms between probes, the lane is worth about 0.05 F1 to the queue reading.
+Why was not investigated. One untested possibility: during a build-up a FIFO
+probe stream leaves the queue more slowly than it entered, so reports thin out
+further, and at 20 ms spacing that is no longer small against the horizon.
+
+**Sentence it supports:** *"Thinning the probes from 500 to 50 Hz lowers the
+queue reading's F1 from 0.88 to 0.25 at 20 ms. The read-point effects keep
+their sign at every rate: the ingress-read counter stays worse than the queue
+reading, and the egress-read counter stays equal to it. Below 250 Hz,
+however, the priority lane adds 0.035–0.066 F1 to the queue reading, so the
+claim that the probe's speed does not matter holds only for dense sampling."*
+
+Sources: `sampling.json`:
+- `factors/<f>/{hz,levels,pooled/"<pred> <A|B> <cell> h=<h> <b>",contrasts/"<pred> <A|B> <contrast> h=<h> <b>"}`;
+- `reproduction_exact`.
+
+The ranges above are minima and maxima over both predictors and both
+horizons at the lower bound.
