@@ -22,6 +22,8 @@ from common import C, CV, F, S, X  # noqa: E402
 
 CONTRASTS = {'A': {'P1 PQ-FQ': 'PQ-FQ', 'P2 FA-FQ': 'FA-FQ'},
              'B': {'P5 FAe-FQ': 'FAe-FQ', 'FAe-FA': 'FAe-FA'}}
+# The registered rule of each contrast, applied as an exploratory check.
+RULES = {'P1 PQ-FQ': ('within', S.MARGIN), 'P2 FA-FQ': ('below', 0.0), 'P5 FAe-FQ': ('noninferior', S.MARGIN)}
 PRED = S.PRIMARY
 
 
@@ -114,6 +116,8 @@ def main():
                                  else sum(k * f1[how][c, h, b][s] for c, k in terms)) for s in map(str, seeds)}
                         iv = S.intervals(d)
                         row[how] = {k: iv[k] for k in ('n', 'mean', 'boot', 't')}
+                        if label in RULES:
+                            row[how]['holds'] = S.holds(iv, RULES[label])
                     row['shift'] = row['dropped']['mean'] - row['carried']['mean']
                     key = '%s h=%d %s' % (label, h, b)
                     out['contrasts'][key] = row
