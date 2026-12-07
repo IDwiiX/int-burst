@@ -478,4 +478,37 @@ cost to data is not measured. Thinning is offline: it does not show what a
 low-rate probe stream does to the queue. There is one topology, one
 bottleneck hop and synthetic on-off traffic.
 
+% ---------------------------------------------------------------------------
+\section{Design Rules and Conclusion}
+
+Whether in-band telemetry warns of a queue build-up in time depends, with
+dense sampling, on where a signal is read and on which clock the warning is
+scored, far more than on how the probe travels. (1)~Read queue state at
+egress; read arrival-side counters at egress too, or they carry the probe's
+wait. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
+and with a required lead; a window counted from the probe's send time charges
+the probe's wait and manufactures a lag. (3)~A priority lane is worth it for
+sparse probes, where FIFO reports spread out during a build-up, and for
+ingress-read signals; with dense sampling and egress reads, it changes F1 by
+a few hundredths.
+
+\begin{acks}
+[Acknowledgments to be added.] This work used AI assistance (Claude, Anthropic)
+for coding and for drafting text; the author reviewed and is responsible for
+all content. This disclosure will be finalised according to the venue's
+policy.
+\end{acks}
+
+\makeatletter
+\if@ACM@anonymous
+\section*{Use of AI tools}
+This work used AI assistance for coding and for drafting text; the authors
+reviewed and are responsible for all content. The disclosure will be
+finalised according to the venue's policy.
+\fi
+\makeatother
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
 \end{document}
