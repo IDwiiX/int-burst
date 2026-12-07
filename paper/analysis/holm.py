@@ -15,6 +15,7 @@
 # Holm's step-down at one-sided alpha = 0.025 (the level of the registered
 # two-sided 95% intervals); 0.05 for reference. A prediction survives if it is
 # rejected under both kinds of p-value. Variant: the family without P5b.
+# Bonferroni (alpha / family size) is reported for reference.
 import os
 import sys
 
@@ -126,8 +127,11 @@ def main():
         for a in ALPHAS:
             r = {kind: holm({n: out['predictions'][n][kind] for n in fam}, a) for kind in ('p_t', 'p_boot')}
             surv = {n: r['p_t']['rejected'][n] and r['p_boot']['rejected'][n] for n in fam}
+            # For reference: Bonferroni, every p against alpha / family size.
+            bonf = {n: all(out['predictions'][n][kind] is not None and out['predictions'][n][kind] <= a / len(fam)
+                           for kind in ('p_t', 'p_boot')) for n in fam}
             out['holm'][label][str(a)] = {'t': r['p_t'], 'bootstrap': r['p_boot'], 'survives': surv,
-                                          'all_survive': all(surv.values())}
+                                          'all_survive': all(surv.values()), 'bonferroni_survives': bonf}
             K.log('%s, alpha %g: %s' % (label, a, ', '.join('%s %s' % (n, 'yes' if s else 'NO') for n, s in surv.items())))
     for n in FAMILY:
         p = out['predictions'][n]
