@@ -235,3 +235,44 @@ Sources: `missing.json`:
 - `contrasts/"<contrast> h=<h> <b>"/{carried,dropped,shift}` (with `holds`);
 - `max_abs_shift`;
 - `reproduction`.
+
+## 6. Build-up definition
+
+**Setup.** One parameter changes at a time. EWMA+slope and Holt only: a
+LightGBM refit was estimated at about 80 minutes for the six settings, over
+the one-hour limit. For each setting, thresholds were re-chosen on the 27
+Milestone 4 seeds and Milestone 5 scored once. The registered setting
+reproduces the frozen levels and the registered EWMA+slope and Holt contrasts
+exactly. Campaign A's FIFO runs hold 656 build-ups as registered, from 559
+(Q = 25) to 795 (Q = 15).
+
+**Results.** Over 7 definitions × 2 predictors × 2 horizons (28 entries,
+lower bound):
+
+| Check | Holds in | Range |
+|---|---|---|
+| FA − FQ below 0 | 28 of 28 | means −0.52 to −0.12; highest interval end −0.099 |
+| (FQ − FA) − (PA − PQ) above 0 | 28 of 28 | |
+| FA-egress − FQ above −0.05 | 28 of 28 | lowest lower end −0.011 |
+| FA-egress − FA | (no rule) | at least +0.121 |
+| PQ − FQ within ±0.05 (P1) | 20 of 28 | |
+| FA-egress − FQ above 0 (P5b) | 17 of 28 | |
+
+Where P1 fails:
+- Holt at h = 10 under five of the seven definitions, including the
+  registered one (+0.041, already a registered secondary result);
+- h = 25 with Q = 25 (EWMA+slope +0.038, Holt +0.041);
+- EWMA+slope at h = 25 with k = 10 (+0.028, t-based upper end 0.051).
+
+At the upper bound, P1 holds in 26 of 28 and P5b in 10 of 28; the other
+checks hold in all 28.
+
+**Sentence it supports:** *"Over Q from 15 to 25 packets, a minimum length of
+6 to 20 ms and a merge gap of 50 to 200 ms, the counter read at ingress stays
+worse than the queue reading and the counter read at egress stays not worse.
+The lane's equivalence (P1) and FA-egress's advantage (P5b) depend on the
+definition and the predictor."*
+
+Sources: `burstdef.json`:
+- `settings/<name>/{bursts,checks/"<pred> <check> h=<h> <b>",thresholds}`;
+- `reproduction_exact`.
