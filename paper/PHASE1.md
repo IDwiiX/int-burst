@@ -276,3 +276,53 @@ definition and the predictor."*
 Sources: `burstdef.json`:
 - `settings/<name>/{bursts,checks/"<pred> <check> h=<h> <b>",thresholds}`;
 - `reproduction_exact`.
+
+## 7. Simple baselines on Milestone 5 (FIFO)
+
+**Setup.** Thresholds were chosen by the freeze's rule on the 27 Milestone 4
+seeds, then Milestone 5 was scored once. The reference is FQ LightGBM, F1
+0.877 at h = 10 and 0.858 at h = 25 on Campaign A, and 0.885 and 0.872 on
+Campaign B. F1 at h = 10 and h = 25:
+
+| Baseline | Runs | h = 10 | h = 25 |
+|---|---|---|---|
+| Fixed level on FQ's reading, every probe (2 ms) | A | 0.458 | 0.536 |
+| Same, polled every 100 ms | A | 0.149 | 0.260 |
+| Same, polled every 1 s | A | 0.031 | 0.067 |
+| Reactive (alarm once W reaches Q) | A | 0.274 | 0.293 |
+| Fluid model, counter read at egress | B | 0.856 | 0.866 |
+| Fluid model, counter read at ingress | B | 0.465 | 0.660 |
+
+**Polling.** Per seed, against FQ LightGBM, polling every second loses
+−0.842 [−0.871, −0.813] at h = 10.
+
+**Reactive detector.** Its report of W ≥ Q is in hand a median 0.8 ms after
+the onset (p10 −6.2 ms: some build-ups touch Q before they last 10 ms).
+
+At the upper bound its F1 is 0.745 and 0.768, but it falls to 0.238 and 0.257
+once a lead of 2 ms is required. There, the scorer credits the reading that
+defines the onset, which can be in hand just before the onset's 2 ms grid
+point.
+
+This is a property of the in-hand scorer at the upper bound, and the paper
+should say so. The registered lower bound, and the lead ≥ 2 ms secondary
+setting, guard against it.
+
+**Fluid model.** On the counter read at egress it is within 0.03 of FQ
+LightGBM: −0.029 [−0.045, −0.013] and −0.008 [−0.030, +0.014] (t-based).
+
+The same model on the same runs, with only the read point changed, gives
+egress − ingress = +0.387 [+0.367, +0.407] and +0.205 [+0.184, +0.226]
+(t-based; the bootstrap intervals are in the file).
+
+**Sentence it supports:** *"Polling the queue every 100 ms or every second
+gives F1 of at most 0.26 at 20 and 50 ms, and reacting once it reaches Q gives
+at most 0.29. A fluid model on the arrival counter reaches 0.86–0.87 when the
+counter is read at egress, within 0.03 of the learned predictor, but only
+0.47–0.66 when the same counter is read at ingress."*
+
+Sources: `baselines.json`:
+- `baselines/"<name>, h=<h>"/{level,cv_f1,m5/<b>/{f1,f1_lead},vs_FQ_lgbm}`;
+- `baselines/"reactive at Q, h=<h>"/delay_ms`;
+- `baselines/"fluid, egress - ingress counter, h=<h>"/paired`;
+- `reference`.
