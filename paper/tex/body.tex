@@ -444,4 +444,38 @@ refining. Across cells, LightGBM's warnings are in hand a median of
 thresholds are within \nv{cu-gap-max} F1 of the best threshold on the fresh
 seeds.
 
+% ---------------------------------------------------------------------------
+\section{Robustness and Threats}
+\label{sec:robust}
+
+\textbf{Build-up definition.}\ex\ Changing $Q$ (15, 25), the minimum length (6,
+20\,ms) or the merge gap (50, 200\,ms), with thresholds re-chosen and
+EWMA+slope and Holt only (refitting LightGBM was estimated at well over an
+hour), FA$\,-\,$FQ stays below 0 in \nv{bd-p2} entries (highest interval end
+\nv{bd-p2-hi}), \FAe$\,-\,$FQ above $-0.05$ in \nv{bd-p5}, and \FAe$\,-\,$FA is
+at least \nv{bd-faefa-min}. P1's equivalence holds in \nv{bd-p1} and P5b's
+superiority in \nv{bd-p5b}.
+
+\textbf{Lost probes.}\ex\ Probes are lost only in FIFO, when the queue is full
+(\nv{ms-loss-a} and \nv{ms-loss-b}). Dropping them from the features instead of
+carrying their last value forward moves no contrast by more than
+\nv{ms-maxshift}; P1's upper end then becomes \nv{ms-p1-tup}.
+
+\textbf{Margins and multiplicity.}\ex\ P1 passes its margin by \nv{mg-p1-slack}
+and would fail at 0.03; P5 holds at any margin. With Holm, \nv{ho-all}
+predictions survive; P1 ($p=\nv{ho-p1-pt}$, $t$-based) survives as the last
+step, and under Bonferroni it would not ($\nv{ho-bonf-thr}$).
+
+\textbf{The upper offset bound} credits a reactive detector, as above, which is
+why the lower bound is primary and a 2\,ms-lead setting is reported.
+
+\textbf{Platform.} BMv2 stamps and paces packets on the realtime clock, which
+time synchronisation stepped under WSL2 (Appendix~\ref{app:clock}); after the
+fix, the largest clock change logged in any of \nv{ck-runs} runs was
+\nv{ck-run-max}\,ms. All times are in the VM's clock. Probes take
+\nv{tb-share} of the bottleneck, far more than on a real link, so the lane's
+cost to data is not measured. Thinning is offline: it does not show what a
+low-rate probe stream does to the queue. There is one topology, one
+bottleneck hop and synthetic on-off traffic.
+
 \end{document}
