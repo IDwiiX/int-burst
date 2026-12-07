@@ -94,3 +94,53 @@ Sources: `age_model.json`:
 - `sets/<set>/modes/<mode>/by_bound/<b>/{a_priori,at_onsets,window,h_star}`;
 - `reproduction_exact` (measured ages = `data/m4-explore.json`,
   `data/m5-result.json`, `data/m5b-result.json`).
+
+## 2. Anchor figure
+
+**Setup.** The same alarms are scored twice, at h = 1 … 40: Milestone 4's
+frozen h = 25 EWMA+slope, at levels 24 (FQ) and 23 (PQ), on its 10 test seeds
+(`paper/figs/anchor.pdf`).
+
+**Send-time anchor.** FQ's in-time share is 0 up to h = 10, which is the
+registered ceiling of 1 of 318. It then rises:
+
+| h | 11 | 12 | 13 | 14 | 16 | 25 |
+|---|---|---|---|---|---|---|
+| FQ in-time share | 0.04 | 0.21 | 0.59 | 0.77 | 0.90 | 0.97 |
+
+The ceiling crosses 0.5 between h = 12 (24 ms) and 13 (26 ms). That lies
+between the item 1 model's 11.9 (W at onsets) and 14.4 (W = Q/μ). PQ's share is
+0.94 at h = 10.
+
+**In-hand clock.** The in-time share is 1 by construction, and the ceiling is
+0.97 (FQ) and 0.99 (PQ) from h = 2.
+
+**F1 of the same alarms.** Moving from the send-time anchor to the in-hand
+clock:
+
+| Cell | h = 10 | h = 25 |
+|---|---|---|
+| FQ | 0.000 → 0.615 | 0.494 → 0.832 |
+| PQ | 0.586 → 0.708 | 0.807 → 0.878 |
+
+**The PQ − FQ gap.** Per seed, it falls from +0.586 [+0.559, +0.612] to
++0.091 [+0.069, +0.112] at h = 10, and from +0.314 [+0.277, +0.350] to
++0.046 [+0.022, +0.071] at h = 25 (t-based; the bootstrap is in the file).
+Holt shows the same: +0.564 → +0.100 and +0.297 → +0.047. LightGBM keeps a
+larger in-hand gap, +0.214 and +0.123, because Milestone 4 fitted it on the
+send-time target. What remains of the gap is that of alarms tuned for the old
+anchor. With thresholds chosen for the in-hand clock, PQ − FQ on fresh seeds
+is the registered −0.006 and +0.031 (P1).
+
+**Sentence it supports:** *"Scored from the send time, the same FIFO alarms
+cannot be in time below about 26 ms, where the window first exceeds the
+probe's wait plus the path delay. The lane then looks 0.3–0.6 F1 better.
+Scored on the clock on which they are in hand, the gap falls to 0.05–0.09 with
+the same alarms."*
+
+Sources: `anchor.json`:
+- `cells/{FQ,PQ}/ewma_slope/lo/{send,hand}/[h-1]/{in_time_share,ceiling,f1}`;
+- `contrasts/"<pred> lo <anchor> h=<h>"`;
+- `h_star`;
+- `reproduction_exact` (send-time F1 = `data/m4-test.json`, in-hand F1 =
+  `data/m4-explore.json`, all three predictors and both bounds at h = 25).
