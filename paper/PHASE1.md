@@ -144,3 +144,27 @@ Sources: `anchor.json`:
 - `h_star`;
 - `reproduction_exact` (send-time F1 = `data/m4-test.json`, in-hand F1 =
   `data/m4-explore.json`, all three predictors and both bounds at h = 25).
+
+## 3. Margin sensitivity (P1, P5)
+
+**P1** (PQ − FQ, Milestone 5 Campaign A, lower bound) holds from a margin of
+0.0494, the t-based upper end at h = 25 (0.0224 at h = 10). It therefore
+passes at the registered 0.05 and at 0.10, and fails at 0.03 (h = 25 not
+resolved).
+
+**P5** (FA-egress − FQ, non-inferiority, both bounds) holds at every margin:
+every lower end is above 0.
+
+**P5 as first worded** (equivalence) needs 0.0667. It would pass only at 0.10.
+
+**Secondary settings.** P1's rule holds in 1, 7 and 12 of its 12 secondary
+entries at 0.03, 0.05 and 0.10. P5's holds in all 10 at every margin; its
+upper-bound entries are judged, so they are not counted as secondary.
+
+**Sentence it supports:** *"P1's equivalence passes the registered margin by
+0.0006 and needs a margin of at least 0.049. P5's non-inferiority holds at any
+margin, since every judged lower end of FA-egress − FQ is above 0."*
+
+Sources: `margins.json`:
+- `predictions/<P>/{critical_margin,entries,by_margin}`;
+- `secondary/<P>/holding`.
