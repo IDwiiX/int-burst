@@ -511,4 +511,57 @@ finalised according to the venue's policy.
 \bibliographystyle{ACM-Reference-Format}
 \bibliography{refs}
 
+\appendix
+
+\section{Amendments to the Pre-specification}
+\label{app:amend}
+
+All three were committed before any fresh run of the campaigns they affect.
+\emph{Amendment~1} split the fresh data into Campaign~A (unchanged program,
+P1--P4) and Campaign~B (the egress-counter patch, P5), and froze \FAe's
+thresholds and models on the M4 seeds with the egress counter interpolated
+from neighbouring ingress readings. A calibration seed (200), never scored,
+checked that interpolation against the counter the patch reads: within 1
+packet for \nv{ck-s200-1} of the FIFO probes and within 2 for \nv{ck-s200-2}
+(rule: 95\% and 99\%). \emph{Amendment~2} restated P5 from equivalence to
+non-inferiority, added P5b and the upper bound to P5, after a rehearsal on the
+freeze seeds showed \FAe\ \emph{better} than FQ; as first worded, P5 needed a
+margin of \nv{mg-p5first-crit} and would have failed. \emph{Amendment~3}
+followed a failed first recording of seed 200 (\nv{ck-first-onsets} onsets
+matched across transports) and added the clock fix of Appendix~\ref{app:clock}.
+
+\section{BMv2 Keeps Time on the Realtime Clock}
+\label{app:clock}
+
+BMv2 \nv{tb-bmv2} takes its packet timestamps and its queue pacing from
+\texttt{std::chrono::high\_resolution\_clock}, which in the installed
+libstdc++ is the system clock (\texttt{CLOCK\_REALTIME}). The collector and the
+senders use \texttt{CLOCK\_MONOTONIC}. Under WSL2, \texttt{systemd-timesyncd}
+stepped the realtime clock forward by more than a second whenever an NTP reply
+arrived, which shifted s1's clock against the collector's mid-run and broke
+the one-offset-per-run assumption. The fix paused both time syncs and gated
+every campaign: realtime minus monotonic was sampled once per second for
+10 minutes, and recording started only if no change exceeded 1\,ms. All
+\nv{ck-gates} gates passed (largest change \nv{ck-gate-max}\,ms), and every run
+logged the same difference throughout.
+
+\section{Details of the Age Model}
+
+Per build-up, the decomposition of Eq.~\ref{eq:age} is an identity. The
+a-priori terms are the only modelling. At the onsets of Campaign~A (lower
+bound), the components are $R=\nv{am-r-on}$\,ms (prio \nv{am-r-on-prio}),
+$d=\nv{am-d-on}$\,ms and $W=\nv{am-w-on}$\,ms; prio's last data departure is
+\nv{am-s-on}\,ms old. The empirical wait of probes reading $Q-1$ (\nv{am-wnear}\,ms)
+predicts worse than $Q/\mu$ because it mixes filling and draining queues.
+Probes sent in the 20\,ms before an onset are in hand a median of
+\nv{am-l10}\,ms after they were sent in FIFO (\nv{am-l10-prio}\,ms in prio),
+while their reading is \nv{am-d10}\,ms old in hand; \nv{am-in10-fifo} build-ups
+had such a probe in hand in time in FIFO, \nv{am-in10-prio} in prio.
+
+\section{Artifact Availability}
+
+Code, recorded runs, frozen thresholds and models, result files and the
+scripts that generate every number and figure in this paper:
+\anon[repository link removed for review]{[repository link TBD]}.
+
 \end{document}
