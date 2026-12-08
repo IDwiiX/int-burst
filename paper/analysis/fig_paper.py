@@ -8,6 +8,7 @@
 #   forest  per-seed paired differences of F1, lower offset bound:
 #           PQ - FQ with Milestone 4's frozen EWMA+slope alarms, send-time
 #           anchor and in-hand clock (paper/results/anchor.json, 10 seeds);
+#           stages are labelled for readers: E2 (the 2x2 study), E3 (fresh seeds)
 #           P1, P2, P5, FA-egress - FA (data/m5-result.json, m5b-result.json,
 #           20 seeds each); the fluid model, egress - ingress counter
 #           (paper/results/baselines.json). Grey band: the +-0.05 margin.
@@ -37,8 +38,8 @@ def forest_rows():
     B = K.load_json('data/m5b-result.json')['result']['settings']['primary']
     bl = K.load_json('paper/results/baselines.json')['baselines']
     rows = [('Transport: PQ − FQ', None),
-            ('same alarms, send-time anchor (M4)' + DAG, {h: an['ewma_slope lo send h=%d' % h] for h in (10, 25)}),
-            ('same alarms, in-hand clock (M4)' + DAG, {h: an['ewma_slope lo hand h=%d' % h] for h in (10, 25)}),
+            ('same alarms, send-time anchor (E2)' + DAG, {h: an['ewma_slope lo send h=%d' % h] for h in (10, 25)}),
+            ('same alarms, in-hand clock (E2)' + DAG, {h: an['ewma_slope lo hand h=%d' % h] for h in (10, 25)}),
             ('P1: fresh seeds, in hand (A)', {h: A[str(h)]['contrasts']['PQ-FQ'] for h in (10, 25)}),
             ('Read point', None),
             ('P2: FA − FQ (A)', {h: A[str(h)]['contrasts']['FA-FQ'] for h in (10, 25)}),
