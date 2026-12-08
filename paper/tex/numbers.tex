@@ -180,6 +180,12 @@
 \expandafter\def\csname nv@age-b-pa\endcsname{4.8}
 % data/m5b-result.json: result/age/FAe/lo/median
 \expandafter\def\csname nv@age-b-fae\endcsname{4.1}
+% derived: smaller |P2 mean|, data/m5-result.json predictions/P2/intervals, 2 dp
+\expandafter\def\csname nv@ab-p2-lo\endcsname{0.15}
+% derived: larger |P2 mean|, data/m5-result.json predictions/P2/intervals, 2 dp
+\expandafter\def\csname nv@ab-p2-hi\endcsname{0.22}
+% derived: data/m5-result.json predictions/P4/intervals/mean, whole ms
+\expandafter\def\csname nv@ab-p4\endcsname{21}
 % derived: kept seeds of data/m5-result.json + data/m5b-result.json
 \expandafter\def\csname nv@n-total\endcsname{40}
 % data/m5-result.json: predictions/P2/intervals/10/mean (absolute value)
@@ -360,6 +366,14 @@
 \expandafter\def\csname nv@an-it-fq-16\endcsname{0.90}
 % paper/results/anchor.json: cells/FQ/ewma_slope/lo/send/[h=25]/in_time_share
 \expandafter\def\csname nv@an-it-fq-25\endcsname{0.97}
+% derived: smaller |mean| of anchor.json contrasts/ewma_slope lo send h=10,25, 2 dp
+\expandafter\def\csname nv@ab-send-lo\endcsname{0.31}
+% derived: larger |mean| of anchor.json contrasts/ewma_slope lo send h=10,25, 2 dp
+\expandafter\def\csname nv@ab-send-hi\endcsname{0.59}
+% derived: smaller |mean| of anchor.json contrasts/ewma_slope lo hand h=10,25, 2 dp
+\expandafter\def\csname nv@ab-hand-lo\endcsname{0.05}
+% derived: larger |mean| of anchor.json contrasts/ewma_slope lo hand h=10,25, 2 dp
+\expandafter\def\csname nv@ab-hand-hi\endcsname{0.09}
 % paper/results/anchor.json: cells/PQ/ewma_slope/lo/send/[h=10]/in_time_share
 \expandafter\def\csname nv@an-it-pq-10\endcsname{0.94}
 % paper/results/margins.json: predictions/P1/critical_margin
