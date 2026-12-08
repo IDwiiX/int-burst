@@ -100,7 +100,7 @@ the wait into an apparent lag: a warning can then count only if
 $W+d<h\Delta$ (Section~\ref{sec:model}). (2)~A pre-specified test of this account on
 \nv{n-total} fresh, clock-gated seeds in two campaigns, one of them with
 a P4 change that reads the arrival counter again at egress. All six
-predictions hold and survive a Holm correction. The read point decides
+predictions hold and survive a Holm correction\ex. The read point decides
 whether the arrival counter helps: at ingress it costs \nv{p2-25-abs} to
 \nv{p2-10-abs} F1; at egress it is as good as the queue depth. The lane's
 advantage for the queue depth falls to \nv{p1-25-m} at most
@@ -311,11 +311,11 @@ No seed was excluded.
 \textbf{Statistics.} Each prediction is judged on per-seed paired differences.
 A rule holds only if both a percentile bootstrap (10{,}000 resamples) and a
 $t$-based 95\% interval satisfy it; brackets give the envelope of
-the two. Across the six predictions we apply Holm's step-down
-procedure~\cite{holm1979}, with an intersection--union $p$-value per
-prediction and TOST~\cite{schuirmann1987tost} for equivalence. Everything not
-among the six predictions and their pre-specified secondary settings is
-exploratory, marked \ex\ in tables and figures.
+the two. After the data were seen, we applied Holm's step-down
+procedure~\cite{holm1979} across the six predictions\ex, with an
+intersection--union $p$-value per prediction and TOST~\cite{schuirmann1987tost}
+for equivalence. Everything not among the six predictions and their
+pre-specified secondary settings is exploratory, marked \ex.
 
 % ---------------------------------------------------------------------------
 \section{Results}
