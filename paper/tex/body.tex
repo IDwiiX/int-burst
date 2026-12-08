@@ -30,26 +30,24 @@
 \affiliation{\institution{[affiliation TBD]}\country{}}
 
 \begin{abstract}
-In-band network telemetry (INT) lets a probe carry the state of each queue it
-crosses, which makes it a natural input for warning of a queue build-up before
-it happens. A first evaluation on our testbed concluded that probes waiting in
-the congested FIFO queue report it too late, and that probes need a
-priority lane. We show that this lag came from scoring each warning from the
-probe's send time. A queue depth read at a switch's egress is about one path
-delay old when the report is in hand; only a signal read at ingress also
-carries the probe's own queue wait. On a P4 software testbed with
-millisecond-scale build-ups, we pre-specified six predictions, timestamped in
-git, and tested them on \nv{n-total} fresh seeds; all six held. Scored on the
-clock on which reports are in hand, the lane's advantage for the queue reading
-(20 and 50\,ms ahead) falls from \nv{an-ew-send-10-m} and \nv{an-ew-send-25-m}
-F1 to \nv{an-ew-hand-10-m} and \nv{an-ew-hand-25-m} with the same alarms, and
-to \nv{p1-10-m} and \nv{p1-25-m} on fresh seeds. An arrival counter read at
-ingress loses \nv{p2-25-abs} to \nv{p2-10-abs} F1, while the same counter read
-at egress is as good as the queue reading. At sparse sampling (100\,Hz and
-below) the lane again adds \nv{sa-gap-low-min} to \nv{sa-gap-low-max} F1;
-about half of that is explained by FIFO reports thinning out during a
-build-up. With dense sampling, where a signal is read and which clock scores
-the warning matter far more than how the probe travels.
+In-band network telemetry (INT) lets probes carry the state of each queue
+they cross, a natural input for warning of a queue build-up before it starts.
+A probe that waits in a congested FIFO queue arrives late, which suggests that
+probes need a priority lane. We show that this lateness comes from how
+warnings are scored, not from stale information. A queue depth read at egress
+is about one path delay old when its report is in hand; only a signal read at
+ingress also carries the probe's own queue wait. Counting each warning's
+window from the probe's send time charges that wait to the warning. On a P4
+software testbed with millisecond-scale build-ups, rescoring the same alarms
+on the clock on which reports are in hand shrinks the priority lane's
+advantage from \nv{ab-send-lo}--\nv{ab-send-hi} F1 to
+\nv{ab-hand-lo}--\nv{ab-hand-hi}. Six predictions specified before data
+collection held on \nv{n-total} fresh seeds: an arrival counter read at
+ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
+while the same counter read at egress is as good as the queue depth. With
+dense sampling, where a signal is read and which clock scores the warning
+matter more than how the probe travels; at 100\,Hz or below, the lane helps
+again.
 \end{abstract}
 
 \begin{CCSXML}
