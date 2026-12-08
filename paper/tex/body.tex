@@ -117,25 +117,29 @@ it pays off for sparse probes and for signals read at ingress.
 \section{Background and Related Work}
 
 \begin{table*}[t]
-\caption{Positioning: what each line of work reads, and what it is for.}
+\caption{Positioning. Columns 2--4 state only what each work's abstract
+says; ``not stated'' means the abstract does not say, not that the work does
+not. $^\S$Abstract of the arXiv preprint; the journal abstract could not be
+retrieved.}
 \label{tab:related}
 \footnotesize
-\begin{tabular}{@{}p{0.27\textwidth}p{0.40\textwidth}p{0.29\textwidth}@{}}
+\begin{tabular}{@{}p{0.155\textwidth}p{0.30\textwidth}p{0.235\textwidth}p{0.25\textwidth}@{}}
 \toprule
-Work & Reads & Used for \\
+Work & Reads & Used for & Timing, as the abstract states it \\
 \midrule
-INT-MD vs.\ INT-XD~\cite{int21} & per-hop metadata, embedded in the packet or exported per node (``postcards'') & carrying telemetry \\
-HPCC~\cite{li2019hpcc} & INT load information carried in data packets & congestion control \\
-PINT~\cite{basat2020pint} & probabilistic per-packet INT & low-overhead telemetry \\
-InfoSen-INT~\cite{xu2024infosen} & INT added by each switch according to its information content & overhead against accuracy \\
-NTP-INT~\cite{zhang2025ntpint} & INT on switches predicted to be loaded & probe path planning \\
-HINT~\cite{sacco2023hint} & INT delivered to end hosts & learned congestion control \\
-ConQuest~\cite{chen2019conquest}, BurstRadar~\cite{joshi2018burstradar} & queue state inside the switch & culprits of a build-up \\
-QALL~\cite{liu2024qall} & local queue occupancy and its trend & load balancing \\
-Planck~\cite{rasley2014planck} & mirrored packets, millisecond scale & monitoring, rerouting \\
-Age of Information~\cite{kaul2012aoi,yates2021aoi} & age of the newest status update & update scheduling \\
+INT-MD vs.\ INT-XD~\cite{int21} & per-hop metadata, embedded in the packet or exported per node (``postcards'') & carrying telemetry & not stated (no abstract) \\
+HPCC~\cite{li2019hpcc} & precise link load from INT & congestion control & INT information delayed during congestion \\
+PINT~\cite{basat2020pint} & requested data spread over packets, bounded per-packet overhead & telemetry at low overhead & not stated \\
+InfoSen-INT~\cite{xu2024infosen} & telemetry each switch inserts by its information content & INT overhead against monitoring accuracy & not stated \\
+NTP-INT$^\S$~\cite{zhang2025ntpint} & probes planned toward switches predicted to be loaded & finer information at lower control overhead & not stated \\
+HINT~\cite{sacco2023hint} & processing delay and queue occupancy inserted into packets & learning-based TCP at end hosts & not stated \\
+ConQuest~\cite{chen2019conquest} & flows contributing to a queue build-up, in the data plane & targeted marking, dropping, rerouting & 1\,ms timescale \\
+BurstRadar~\cite{joshi2018burstradar} & telemetry of the packets involved in microbursts & microburst monitoring & microbursts of 10s--100s of $\mu$s \\
+QALL~\cite{liu2024qall} & local queue occupancy, its trend and the dequeue interval & load balancing & decision delay, as a metric \\
+Planck~\cite{rasley2014planck} & mirrored packets & monitoring, traffic engineering & 280\,$\mu$s--7\,ms timescales \\
+Age of Information~\cite{kaul2012aoi,yates2021aoi} & time-stamped status updates & timely status at monitors & the age of updates is the subject \\
 \midrule
-This work & queue depth and arrival counter, read at ingress or at egress & warning ahead of a build-up, scored on the age of the reading in hand \\
+This work & queue depth and arrival counter, read at ingress or at egress & warning ahead of a build-up & age of the reading in hand; read point; scoring clock \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -145,20 +149,26 @@ embed per-hop metadata in a packet (INT-MD) or export it per node to a
 collector, a mode also known as ``postcards'' (INT-XD). We use embedded
 metadata in dedicated probes, read by an XDP~\cite{hoiland2018xdp} sink. Much
 INT work trades overhead against information: PINT~\cite{basat2020pint}
-bounds per-packet overhead probabilistically, InfoSen-INT~\cite{xu2024infosen}
-lets each switch decide what is worth adding, and NTP-INT~\cite{zhang2025ntpint}
-predicts which switches will be loaded and probes those. HPCC~\cite{li2019hpcc}
-and HINT~\cite{sacco2023hint} feed INT to congestion control. These works
-decide \emph{what} to read and \emph{how often}; we ask \emph{where on the
-switch} a signal is read and how old it is when a decision can use it.
+bounds the data added to each packet, InfoSen-INT~\cite{xu2024infosen} lets
+each switch decide whether and what to insert by its information content, and
+NTP-INT~\cite{zhang2025ntpint} predicts which switches will be loaded and plans
+probe paths to them. HPCC~\cite{li2019hpcc} uses INT for congestion control
+and addresses INT information that is delayed during congestion;
+HINT~\cite{sacco2023hint} inserts processing delay and queue occupancy into
+packets for an end-host TCP algorithm that learns. We ask \emph{where on the
+switch} a signal is read, how old it is when a decision can use it, and on
+which clock a warning is scored.
 
 \textbf{Queue build-ups.} In data centers, microbursts last tens to hundreds
-of microseconds~\cite{zhang2017microbursts}. Inside the switch, they are
-measured by ConQuest~\cite{chen2019conquest} and by
-BurstRadar~\cite{joshi2018burstradar}, and QALL~\cite{liu2024qall} balances
-load locally on queue occupancy and its trend. Planck~\cite{rasley2014planck} showed that sampling at millisecond
-scale changes what monitoring can react to. We work at the collector, one
-network hop away, which is where the age of a reading appears.
+of microseconds~\cite{zhang2017microbursts}. In the data plane,
+ConQuest~\cite{chen2019conquest} identifies the flows that contribute to a
+queue build-up, BurstRadar~\cite{joshi2018burstradar} captures telemetry for
+the packets involved in microbursts, and QALL~\cite{liu2024qall} balances load
+on local queue occupancy, its trend and the dequeue interval.
+Planck~\cite{rasley2014planck} argues that monitoring that takes hundreds of
+milliseconds cannot respond to transient congestion, and extracts network
+state at sub-millisecond to millisecond timescales. We work at the collector,
+one network hop away, which is where the age of a reading appears.
 
 \textbf{Freshness.} Age of Information~\cite{kaul2012aoi,yates2021aoi}
 measures how old the newest update at a monitor is. Our in-hand age is the age
