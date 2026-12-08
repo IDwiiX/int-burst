@@ -501,8 +501,8 @@ bottleneck hop and synthetic on-off traffic.
 % ---------------------------------------------------------------------------
 \section{Design Rules and Conclusion}
 
-Whether in-band telemetry warns of a queue build-up in time depends, with
-dense sampling, on where a signal is read and on which clock the warning is
+On our testbed, whether in-band telemetry warns of a queue build-up in time
+depends, with dense sampling, on where a signal is read and on which clock the warning is
 scored, far more than on how the probe travels. (1)~Read queue state at
 egress; read arrival-side counters at egress too, or they carry the probe's
 wait. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
