@@ -517,8 +517,7 @@ policy.
 
 \makeatletter
 \if@ACM@anonymous
-\section*{Use of AI tools}
-This work used AI assistance for coding and for drafting text; the authors
+\paragraph{Use of AI tools.} This work used AI assistance for coding and for drafting text; the authors
 reviewed and are responsible for all content. The disclosure will be
 finalised according to the venue's policy.
 \fi
@@ -552,7 +551,8 @@ matched across transports) and added the clock fix of Appendix~\ref{app:clock}.
 BMv2 \nv{tb-bmv2} takes its packet timestamps and its queue pacing from
 \texttt{std::chrono::high\_resolution\_clock}, which in the installed
 libstdc++ is the system clock (\texttt{CLOCK\_REALTIME}). The collector and the
-senders use \texttt{CLOCK\_MONOTONIC}. Under WSL2, \texttt{systemd-timesyncd}
+senders use \texttt{CLOCK\_MONOTONIC}. Under WSL2,
+\texttt{systemd\discretionary{-}{}{-}timesyncd}
 stepped the realtime clock forward by more than a second whenever an NTP reply
 arrived, which shifted s1's clock against the collector's mid-run and broke
 the one-offset-per-run assumption. The fix paused both time syncs and gated
