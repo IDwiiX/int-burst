@@ -76,11 +76,14 @@ telemetry (INT)~\cite{int21,tan2021intsurvey} offers per-packet queue state
 instead: each switch writes its state into the probe as the probe passes.
 It is natural to ask whether that state can warn of a build-up \emph{in time}.
 
-Our first evaluation said no. A probe that waits in the congested FIFO queue
-reaches the collector late, so a warning it raises 20\,ms before a build-up was
-almost never in hand before the build-up began (\nv{m4-ceil-fifo} build-ups),
-while probes in a strict-priority lane were (\nv{m4-ceil-prio}). The obvious
-remedy is to give probes a lane. This paper shows that the lag was an artefact
+Our earlier evaluations said no. In the original evaluation (E1), with probes
+in the FIFO queue, LightGBM's warnings 20\,ms ahead reached an F1 of only
+\nv{m3-lg-old-10} once each had to be in hand in time, and we concluded that a
+probe waiting in the congested queue reports it too late. A $2{\times}2$ study
+(E2) then compared FIFO with a strict-priority lane for probes. Scored the same
+way, a probe sent in the 20\,ms before a build-up was in hand before it began
+for \nv{m4-ceil-fifo} build-ups in FIFO and \nv{m4-ceil-prio} with the lane.
+The obvious remedy is to give probes a lane. This paper shows that the lag was an artefact
 of the scoring. Each warning's window was counted from the probe's
 \emph{send} time. But a probe reads the queue depth as it \emph{leaves} the
 queue, so its reading is about one path delay old when it arrives; the probe's
@@ -266,13 +269,12 @@ in time only from $h^*=(\hat a+\hat W+\hat d)/\Delta=\nv{am-hstar}$ periods
 \section{Method}
 \label{sec:method}
 
-\textbf{Three stages.} We report one study in three stages. A preliminary
-comparison on a separate \nv{m3-runs}-run dataset (M3) chose the predictor: with
-corrected deadlines, LightGBM~\cite{ke2017lightgbm} had the highest F1 of
-\nv{m3-models} predictors at every horizon (\nv{m3-lg-5}--\nv{m3-lg-25}). An
-exploratory $2{\times}2$ study (M4, \nv{m4-seeds} seeds) is where the account
-above was found. The confirmation (M5) tested it on fresh seeds and is the
-primary evidence.
+\textbf{Three stages.} We report one study in three stages. E1, the original
+evaluation on a separate \nv{m3-runs}-run dataset, compared \nv{m3-models}
+predictors: with corrected deadlines, LightGBM~\cite{ke2017lightgbm} had the
+highest F1 at every horizon (\nv{m3-lg-5}--\nv{m3-lg-25}). E2, a $2{\times}2$
+study on \nv{m4-seeds} seeds, is where the account above was found. E3, the
+confirmation on fresh seeds, tested it and is the primary evidence.
 
 \textbf{Labels and clocks.} Onsets come from the backlog on s1's clock. s1's
 clock is mapped to the collector's with one offset per run, known only
@@ -290,7 +292,7 @@ inside a build-up are dropped, and a build-up is warned if an alarm is in hand
 in the $h\Delta$ before it. Horizons are $h=10$ and $25$ periods (20 and
 50\,ms). Per cell, LightGBM (primary) is trained on lags, moving averages,
 slopes and rolling statistics of the cell's two signals; EWMA+slope and Holt
-are secondary. Thresholds and models were frozen on the \nv{m4-seeds} M4 seeds
+are secondary. Thresholds and models were frozen on the \nv{m4-seeds} E2 seeds
 (5-fold cross-validation grouped by seed) and stored with their SHA-256; the
 scoring script fits and chooses nothing.
 
@@ -319,7 +321,7 @@ exploratory, marked \ex\ in tables and figures.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{anchor}
-\caption{\ex\ The same alarms (M4's frozen EWMA+slope, \nv{m4-test-seeds} test seeds) scored
+\caption{\ex\ The same alarms (E2's frozen EWMA+slope, \nv{m4-test-seeds} test seeds) scored
 from the send time (dashed) and on the in-hand clock (solid). Top: share of
 warned build-ups whose warning was in hand in time; the line marks the model's
 $h^*$. Bottom: F1.}
@@ -370,7 +372,7 @@ depth (\FAe: \nv{age-b-fae}\,ms).
 \centering
 \includegraphics[width=\columnwidth]{forest}
 \caption{Per-seed paired differences of F1 with the envelope of both 95\%
-intervals. M5 rows: \nv{n-a} fresh seeds each; M4 rows: \nv{m4-test-seeds} seeds. Grey band: the
+intervals. E3 rows: \nv{n-a} fresh seeds each; E2 rows: \nv{m4-test-seeds} seeds. Grey band: the
 pre-specified margin of $\pm0.05$.}
 \label{fig:forest}
 \end{figure}
@@ -434,7 +436,7 @@ explains part of the lane's gain at sparse sampling, not all of it.
 
 \begin{table}[t]
 \caption{F1 on fresh seeds (lower bound). LightGBM rows are the frozen models;
-baselines\ex\ use thresholds chosen by the same rule on the M4 seeds.}
+baselines\ex\ use thresholds chosen by the same rule on the E2 seeds.}
 \label{tab:baselines}
 \footnotesize
 \input{tab_baselines}
@@ -529,7 +531,7 @@ finalised according to the venue's policy.
 All three were committed before any fresh run of the campaigns they affect.
 \emph{Amendment~1} split the fresh data into Campaign~A (unchanged program,
 P1--P4) and Campaign~B (the egress-counter patch, P5), and froze \FAe's
-thresholds and models on the M4 seeds with the egress counter interpolated
+thresholds and models on the E2 seeds with the egress counter interpolated
 from neighbouring ingress readings. A calibration seed (200), never scored,
 checked that interpolation against the counter the patch reads: within 1
 packet for \nv{ck-s200-1} of the FIFO probes and within 2 for \nv{ck-s200-2}
