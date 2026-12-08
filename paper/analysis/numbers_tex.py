@@ -118,6 +118,10 @@ def registered(s):
         for cell, by in res['result']['age'].items():
             s.put('age-%s-%s' % (camp, cell.lower()), uns(by['lo']['median'], 1),
                   '%s: result/age/%s/lo/median' % (f, cell))
+    p2 = sorted(abs(A['predictions']['P2']['intervals'][h]['mean']) for h in ('10', '25'))
+    s.put('ab-p2-lo', uns(p2[0], 2), 'derived: smaller |P2 mean|, data/m5-result.json predictions/P2/intervals, 2 dp')
+    s.put('ab-p2-hi', uns(p2[1], 2), 'derived: larger |P2 mean|, data/m5-result.json predictions/P2/intervals, 2 dp')
+    s.put('ab-p4', '%d' % round(p4['intervals']['mean']), 'derived: data/m5-result.json predictions/P4/intervals/mean, whole ms')
     s.put('n-total', len(A['kept']) + len(B['kept']), 'derived: kept seeds of data/m5-result.json + data/m5b-result.json')
     for h in ('10', '25'):
         s.put('p2-%s-abs' % h, uns(abs(A['predictions']['P2']['intervals'][h]['mean'])),
@@ -233,6 +237,12 @@ def anchor(s):
         x = r['cells']['FQ']['ewma_slope']['lo']['send'][h - 1]
         s.put('an-it-fq-%d' % h, uns(x['in_time_share'], 2),
               'paper/results/anchor.json: cells/FQ/ewma_slope/lo/send/[h=%d]/in_time_share' % h)
+    # Rounded for the abstract (two decimals), lower and upper of each pair.
+    pair = lambda a, b: sorted(abs(r['contrasts']['ewma_slope lo %s h=%d' % (a, h)]['mean']) for h in (10, 25))
+    for a in ('send', 'hand'):
+        lo, hi = pair(a, None)
+        s.put('ab-%s-lo' % a, uns(lo, 2), 'derived: smaller |mean| of anchor.json contrasts/ewma_slope lo %s h=10,25, 2 dp' % a)
+        s.put('ab-%s-hi' % a, uns(hi, 2), 'derived: larger |mean| of anchor.json contrasts/ewma_slope lo %s h=10,25, 2 dp' % a)
     x = r['cells']['PQ']['ewma_slope']['lo']['send'][9]
     s.put('an-it-pq-10', uns(x['in_time_share'], 2), 'paper/results/anchor.json: cells/PQ/ewma_slope/lo/send/[h=10]/in_time_share')
 
