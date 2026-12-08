@@ -223,6 +223,7 @@ data, on s1's clock, on a 2\,ms grid.
 \begin{figure}[t]
 \centering
 \input{fig_timeline}
+\Description{A time axis with five marks: send, enqueue, dequeue, report in hand, onset. Braces split the probe's lag into sender-to-switch time, queue wait and path delay; arrows show the age in hand of an egress reading and of an ingress reading, and the two scoring windows.}
 \caption{One FIFO probe before an onset $o$: sent at $s$, enqueued at $i$,
 dequeued at $e$, in hand at the collector at $k$. A reading taken at egress is
 $d$ old in hand; one taken at ingress $W{+}d$. $R$ is the time from the newest
@@ -321,6 +322,7 @@ exploratory, marked \ex\ in tables and figures.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{anchor}
+\Description{Two stacked line plots against the horizon in milliseconds. Top: the in-time share under the send-time anchor is zero for FQ up to 20 ms and near one for PQ. Bottom: F1 of the same alarms; the in-hand curves for FQ and PQ lie close together, while FQ under the send-time anchor stays far below.}
 \caption{\ex\ The same alarms (E2's frozen EWMA+slope, \nv{m4-test-seeds} test seeds) scored
 from the send time (dashed) and on the in-hand clock (solid). Top: share of
 warned build-ups whose warning was in hand in time; the line marks the model's
@@ -371,6 +373,7 @@ depth (\FAe: \nv{age-b-fae}\,ms).
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{forest}
+\Description{A forest plot of per-seed differences in F1 with intervals, at 20 and 50 ms. The lane's advantage shrinks from large positive values under the send-time anchor to near zero on fresh seeds; the ingress-read counter is clearly negative against the queue reading, and the egress-read counter is near zero or slightly positive.}
 \caption{Per-seed paired differences of F1 with the envelope of both 95\%
 intervals. E3 rows: \nv{n-a} fresh seeds each; E2 rows: \nv{m4-test-seeds} seeds. Grey band: the
 pre-specified margin of $\pm0.05$.}
@@ -407,6 +410,7 @@ still matters where the signal is read at ingress: PA$\,-\,$FA is
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{rate}
+\Description{Two panels, EWMA+slope and Holt, of the lane's gain for the queue reading against the probe rate from 500 to 50 Hz. The gain is near zero at 500 and 250 Hz and about 0.05 at 100 and 50 Hz; delaying the priority reports by the extra report spacing of FIFO removes part of it.}
 \caption{\ex\ The lane's gain for the queue depth (PQ$\,-\,$FQ, Campaign~A,
 probes thinned offline) and, in grey, the same with every prio report delayed
 by $\Delta R$, the FIFO$\,-\,$prio difference in $R$ at that rate.}
