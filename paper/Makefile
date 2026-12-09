@@ -1,7 +1,7 @@
 # Paper: both versions from one source (tex/body.tex).
 #   make            numbers, figures and both PDFs into build/
 #   make pdf        only the two PDFs (from the committed numbers and figures)
-PY ?= ../.venv/bin/python
+PY ?= .venv/bin/python
 OUT = build
 
 .PHONY: all numbers figures pdf clean
