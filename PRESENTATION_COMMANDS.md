@@ -1,6 +1,6 @@
 # Presentation commands
 
-Run everything from `~/int-burst`. The README test plan is older than Milestone 2 and
+Run everything from `~/int-burst`. The test plan in `docs/runbook.md` is older than Milestone 2 and
 still uses `traffic/burst.py` and iperf3, so use this sheet instead.
 
 **Checked on 2026-11-06**

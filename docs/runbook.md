@@ -1,6 +1,8 @@
-# int-burst
+# Runbook
 
-Milestone 1 of a microburst-prediction project. The goal is a real INT telemetry path on BMv2 that produces a per-hop queue-depth time series at the sink. This milestone has no ML.
+Step-by-step commands for every milestone: building the testbed, recording runs and reproducing each analysis. The overview is in the [README](../README.md).
+
+Milestone 1 sets up the telemetry path. The goal is a real INT telemetry path on BMv2 that produces a per-hop queue-depth time series at the sink. This milestone has no ML.
 
 ```
 h1 --probe 1 kHz--> s1 ==bottleneck==> s2 --> h2 [XDP int_sink -> ring buffer -> collector -> CSV]
@@ -47,7 +49,7 @@ make venv       # .venv with numpy, pandas, matplotlib, thrift (already created)
 
 ## Test plan
 
-Run all commands from `~/int-burst`. These steps need sudo or the Mininet CLI, so you run them. Paste back everything marked **paste**.
+Run all commands from the repository root. These steps need sudo or the Mininet CLI.
 
 One-time setup:
 
@@ -57,7 +59,7 @@ source ~/p4dev-python-venv/bin/activate
 BPFTOOL=/usr/lib/linux-tools/6.8.0-147-generic/bpftool   # /usr/sbin/bpftool is a broken wrapper on WSL
 ```
 
-You will use several terminals. Run `cd ~/int-burst` in each, and set `BPFTOOL` in any terminal where you call bpftool.
+You will use several terminals. Run each from the repository root, and set `BPFTOOL` in any terminal where you call bpftool.
 
 ### 0. Start the network
 
@@ -74,8 +76,6 @@ In another terminal, check that the switches run without per-packet logging. The
 ```
 ps -o args= -C simple_switch_grpc
 ```
-**paste**: pingall result, and the ps line for one switch.
-
 T2 (no sudo):
 ```
 control/shape_queue.sh 2000 64
@@ -101,8 +101,6 @@ After T4 finishes, press Ctrl-C in T3 to get the counter summary. Then:
 ```
 .venv/bin/python analysis/check_csv.py data/a
 ```
-**paste**: the collector output (attach line plus counters), the sender summary, the bpftool output, and the check_csv output.
-
 Expected results:
 - every probe has 2 rows;
 - hop 0 is swid 1 and hop 1 is swid 2;
@@ -143,8 +141,6 @@ Expected results:
 
 If the queue never builds, BMv2 may not keep up at 2500 pps on this machine. In that case lower both rates, for example `control/shape_queue.sh 1500 64` and `--rate 6M`. If int_pkts falls well below sent with bursts off, BMv2 itself is the bottleneck. Use a lower probe rate and note it.
 
-**paste**: the check_csv output and the settings you ended up with.
-
 ### 3. Main run with bursts
 
 The iperf3 server from step 2 is still running in T6.
@@ -166,8 +162,6 @@ Then press Ctrl-C in T3 and run:
 .venv/bin/python analysis/check_csv.py data/b
 .venv/bin/python analysis/analyze.py data/b.csv --Q 20 --k 5 --h 10 --sched data/b.sched
 ```
-**paste**: the collector counters, the sender summary, the burst.py last line, the check_csv output, and the analyze output. Also send `data/b.qdepth.png`.
-
 ### 4. Pass mode and tcpdump
 
 T3 (pass mode):
@@ -190,8 +184,6 @@ Expected results:
 
 Now restart T3 without `-p` and repeat the T5 and T4 commands. tcpdump should capture 0 packets, because XDP drops the probes before the packet tap.
 
-**paste**: both tcpdump outputs.
-
 ### 5. Other traffic unaffected
 
 First run `control/shape_queue.sh reset`, so this test compares with and without XDP, not shaping. With the collector running in drop mode, in the Mininet CLI:
@@ -202,8 +194,6 @@ mininet> h2 iperf3 -s -1 -D
 mininet> h1 iperf3 -c 10.0.2.2 -t 10
 ```
 Stop the collector with Ctrl-C and run the same four commands again. Afterwards, run `control/shape_queue.sh 2000 64` to restore the shaping.
-
-**paste**: the ping summaries and iperf3 receiver lines from both runs.
 
 ### Stop
 
