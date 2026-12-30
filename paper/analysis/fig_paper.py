@@ -6,7 +6,7 @@
 # and t-based). Filled circle: h = 10 (20 ms); open square: h = 25 (50 ms).
 # A dagger marks an exploratory row (decided after the data were seen).
 #   forest  per-seed paired differences of F1, lower offset bound:
-#           PQ - FQ with Milestone 4's frozen EWMA+slope alarms, send-time
+#           PQ - FQ with Milestone 4's frozen LightGBM alarms, send-time
 #           anchor and in-hand clock (paper/results/anchor.json, 10 seeds);
 #           stages are labelled for readers: E2 (the 2x2 study), E3 (fresh seeds)
 #           P1, P2, P5, FA-egress - FA (data/m5-result.json, m5b-result.json,
@@ -37,9 +37,9 @@ def forest_rows():
     A = K.load_json('data/m5-result.json')['result']['settings']['primary']
     B = K.load_json('data/m5b-result.json')['result']['settings']['primary']
     bl = K.load_json('paper/results/baselines.json')['baselines']
-    rows = [('Transport: PQ − FQ', None),
-            ('same alarms, send-time anchor (E2)' + DAG, {h: an['ewma_slope lo send h=%d' % h] for h in (10, 25)}),
-            ('same alarms, in-hand clock (E2)' + DAG, {h: an['ewma_slope lo hand h=%d' % h] for h in (10, 25)}),
+    rows = [('Transport: PQ − FQ, LightGBM', None),
+            ('same alarms, send-time anchor (E2)' + DAG, {h: an['lgbm lo send h=%d' % h] for h in (10, 25)}),
+            ('same alarms, in-hand clock (E2)' + DAG, {h: an['lgbm lo hand h=%d' % h] for h in (10, 25)}),
             ('P1: fresh seeds, in hand (A)', {h: A[str(h)]['contrasts']['PQ-FQ'] for h in (10, 25)}),
             ('Read point', None),
             ('P2: FA − FQ (A)', {h: A[str(h)]['contrasts']['FA-FQ'] for h in (10, 25)}),
@@ -79,7 +79,7 @@ def forest():
         ax.get_yticklabels()[i].set_color(FS.INK)
     ax.tick_params(axis='y', length=0)
     ax.set_ylim(y + 0.4, 0.6)
-    ax.set_xlim(-0.34, 0.68)
+    ax.set_xlim(-0.34, 0.74)
     ax.set_xticks([-0.2, 0, 0.2, 0.4, 0.6])
     ax.set_xticklabels(['−0.2', '0', '+0.2', '+0.4', '+0.6'])
     ax.set_xlabel('per-seed difference in F1 (mean, 95% intervals)')
