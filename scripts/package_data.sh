@@ -31,8 +31,8 @@ cat > "$top/README.md" <<EOF
 
 The $n runs behind "Where and When: The Freshness of In-Band Telemetry for
 Warning of Queue Build-ups". Code, frozen models, result files and the paper's
-scripts are in the code repository; unpack this archive over it, so that the
-files land in its \`data/\` folder. Recorded at repository commits named in each
+scripts are in the code repository; to run them, copy the files in \`data/\` here
+into its \`data/\` folder. Recorded at repository commits named in each
 \`.run\` file; packed at $(git rev-parse --short HEAD 2>/dev/null || echo unknown).
 
 | Prefix | Runs of |
