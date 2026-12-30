@@ -39,6 +39,21 @@ Aickin & Gensler (1996, AJPH, 10.2105/AJPH.86.5.726) was cited for Holm's
 procedure in the first draft. It is dropped now that Holm (1979) is cited, as
 it added nothing for this paper.
 
+## Closest prior work: metadata checked, papers not read, not cited yet
+
+Added 2026-12-31 after an outside review. Title, authors, venue, year and pages
+come from Crossref (`api.crossref.org/works/<doi>`), which lists no retraction
+or update for any of them. **No sentence about these papers may be written
+until its PDF has been read**; then page numbers go here.
+
+| Key | DOI | Venue | PDF |
+|---|---|---|---|
+| zhu2016ecn | 10.1145/2999572.2999593 | CoNEXT 2016 (Crossref gives only "ECN or Delay"; the subtitle is the review's) | not read |
+| kim2026freshint | 10.1109/INFOCOM59046.2026.11571376 | INFOCOM 2026 | not read |
+| zhong2025fint | 10.1109/TNSM.2024.3500586 | IEEE TNSM 22(2), 2025 | not read |
+| haxhibeqiri2021aoi | 10.1109/WiMob52687.2021.9606407 | WiMob 2021 | not read |
+| sacco2023hint | 10.1109/HPSR57248.2023.10147977 | HPSR 2023 (already cited, from its abstract) | not read |
+
 ## The four reviewer-named papers: abstracts (verbatim)
 
 The positioning table and the related work state only what these abstracts
