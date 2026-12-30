@@ -37,10 +37,12 @@
 In-band network telemetry (INT) lets probes carry the state of each queue
 they cross, a natural input for warning of a queue build-up before it starts.
 A probe that waits in a congested FIFO queue arrives late, which suggests that
-probes need a priority lane. We show that this lateness comes from how
-warnings are scored, not from stale information. A queue depth read at egress
-is about one path delay old when its report is in hand; only a signal read at
-ingress also carries the probe's own queue wait. Counting each warning's
+probes need a priority lane. We show that this lateness comes mostly from how
+warnings are scored, not from stale information. A value is as old as the
+moment it describes. The dequeue depth describes the probe's departure and is
+about one path delay old when its report is in hand; a value that describes
+the probe's arrival, such as a counter read at ingress, is older by the
+probe's own queue wait. Counting each warning's
 window from the probe's send time charges that wait to the warning. On a P4
 software testbed with millisecond-scale build-ups, rescoring the same alarms
 on the clock on which reports are in hand shrinks the priority lane's
@@ -93,13 +95,14 @@ of the scoring. Each warning's window was counted from the probe's
 \emph{send} time. But a probe reads the queue depth as it \emph{leaves} the
 queue, so its reading is about one path delay old when it arrives; the probe's
 wait is charged against the window although the reading did not age during it.
-Only a signal read at ingress, such as an arrival counter, really carries the
-wait.
+Only a value that describes the probe's arrival, such as a counter read at
+ingress, really carries the wait.
 
 \textbf{Contributions.}
-(1)~A timing model of in-band telemetry that separates where a signal is read
-from how the probe travels: in hand, a reading taken at egress is $d$ old (the
-path delay) and one taken at ingress $W+d$ old ($W$ the probe's wait). It
+(1)~A timing model of in-band telemetry that separates the moment a value
+describes from how the probe travels: in hand, a value that describes the
+probe's departure is $d$ old (the path delay) and one that describes its
+arrival $W+d$ old ($W$ the probe's wait). It
 predicts the median ages to about 1\,ms at the lower clock bound, once $W$ is
 taken from the rate at which the queue fills\ex, and it shows how scoring from the send time turns
 the wait into an apparent lag: a warning can then count only if
@@ -117,7 +120,9 @@ are thinned to 100\,Hz or less, the lane again adds between
 \nv{sa-gap-low-min} and \nv{sa-gap-low-max} F1, and about half of that comes
 from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 
-\textbf{Design rules.} Read queue state, and entry-side counters, at egress.
+\textbf{Design rules.} Use values that describe the probe's departure: the
+dequeue depth, or an entry-side counter read at egress. Being read at egress is
+not enough: hop latency and enqueue depth are, and they describe the arrival.
 Score warnings on the clock on which their reports are in hand, never from the
 probe's send time. A priority lane for probes buys little with dense sampling;
 it pays off for sparse probes and for signals read at ingress.
@@ -230,10 +235,10 @@ data, on s1's clock, on a 2\,ms grid.
 \begin{figure}[t]
 \centering
 \input{fig_timeline}
-\Description{A time axis with five marks: send, enqueue, dequeue, report in hand, onset. Braces split the probe's lag into sender-to-switch time, queue wait and path delay; arrows show the age in hand of an egress reading and of an ingress reading, and the two scoring windows.}
+\Description{A time axis with five marks: send, enqueue, dequeue, report in hand, onset. Braces split the probe's lag into sender-to-switch time, queue wait and path delay; arrows show the age in hand of a value that describes the departure and of one that describes the arrival, and the two scoring windows.}
 \caption{One FIFO probe before an onset $o$: sent at $s$, enqueued at $i$,
-dequeued at $e$, in hand at the collector at $k$. A reading taken at egress is
-$d$ old in hand; one taken at ingress $W{+}d$. $R$ is the time from the newest
+dequeued at $e$, in hand at the collector at $k$. A value that describes the
+departure is $d$ old in hand; one that describes the arrival $W{+}d$. $R$ is the time from the newest
 report in hand to the onset. Scored from the send time, a warning counts only
 if $a{+}W{+}d<h\Delta$; on the in-hand clock the wait does not enter.}
 \label{fig:timeline}
@@ -242,14 +247,22 @@ if $a{+}W{+}d<h\Delta$; on the in-hand clock the wait does not enter.}
 Fig.~\ref{fig:timeline} follows one probe. It is sent at $s$, enters s1 at
 $i=s+a$, waits $W$ and leaves at $e=i+W$, and its report is in hand at
 $k=e+d$, where $d$ is the path delay from s1's egress to the collector. Let $k$
-be the newest report in hand before an onset $o$, and $R=o-k$. Then the age of
-its reading at the onset is
+be the newest report in hand before an onset $o$, and $R=o-k$. A value in it that
+describes the probe's departure or its arrival is then, at the onset,
 \begin{equation}
-\text{age}_{\text{egress}} = R + d, \qquad \text{age}_{\text{ingress}} = R + d + W .
+\text{age}_{\text{dep}} = R + d, \qquad \text{age}_{\text{arr}} = R + d + W
 \label{eq:age}
 \end{equation}
-A FIFO probe's queue depth is read at egress. Its arrival counter is read at
-ingress and so carries the wait; read at egress, it would not.
+old. A FIFO probe's dequeue depth describes its departure. Its arrival counter,
+read at ingress, describes its arrival and carries the wait; read again at
+egress, it describes the departure.
+
+\textbf{The moment, not the place.} A value read at egress can still describe the
+arrival. In v1model, queue metadata exists only in the egress pipeline, so the
+real choice there is between fields: \texttt{deq\_qdepth} describes the
+departure, while \texttt{enq\_qdepth} and the hop latency
+\texttt{deq\_timedelta} describe the arrival and, by Eq.~\ref{eq:age}, are older
+by $W$. This follows from the model; we have not measured it.
 
 \textbf{The send-time anchor.} Suppose a warning's window is counted from the
 probe's send time, as in our first evaluation: the alarm counts if $o-s\le
@@ -535,9 +548,9 @@ bottleneck hop and synthetic on-off traffic.
 
 On our testbed, whether in-band telemetry warns of a queue build-up in time
 depends, with dense sampling, on where a signal is read and on which clock the warning is
-scored, far more than on how the probe travels. (1)~Read queue state at
-egress; read arrival-side counters at egress too, or they carry the probe's
-wait. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
+scored, far more than on how the probe travels. (1)~Use values that describe the
+probe's departure: the dequeue depth, or an arrival counter read at egress. Hop
+latency and enqueue depth are read at egress too, but describe the arrival. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
 and with a required lead; a window counted from the probe's send time charges
 the probe's wait and manufactures a lag. (3)~A priority lane is worth it for
 sparse probes, where FIFO reports spread out during a build-up, and for

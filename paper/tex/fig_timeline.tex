@@ -9,8 +9,8 @@
   \draw[decorate, decoration={brace, amplitude=1.2mm}] (11,2.2) -- node[above=1.2mm] {$W$ (queue wait)} (38,2.2);
   \draw[decorate, decoration={brace, amplitude=1.2mm}] (38,2.2) -- node[above=1.2mm] {$d$} (48,2.2);
   \draw[decorate, decoration={brace, amplitude=1.2mm}] (48,2.2) -- node[above=1.2mm] {$R$} (66,2.2);
-  \draw[|<->|, black!70] (38,9.5) -- node[above] {egress read: $d$} (48,9.5);
-  \draw[|<->|, black!70] (11,15.0) -- node[above] {ingress read: $W{+}d$ old in hand} (48,15.0);
+  \draw[|<->|, black!70] (38,9.5) -- node[above] {departure: $d$} (48,9.5);
+  \draw[|<->|, black!70] (11,15.0) -- node[above] {describes the arrival: $W{+}d$ old in hand} (48,15.0);
   \draw[|<->|, densely dashed] (2,-6.5) -- node[below] {send-time anchor: $o-s\le h\Delta$ and $k<o$} (66,-6.5);
   \draw[|<->|] (48,-12.5) -- node[below] {in-hand: $o-k\le h\Delta$} (66,-12.5);
 \end{tikzpicture}
