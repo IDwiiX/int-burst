@@ -55,7 +55,7 @@ ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
 while the same counter read at egress is as good as the queue depth. Either of
 two fixes removes the wait: for the ingress counter, a lane gains about as much
 as an egress read. For values that describe the departure, on our one congested
-hop, the lane adds a few hundredths with dense probes and more at 100\,Hz or
+hop, the lane adds at most a few hundredths with dense probes and more at 100\,Hz or
 below (exploratory).
 \end{abstract}
 
