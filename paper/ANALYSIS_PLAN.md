@@ -323,3 +323,50 @@ respectively. Both are over the one-hour rule, so they are not planned.
 
 Order: 3, 4 (no rescoring), then 1, 2, 5, 8, 7, then 6 and 9 if time allows.
 Then `paper/PHASE1.md`, and stop.
+
+---
+
+# Additions of 2026-12-31 (after an outside review)
+
+Written and committed before either is run. Both are **exploratory** and
+change no registered verdict. The conventions above apply.
+
+## 10. Age model: a second prediction of the FIFO wait
+
+Item 1 predicted the FIFO wait as Ŵ = Q/μ = 26.7 ms and missed the measured
+21.5 ms by about 5 ms. The review points out why: a probe that leaves D
+packets behind waited exactly as long as those D packets took to arrive, so
+W = D/λ, where λ is the total arrival rate (probes and data) during its wait.
+Q/μ holds only if λ = μ, and a queue that is filling has λ > μ.
+
+- λ̂: the median of D/W over the onsets of the 27 M4 FIFO seeds, D and W being
+  those of the newest probe in hand before the onset. D̂ = Q − 1 = 19.
+- It predicts FA's median age at the onsets of M5 A and M5 B, at both bounds:
+  R̂ + d̂ + D̂/λ̂.
+- On the seeds λ is taken from, this is an identity. It is therefore not
+  reported for the M4 test seeds, which are among the 27.
+- What it is: a carry-over of one measured rate from E2 to E3, with the same
+  traffic generator. It is not a prediction from first principles.
+- Q/μ stays in the output and in the paper, as the first attempt.
+- Expected, from the published medians: λ about 890 pkt/s and W about 21.4 ms.
+- Check: every number already in `paper/results/age_model.json` is reproduced
+  exactly.
+- Output: new keys in `paper/results/age_model.json` (`arrival_rate`,
+  `FA (D/lambda)`).
+
+## 11. An independent simulation of the testbed
+
+`paper/analysis/replica_sim.py` is the reviewer's packet-level simulation. It
+takes the background schedules and the labelling rule from this repository and
+writes everything else from the paper's description. It has no BMv2, no WSL2,
+no stalls and no clock error.
+
+- Use: one claim only, in the threats section. If the simulation gives similar
+  build-up counts and a similar read-point effect (fluid model, egress minus
+  ingress counter), the platform did not create them.
+- Its numbers are called a simulation wherever they appear, and never a
+  measurement. Its other outputs (enqueue depth, hop latency, low probe rates,
+  a second hop) are not used in the paper.
+- Known difference: a lane probe spends 0.1 ms in s1, against 0.7 ms measured.
+  This affects the lane's ages, not the FIFO results used here.
+- Output: `paper/results/replica_sim.json`.
