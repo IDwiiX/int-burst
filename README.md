@@ -6,7 +6,7 @@ for Warning of Queue Build-ups** by Mohamed Ali Kabiri and Youngjoon Won
 
 In-band network telemetry (INT) probes carry the depth of each queue they cross,
 which makes them a natural input for warning of a queue build-up before it
-starts. A probe that waits in a congested FIFO queue arrives late, which suggests
+crosses the threshold. A probe that waits in a congested FIFO queue arrives late, which suggests
 that probes need a priority lane. On a P4 software testbed, we show that this
 lateness comes mostly from how warnings are scored, not from stale information.
 

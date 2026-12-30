@@ -35,7 +35,8 @@
 
 \begin{abstract}
 In-band network telemetry (INT) lets probes carry the state of each queue
-they cross, a natural input for warning of a queue build-up before it starts.
+they cross, a natural input for warning of a queue build-up before it crosses
+the threshold.
 A probe that waits in a congested FIFO queue arrives late, which suggests that
 probes need a priority lane. We show that this lateness comes mostly from how
 warnings are scored, not from stale information. A value is as old as the
