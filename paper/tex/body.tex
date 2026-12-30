@@ -380,8 +380,10 @@ model of Eq.~\ref{eq:age} with a-priori terms, and measured. Lower bound;
 \input{tab_age}
 \end{table}
 
-The predicted ages are within \nv{am-err-max}\,ms of the measured ones for every
-egress-read or lane cell, in both campaigns (Table~\ref{tab:age}). FA's
+For FQ and the lane cells, the predicted ages are within \nv{am-err-max}\,ms of
+the measured ones at the lower clock bound and within \nv{am-err-max-hi}\,ms at the
+upper one, over both campaigns (Table~\ref{tab:age}). The larger error is PQ's,
+whose last data departure is \nv{am-s-on-hi}\,ms old at that bound, not 2. FA's
 reading is \nv{am-err-fa}\,ms younger than predicted: at an onset, the probe
 in hand read \nv{am-q-on} packets (median) and left a queue that was still
 filling, so it waited \nv{am-w-on}\,ms, behind about \nv{am-ahead} packets
