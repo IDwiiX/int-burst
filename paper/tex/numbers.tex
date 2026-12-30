@@ -280,12 +280,24 @@
 \expandafter\def\csname nv@m4-ceil-fifo\endcsname{1 of 318}
 % paper/results/age_model.json: sets/M4 test/modes/prio/by_bound/lo/window/10
 \expandafter\def\csname nv@m4-ceil-prio\endcsname{308 of 313}
-% derived: max |error| of FQ, PQ, PA, age_model.json sets/M5 A/cells/*/lo/error
+% derived: max |error| of FQ, PQ, PA over A and B, age_model.json sets/M5 */cells/*/lo/error
 \expandafter\def\csname nv@am-err-max\endcsname{0.96}
-% paper/results/age_model.json: sets/M5 A/cells/FA/lo/error/FA (Q/mu) (predicted - measured, absolute)
-\expandafter\def\csname nv@am-err-fa\endcsname{4.8}
-% paper/results/age_model.json: sets/M5 B/cells/FA-egress/lo/measured_median
-\expandafter\def\csname nv@am-fae-b\endcsname{4.1}
+% derived: max |error| of FA with W = D/lambda over A and B, age_model.json sets/M5 */cells/FA/lo/error
+\expandafter\def\csname nv@am-err-fa-rate\endcsname{0.4}
+% derived: max |error| of FQ, PQ, PA over A and B, age_model.json sets/M5 */cells/*/hi/error
+\expandafter\def\csname nv@am-err-max-hi\endcsname{1.84}
+% derived: max |error| of FA with W = D/lambda over A and B, age_model.json sets/M5 */cells/FA/hi/error
+\expandafter\def\csname nv@am-err-fa-rate-hi\endcsname{0.7}
+% derived: max |error| of FA with W = Q/mu over A and B, age_model.json sets/M5 */cells/FA/lo/error
+\expandafter\def\csname nv@am-err-fa\endcsname{4.9}
+% paper/results/age_model.json: sets/M5 A/modes/prio/by_bound/hi/at_onsets/S/median
+\expandafter\def\csname nv@am-s-on-hi\endcsname{3.1}
+% paper/results/age_model.json: arrival_rate/lambda_pps/lo/median (E2 seeds)
+\expandafter\def\csname nv@am-lam\endcsname{885}
+% paper/results/age_model.json: arrival_rate/W_ms/lo
+\expandafter\def\csname nv@am-wrate\endcsname{21.5}
+% paper/results/age_model.json: constants/D_hat
+\expandafter\def\csname nv@am-dhat\endcsname{19}
 % analysis/m4/frozen.json: predictors/ewma_slope/threshold/FQ/25
 \expandafter\def\csname nv@an-lvl-fq\endcsname{24}
 % analysis/m4/frozen.json: predictors/ewma_slope/threshold/PQ/25

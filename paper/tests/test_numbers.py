@@ -48,6 +48,16 @@ assert got.keys() == want.keys()
 for k in want:
     assert all(abs(x - y) < 0.00101 for x, y in zip(got[k], want[k])), (k, got[k])
 
+# ---- the age model: errors over both campaigns, at each clock bound ----------------------
+s = N.Store()
+N.age(s)
+v = {k: x for k, x, _ in s.items}
+assert v['am-err-max'] == '0.96' and v['am-err-max-hi'] == '1.84'      # the upper one is PQ's, in Campaign A
+assert v['am-err-fa'] == '4.9' and v['am-err-fa-rate'] == '0.4' and v['am-lam'] == '885' and v['am-wrate'] == '21.5'
+# FA-egress describes the same moment as FQ: its age is FQ's by definition, not a measurement.
+table = open(os.path.join(N.TEX, 'tab_age.tex')).read()
+assert 'FA-egress' not in table and table.count('FA, $W') == 2
+
 # ---- every key the paper uses is defined (once the paper exists) ------------------------
 TEX = os.path.join(HERE, '..', 'tex')
 defined = os.path.join(TEX, 'numbers.tex')

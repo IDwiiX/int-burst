@@ -388,8 +388,8 @@ filling, so it waited \nv{am-w-on}\,ms, behind about \nv{am-ahead} packets
 rather than $Q$. $R$ at the onsets is \nv{am-r-on}\,ms, not 1, because the
 onset sits on a grid point after the reading that defines it. The pre-specified
 prediction P4 (FA's median age minus FQ's, per seed, above 10\,ms) holds with
-\nv{p4-m}\,ms \nv{p4-ci}. Read at egress, the counter is as fresh as the queue
-depth (\FAe: \nv{age-b-fae}\,ms).
+\nv{p4-m}\,ms \nv{p4-ci}. \FAe\ describes the same moment as FQ, so its age is
+FQ's by definition; we do not count it as a measurement.
 
 \subsection{The read point}
 
