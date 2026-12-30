@@ -255,7 +255,7 @@ arrival. In v1model, queue metadata exists only in the egress pipeline, so the
 real choice is the field: dequeue depth (\texttt{deq\_\allowbreak qdepth}) describes the
 departure, but enqueue depth (\texttt{enq\_\allowbreak qdepth}) and hop latency
 (\texttt{deq\_\allowbreak timedelta}) describe the arrival and, by Eq.~\ref{eq:age}, are $W$
-older. This follows from the model; we have not measured it.
+older. Section~\ref{sec:readpoint} tests hop latency; enqueue depth was not recorded.
 
 \textbf{The send-time anchor.} Suppose a warning's window is counted from the
 probe's send time, as in our first evaluation: the alarm counts if $o-s\le
@@ -414,6 +414,7 @@ prediction P4 (FA's median age minus FQ's, per seed, above 10\,ms) holds with
 FQ's by definition; we do not count it as a measurement.
 
 \subsection{The read point}
+\label{sec:readpoint}
 
 \begin{figure}[t]
 \centering
@@ -442,6 +443,21 @@ would have failed (Appendix~\ref{app:amend}). The secondary P5b
 too: a fluid model, $V + (\hat\lambda-\mu)h\Delta$ on the same counter, scores
 \nv{bl-fdiff-10-m} \nv{bl-fdiff-10-ci} and \nv{bl-fdiff-25-m}
 \nv{bl-fdiff-25-ci} better read at egress than at ingress.
+
+\textbf{A standard field: hop latency.}\ex\ It is read at egress, but the queue the
+probe found sets its value. At the onsets it reads \nv{fl-lat} packets (at
+\nv{tb-shaperate}\,pkt/s; median, Campaign~A); the queue held \nv{fl-found} when that
+probe entered and \nv{fl-left} when it left. On its own, hop latency loses
+\nv{fl-dep-10-min}--\nv{fl-dep-10-max} F1 to the depth on its own at 20\,ms and
+\nv{fl-dep-25-min}--\nv{fl-dep-25-max} at 50\,ms, over three predictors and both
+campaigns, and stays within \nv{fl-ing-max} of the ingress counter. The ground truth is
+built from the depth, but hop latency loses at least as much to the egress counter,
+which is not part of it (\nv{fl-eg-10} and \nv{fl-eg-25}, LightGBM). At 20\,ms,
+LightGBM raises \nv{fl-false-lat-min}--\nv{fl-false-lat-max} false alarm episodes per
+hour on hop latency and \nv{fl-false-dep-min}--\nv{fl-false-dep-max} on the depth.
+Knowing the wait does not repair the reading: projecting the fluid model over
+$h\Delta+W$, or giving LightGBM the wait as a signal, closes at most
+\nv{fl-fix-max} of the gap between the ingress and the egress counter.
 
 \subsection{The transport}
 
