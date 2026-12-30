@@ -91,7 +91,7 @@ probe waiting in the congested queue reports it too late. A $2{\times}2$ study
 (E2) then compared FIFO with a strict-priority lane for probes. Scored the same
 way, a probe sent in the 20\,ms before a build-up was in hand before it began
 for \nv{m4-ceil-fifo} build-ups in FIFO and \nv{m4-ceil-prio} with the lane.
-The obvious remedy is to give probes a lane. This paper shows that the lag was an artefact
+The obvious remedy is to give probes a lane~\cite{kadosh2023lane}. This paper shows that the lag was an artefact
 of the scoring. Each warning's window was counted from the probe's
 \emph{send} time. But a probe reads the queue depth as it \emph{leaves} the
 queue, so its reading is about one path delay old when it arrives; the probe's
@@ -101,7 +101,8 @@ read at ingress, really carries the wait.
 
 \textbf{Contributions.}
 (1)~A timing model of in-band telemetry that separates the moment a value
-describes from how the probe travels: in hand, a value that describes the
+describes, a distinction known from congestion control~\cite{zhu2016ecn}, from how
+the probe travels: in hand, a value that describes the
 probe's departure is $d$ old (the path delay) and one that describes its
 arrival $W+d$ old ($W$ the probe's wait). It
 predicts the median ages to about 1\,ms at the lower clock bound, once $W$ is
