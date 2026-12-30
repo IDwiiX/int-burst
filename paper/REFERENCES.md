@@ -56,8 +56,9 @@ until its PDF has been read**; then page numbers go here.
 
 ## The four reviewer-named papers: abstracts (verbatim)
 
-The positioning table and the related work state only what these abstracts
-say.
+The related work states only what these abstracts say. The positioning table
+(Table 1) that used them was cut on 2026-12-31 for space; its notes are kept
+below for a later table.
 
 ### QALL (liu2024qall)
 
