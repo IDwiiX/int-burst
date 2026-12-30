@@ -275,9 +275,9 @@ $k-s=a+W+d$, a warning can only count if
 a + W + d < h\Delta .
 \label{eq:anchor}
 \end{equation}
-For a FIFO probe sent just before an onset, $W$ is close to the time the
-queue needs to drain $Q$ packets, so at a 20\,ms horizon
-Eq.~\ref{eq:anchor} fails for every probe: that is the ``lag''. Nothing
+For the FIFO probe in hand at an onset, $W$ alone is \nv{am-w-on}\,ms (median), so
+at a 20\,ms horizon Eq.~\ref{eq:anchor} fails for nearly every probe: that is
+the ``lag''. Nothing
 about the reading is late. Its age in hand is $d$; the window simply started
 counting before the probe was in the queue. The \emph{in-hand clock} places
 each alarm at $k$ and asks only that $o-k\le h\Delta$; the wait does not enter.
@@ -471,8 +471,8 @@ gains \nv{pafa-b-10-m} \nv{pafa-b-10-ci} and \nv{pafa-b-25-m} \nv{pafa-b-25-ci}
 (PA$\,-\,$FA, Campaign~B), about as much as the egress read gains in FIFO on the
 same seeds (\nv{faefa-b-10-m} and \nv{faefa-b-25-m}). So read point and transport
 interact, and neither outranks the other: without the wait, whichever way it was
-removed, little is left to gain. This holds for one congested hop; a later queue
-would age every value again.
+removed, little is left to gain. This holds for one congested hop; by the model, a
+later queue would age every value again.
 
 \begin{figure}[t]
 \centering
