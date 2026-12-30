@@ -135,26 +135,6 @@ probes; with dense sampling it adds little to the dequeue depth.
 % ---------------------------------------------------------------------------
 \section{Background and Related Work}
 
-\begin{table*}[t]
-\caption{Positioning. Columns 2--4 state only what each work's abstract
-says; ``not stated'' means the abstract does not say, not that the work does
-not.}
-\label{tab:related}
-\footnotesize
-\begin{tabular}{@{}p{0.155\textwidth}p{0.30\textwidth}p{0.235\textwidth}p{0.25\textwidth}@{}}
-\toprule
-Work & Reads & Used for & Timing, as the abstract states it \\
-\midrule
-HPCC~\cite{li2019hpcc} & precise link load from INT & congestion control & INT information delayed during congestion \\
-HINT~\cite{sacco2023hint} & processing delay and queue occupancy inserted into packets & learning-based TCP at end hosts & not stated \\
-ConQuest~\cite{chen2019conquest} & flows contributing to a queue build-up, in the data plane & targeted marking, dropping, rerouting & 1\,ms timescale \\
-Age of Information~\cite{kaul2012aoi,yates2021aoi} & time-stamped status updates & timely status at monitors & the age of updates is the subject \\
-\midrule
-This work & queue depth and arrival counter, read at ingress or at egress & warning ahead of a build-up & age of the reading in hand; read point; scoring clock \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
 \textbf{INT and its modes.} The INT specification~\cite{int21} lets a node
 embed per-hop metadata in a packet (INT-MD) or export it per node to a
 collector, a mode also known as ``postcards'' (INT-XD). We use embedded
