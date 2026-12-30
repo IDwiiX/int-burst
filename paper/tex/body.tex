@@ -100,7 +100,8 @@ wait.
 (1)~A timing model of in-band telemetry that separates where a signal is read
 from how the probe travels: in hand, a reading taken at egress is $d$ old (the
 path delay) and one taken at ingress $W+d$ old ($W$ the probe's wait). It
-predicts the measured ages, and it shows how scoring from the send time turns
+predicts the median ages to about 1\,ms at the lower clock bound, once $W$ is
+taken from the rate at which the queue fills\ex, and it shows how scoring from the send time turns
 the wait into an apparent lag: a warning can then count only if
 $a+W+d<h\Delta$, with $a$ the time from the sender to the switch (Section~\ref{sec:model}). (2)~A pre-specified test of this account on
 \nv{n-total} fresh, clock-gated seeds in two campaigns, one of them with
@@ -272,6 +273,13 @@ age at the onsets, and Eq.~\ref{eq:anchor} predicts that FIFO probes can warn
 in time only from $h^*=(\hat a+\hat W+\hat d)/\Delta=\nv{am-hstar}$ periods
 (\nv{am-hstar-ms}\,ms) on.
 
+\textbf{The wait in a filling queue.}\ex\ $Q/\mu$ was our first attempt, and it
+misses (Section~\ref{sec:age}). A probe that leaves $D$ packets behind waited
+while they arrived, so $W=D/\lambda$, with $\lambda$ the total arrival rate during
+its wait; while a queue fills, $\lambda>\mu$. At the onsets of E2's
+\nv{m4-seeds} seeds, $\hat\lambda=\nv{am-lam}$\,pkt/s, which with $D=Q-1$ gives
+$\hat W=\nv{am-wrate}$\,ms for E3. This carries a measured rate over to new seeds of the
+same traffic; it does not derive the rate.
 % ---------------------------------------------------------------------------
 \section{Method}
 \label{sec:method}
@@ -370,6 +378,7 @@ target was out of reach for FIFO probes.}
 \end{table}
 
 \subsection{How old is a reading?}
+\label{sec:age}
 
 \begin{table}[t]
 \caption{Median age (ms) of the newest reading in hand at the onsets: the
@@ -384,10 +393,10 @@ For FQ and the lane cells, the predicted ages are within \nv{am-err-max}\,ms of
 the measured ones at the lower clock bound and within \nv{am-err-max-hi}\,ms at the
 upper one, over both campaigns (Table~\ref{tab:age}). The larger error is PQ's,
 whose last data departure is \nv{am-s-on-hi}\,ms old at that bound, not 2. FA's
-reading is \nv{am-err-fa}\,ms younger than predicted: at an onset, the probe
-in hand read \nv{am-q-on} packets (median) and left a queue that was still
-filling, so it waited \nv{am-w-on}\,ms, behind about \nv{am-ahead} packets
-rather than $Q$. $R$ at the onsets is \nv{am-r-on}\,ms, not 1, because the
+reading is up to \nv{am-err-fa}\,ms younger than $W=Q/\mu$ predicts: at an onset, the
+probe in hand had left \nv{am-q-on} packets (median) in a queue that was still
+filling, after a wait of \nv{am-w-on}\,ms. With $W=D/\lambda$ the error is at most
+\nv{am-err-fa-rate}\,ms, and \nv{am-err-fa-rate-hi}\,ms at the upper bound. $R$ at the onsets is \nv{am-r-on}\,ms, not 1, because the
 onset sits on a grid point after the reading that defines it. The pre-specified
 prediction P4 (FA's median age minus FQ's, per seed, above 10\,ms) holds with
 \nv{p4-m}\,ms \nv{p4-ci}. \FAe\ describes the same moment as FQ, so its age is

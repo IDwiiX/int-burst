@@ -71,6 +71,17 @@ At the upper bound the egress cells are predicted within 0.1 ms (FQ 1.33
 against 1.41). PQ is 1.8 ms too young there, because its last data departure
 is 3.1 ms old at the onsets, not 2.
 
+**A second prediction of W (added 2026-12-31, plan item 10).** A probe that
+leaves D packets behind waited while they arrived, so W = D/λ, with λ the
+total arrival rate during its wait. At the onsets of the 27 M4 FIFO seeds,
+λ̂ = 885 pkt/s (903 at the upper bound), so with D̂ = Q − 1 = 19, Ŵ = 21.5 ms
+(21.0). FA's predicted median age is then 24.6 ms on M5 A and 24.7 ms on M5 B,
+against 25.0 ms measured on both: 0.4 ms too young at most (0.7 ms at the upper
+bound), where Q/μ is 4.8–5.0 ms too old. λ̂ is a rate measured on other seeds of
+the same traffic, not a derivation, and on its own seeds it would be an
+identity, so it is not applied to M4 test. Sources: `age_model.json`:
+`arrival_rate`, `sets/M5 */cells/FA/*/{predicted,error}/FA (D/lambda)`.
+
 **The send-time anchor.** A probe sent at s is in hand at s + L, with
 L = a + W + d. The registered scorer needs L < o − s ≤ hΔ, so in effect
 W + d < hΔ. In FIFO, the probes sent in the 20 ms before an onset have a median
