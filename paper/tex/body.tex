@@ -562,7 +562,12 @@ that is BMv2's processing. Probes take
 \nv{tb-share} of the bottleneck, far more than on a real link, so the lane's
 cost to data is not measured. Thinning is offline: it does not show what a
 low-rate probe stream does to the queue. There is one topology, one
-bottleneck hop and synthetic on-off traffic.
+bottleneck hop and synthetic on-off traffic. The platform does not seem to create the
+effects: an independent packet-level \emph{simulation} of the same traffic schedules,
+without BMv2, WSL2 or clock error, gives \nv{rs-a-fifo}, \nv{rs-b-fifo} and \nv{rs-a-prio}
+build-ups where we recorded \nv{bursts-a-fifo}, \nv{bursts-b-fifo} and \nv{bursts-a-prio}
+(FIFO A, B; prio A), and a fluid model that gains \nv{rs-read-10} and \nv{rs-read-25} F1
+from the egress read, against \nv{bl-fdiff-10-2dp} and \nv{bl-fdiff-25-2dp} recorded.
 
 % ---------------------------------------------------------------------------
 \section{Design Rules and Conclusion}

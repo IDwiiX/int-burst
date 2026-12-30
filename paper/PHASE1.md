@@ -452,6 +452,25 @@ horizons at the lower bound.
 
 ---
 
+## 11. An independent simulation (added 2026-12-31)
+
+A **simulation**, not a measurement: the reviewer's packet-level model of the
+testbed (`paper/analysis/replica_sim.py`), on this repository's traffic
+schedules and labelling rule, without BMv2, WSL2, stalls or clock error.
+
+| | Simulated | Recorded |
+|---|---|---|
+| Build-ups, FIFO A / FIFO B / prio A | 648 / 658 / 646 | 656 / 669 / 650 |
+| Fluid model, egress − ingress counter, 20 / 50 ms | +0.37 / +0.18 | +0.39 / +0.20 |
+
+It supports one claim: the platform did not create the build-ups or the
+read-point effect. It keeps a lane probe in s1 for 0.1 ms, against 0.7 ms
+measured, so its lane ages are not used; nor are its enqueue-depth,
+hop-latency, low-rate and two-hop results. Its traffic matches the recorded
+schedules of three runs exactly (`paper/tests/test_replica_sim.py`). Sources:
+`replica_sim.json`; `baselines.json`: `fluid, egress - ingress counter, h=*`;
+`data/m5-result.json`, `data/m5b-result.json`: `pooled/*/lgbm/10/lo/bursts`.
+
 ## Departures from the plan
 
 Each one was decided after the data were seen.
