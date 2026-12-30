@@ -52,7 +52,9 @@ advantage, over three predictors, from \nv{ln-send-min}--\nv{ln-send-max} F1 to
 that clock it is \nv{ab-fresh-min} to \nv{ab-fresh-max} on fresh seeds. Six predictions specified in advance
 held, each on \nv{n-a} fresh seeds: an arrival counter read at
 ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
-while the same counter read at egress is as good as the queue depth. Either of
+while the same counter read at egress is as good as the queue depth. Hop latency, a
+standard INT field that also describes the arrival, scores like the ingress read
+(exploratory). Either of
 two fixes removes the wait: for the ingress counter, a lane gains about as much
 as an egress read. For values that describe the departure, on our one congested
 hop, the lane adds at most a few hundredths with dense probes and more at 100\,Hz or
@@ -97,8 +99,8 @@ of the scoring. Each warning's window was counted from the probe's
 \emph{send} time. But a probe reads the queue depth as it \emph{leaves} the
 queue, so its reading is about one path delay old when it arrives; the probe's
 wait is charged against the window although the reading did not age during it.
-Only a value that describes the probe's arrival, such as a counter read at
-ingress, really carries the wait.
+Only a value that describes the probe's arrival, such as hop latency or a counter
+read at ingress, really carries the wait.
 
 \textbf{Contributions.}
 (1)~A timing model of in-band telemetry that separates the moment a value
@@ -113,7 +115,8 @@ $a+W+d<h\Delta$, with $a$ the time from the sender to the switch (Section~\ref{s
 a P4 change that reads the arrival counter again at egress. All six
 predictions, each judged on one campaign, hold and survive a Holm correction\ex. The read point decides
 whether the arrival counter helps: at ingress it costs \nv{p2-25-abs} to
-\nv{p2-10-abs} F1; at egress it is as good as the queue depth. The lane's
+\nv{p2-10-abs} F1; at egress it is as good as the queue depth. Hop latency, a standard
+INT field, scores like the ingress read\ex. The lane's
 advantage for the queue depth falls to \nv{p1-25-m} and \nv{pqfq-b-25-m} at 50\,ms in
 the two campaigns, in the primary setting (Section~\ref{sec:results}). (3)~Robustness checks and a boundary: the read-point
 results hold across build-up definitions, lost-probe handling and simple
