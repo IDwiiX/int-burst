@@ -37,12 +37,15 @@ def forest_rows():
     A = K.load_json('data/m5-result.json')['result']['settings']['primary']
     B = K.load_json('data/m5b-result.json')['result']['settings']['primary']
     bl = K.load_json('paper/results/baselines.json')['baselines']
+    ft = K.load_json('paper/results/field_time.json')['contrasts']
     rows = [('Transport: PQ − FQ, LightGBM', None),
             ('same alarms, send-time anchor (E2)' + DAG, {h: an['lgbm lo send h=%d' % h] for h in (10, 25)}),
             ('same alarms, in-hand clock (E2)' + DAG, {h: an['lgbm lo hand h=%d' % h] for h in (10, 25)}),
             ('P1: fresh seeds, in hand (A)', {h: A[str(h)]['contrasts']['PQ-FQ'] for h in (10, 25)}),
             ('Read point', None),
             ('P2: FA − FQ (A)', {h: A[str(h)]['contrasts']['FA-FQ'] for h in (10, 25)}),
+            ('hop latency − depth (A)' + DAG,
+             {h: ft['hop latency - depth, lgbm, A, h=%d' % h]['lo'] for h in (10, 25)}),
             ('P5: FA-egress − FQ (B)', {h: B[str(h)]['contrasts']['FAe-FQ'] for h in (10, 25)}),
             ('FA-egress − FA (B)', {h: B[str(h)]['contrasts']['FAe-FA'] for h in (10, 25)}),
             ('fluid model, egress − ingress (B)' + DAG,

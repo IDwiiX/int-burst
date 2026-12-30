@@ -554,6 +554,36 @@
 \expandafter\def\csname nv@bl-fleg-vslg-25-m\endcsname{\ensuremath{-}0.062}
 % paper/results/baselines.json: baselines/reactive at Q, h=10/delay_ms/lo/median
 \expandafter\def\csname nv@bl-react-delay\endcsname{+0.8}
+% paper/results/field_time.json: contrasts/hop latency - depth, */lo/mean, h=10: min loss, 3 predictors, A and B
+\expandafter\def\csname nv@fl-dep-10-min\endcsname{0.22}
+% paper/results/field_time.json: contrasts/hop latency - depth, */lo/mean, h=10: max loss, 3 predictors, A and B
+\expandafter\def\csname nv@fl-dep-10-max\endcsname{0.46}
+% paper/results/field_time.json: contrasts/hop latency - egress counter, lgbm, B, h=10/lo/mean
+\expandafter\def\csname nv@fl-eg-10\endcsname{\ensuremath{-}0.24}
+% paper/results/field_time.json: contrasts/hop latency - depth, */lo/mean, h=25: min loss, 3 predictors, A and B
+\expandafter\def\csname nv@fl-dep-25-min\endcsname{0.17}
+% paper/results/field_time.json: contrasts/hop latency - depth, */lo/mean, h=25: max loss, 3 predictors, A and B
+\expandafter\def\csname nv@fl-dep-25-max\endcsname{0.22}
+% paper/results/field_time.json: contrasts/hop latency - egress counter, lgbm, B, h=25/lo/mean
+\expandafter\def\csname nv@fl-eg-25\endcsname{\ensuremath{-}0.22}
+% paper/results/field_time.json: contrasts/hop latency - ingress counter, */lo/mean, largest |difference|
+\expandafter\def\csname nv@fl-ing-max\endcsname{0.013}
+% paper/results/field_time.json: onsets/A/lo/hop_latency_packets
+\expandafter\def\csname nv@fl-lat\endcsname{15.6}
+% paper/results/field_time.json: onsets/A/lo/backlog_at_ingress
+\expandafter\def\csname nv@fl-found\endcsname{15}
+% paper/results/field_time.json: onsets/A/lo/backlog_at_egress
+\expandafter\def\csname nv@fl-left\endcsname{19}
+% paper/results/field_time.json: share_of_gap_closed, largest
+\expandafter\def\csname nv@fl-fix-max\endcsname{12\%}
+% paper/results/field_time.json: scores/depth, lgbm, h=10/{A,B}/lo/false_episodes_per_hour, min
+\expandafter\def\csname nv@fl-false-dep-min\endcsname{174}
+% paper/results/field_time.json: scores/depth, lgbm, h=10/{A,B}/lo/false_episodes_per_hour, max
+\expandafter\def\csname nv@fl-false-dep-max\endcsname{212}
+% paper/results/field_time.json: scores/hop latency, lgbm, h=10/{A,B}/lo/false_episodes_per_hour, min
+\expandafter\def\csname nv@fl-false-lat-min\endcsname{582}
+% paper/results/field_time.json: scores/hop latency, lgbm, h=10/{A,B}/lo/false_episodes_per_hour, max
+\expandafter\def\csname nv@fl-false-lat-max\endcsname{618}
 % derived: max(best_f1_swept - frozen f1) over curves.json curves
 \expandafter\def\csname nv@cu-gap-max\endcsname{0.010}
 % paper/results/curves.json: curves/A FQ h=10/lead_ms/median

@@ -76,6 +76,18 @@ after = lambda a, b: (a, b) in zip(rows, rows[1:])         # a label can occur i
 assert after('Level rule on the depth, every probe (2\\,ms)', 'Same rule, polled every 100\\,ms')
 assert after('LightGBM, \\FAe', 'Fluid model, same counter (egress)') and after('LightGBM, FA', 'Fluid model, same counter (ingress)')
 assert not any('1\\,s' in r for r in rows)            # cut for space
+# The known wait added to the fluid model stands under the model it corrects; the one-field refits side by side.
+assert after('Fluid model, same counter (ingress)', 'Same, projected over the wait too')
+assert after('LightGBM, depth alone', 'LightGBM, hop latency alone')
+
+# ---- which fields are old (paper/results/field_time.json) --------------------------------
+s = N.Store()
+N.fields(s)
+v = {k: x for k, x, _ in s.items}
+assert (v['fl-dep-10-min'], v['fl-dep-10-max'], v['fl-dep-25-min'], v['fl-dep-25-max']) == ('0.22', '0.46', '0.17', '0.22')
+assert v['fl-ing-max'] == '0.013' and v['fl-fix-max'] == '12\\%'
+assert (v['fl-lat'], v['fl-found'], v['fl-left']) == ('15.6', '15', '19')
+assert (v['fl-false-dep-min'], v['fl-false-dep-max'], v['fl-false-lat-min'], v['fl-false-lat-max']) == ('174', '212', '582', '618')
 
 # ---- every key the paper uses is defined (once the paper exists) ------------------------
 TEX = os.path.join(HERE, '..', 'tex')
