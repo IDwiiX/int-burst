@@ -370,3 +370,103 @@ no stalls and no clock error.
 - Known difference: a lane probe spends 0.1 ms in s1, against 0.7 ms measured.
   This affects the lane's ages, not the FIFO results used here.
 - Output: `paper/results/replica_sim.json`.
+
+---
+
+# Stage 2, written 2026-12-31
+
+Written and committed before the script exists or anything below is run.
+**Exploratory**: every seed has been read before. No registered verdict
+changes. The conventions at the top of this file apply.
+
+## 12. Which fields are old?
+
+**Question.** The paper's rule says that a value is as old as the moment it
+describes. So far only one arrival-side value was tested: our own counter,
+read at ingress. Hop latency is a standard INT field. It is read at egress but
+describes the arrival, because a probe's wait is set by the queue it found. Does
+it behave like the ingress counter?
+
+**Runs.** Thresholds and LightGBM fits: the 27 M4 FIFO seeds. Scored once: the
+FIFO runs of M5 A and M5 B.
+
+**Fields.**
+
+| Field | Signal | Describes |
+|---|---|---|
+| Dequeue depth | `W` | departure |
+| Hop latency | `delay` x 750 pkt/s, in packets | arrival |
+| Ingress counter | `V`, `rate` | arrival |
+| Egress counter | `Ve`, `rate_e` | departure |
+
+Campaign A never recorded the egress counter (`arr_since` is there but is 0
+throughout), so the egress counter is scored on Campaign B only. On the M4 seeds
+it is interpolated, as in the FA-egress freeze.
+
+**Predictors.**
+- EWMA+slope and Holt on each field alone (`W`, hop latency, `V`, `Ve`), levels
+  1 to 64, the freeze's rule. On `W`, `V` and `Ve` this must give the frozen
+  thresholds and the registered F1 again.
+- The fluid model on both counters, as in item 7, which it must reproduce.
+- LightGBM. FQ's frozen model uses depth and delay together, so it cannot
+  separate them. Two refits on the M4 seeds: depth only and hop latency only,
+  with the same columns for each (lags, EWMAs, slopes, rolling statistics,
+  samples since the value was last at least 20). Settings, folds, target and
+  threshold rule are the freeze's. The frozen models are not changed; their
+  registered scores are quoted next to the refits.
+
+**Can software undo the age?** The collector knows each probe's wait.
+- Fluid model on the ingress counter, projected over hΔ + wait, not hΔ.
+- LightGBM on the ingress counter plus the wait, which enters like any other
+  signal (its 35 columns, not one). This is the choice most favourable to the
+  correction.
+
+**Metrics.** In-hand clock, h = 10 and 25, lower bound first, upper bound
+reported. Per field and predictor: pooled F1, precision, recall; median lead;
+alarm episodes and false episodes per hour. An episode is a set of alarms
+outside build-ups less than 100 ms apart, as in the scorer. It is false if none
+of its alarms has an onset within hΔ after it.
+
+**Age.** The median age at the onset follows from the moment a field is said to
+describe, so it is not evidence that the field describes that moment. That is
+checked separately: for the newest probe in hand at each onset, hop latency in
+packets is compared with the backlog on s1's clock when that probe entered the
+queue and when it left. If it describes the arrival, it matches the first.
+
+**A caveat known in advance.** In FIFO the ground truth is built from the
+dequeue depth itself. Depth may therefore look better than it would against an
+independent truth. The egress counter is not part of the truth, so hop latency
+is compared with it too (Campaign B).
+
+**Statistics.** Per-seed paired differences of F1, percentile bootstrap (10,000)
+and t-based 95% intervals: hop latency - depth, hop latency - ingress counter,
+hop latency - egress counter (B), corrected - uncorrected, and egress - corrected
+(B).
+
+**A number the paper needs.** The median backlog 5, 12.8, 20 and 50 ms before an
+onset, on the ground-truth grid, per campaign.
+
+**Expected, from the simulation.**
+
+| Quantity | 20 ms | 50 ms |
+|---|---|---|
+| Hop latency - depth, EWMA+slope | -0.47 | -0.21 |
+| Fluid model, corrected - uncorrected | +0.05 | +0.01 |
+
+Backlog before an onset: 19, 17, 16 and 10 packets. The simulation makes no
+prediction for LightGBM.
+
+**How the result is read**, fixed now, at the lower bound:
+- *Hop latency loses clearly*: for all three predictors, at both horizons and in
+  both campaigns, both intervals of hop latency - depth lie below -0.05. The rule
+  then covers a standard INT field.
+- *The age account is incomplete*: the mean loss is under 0.05 for any predictor,
+  horizon and campaign. Then stop and find out why before anything else.
+- Anything between is *mixed* and reported per predictor.
+- *Software undoes the age*: in Campaign B, a correction closes more than half of
+  the gap between the ingress and the egress counter, at both horizons, for the
+  fluid model or for LightGBM.
+
+- Script: `paper/analysis/field_time.py`, tests in `paper/tests/test_field_time.py`.
+- Output: `paper/results/field_time.json`, one paragraph in `paper/PHASE1.md`.
+- Nothing goes into the paper in this stage.
