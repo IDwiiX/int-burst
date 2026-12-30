@@ -491,7 +491,7 @@ lower bound, campaigns A / B:
 LightGBM is refitted on one field alone for depth and hop latency; the counters
 are the frozen FA and FA-egress. Campaign A has no egress counter.
 
-- Hop latency − depth, per seed: −0.22 to −0.47 at 20 ms and −0.17 to −0.22 at
+- Hop latency − depth, per seed: −0.22 to −0.46 at 20 ms and −0.17 to −0.22 at
   50 ms, over three predictors and two campaigns. The interval end nearest to 0
   is −0.148. The upper bound gives the same picture.
 - Hop latency − ingress counter: −0.013 to +0.009. The two behave alike.
@@ -539,7 +539,7 @@ and is not tested; the rule predicts that it behaves like hop latency.
 
 **Sentence it supports:** *"Hop latency, a standard INT field that is read at
 egress, scores like a counter read at ingress, because both describe the
-arrival: it loses 0.17–0.47 F1 to the dequeue depth of the same probes.
+arrival: it loses 0.17–0.46 F1 to the dequeue depth of the same probes.
 Two corrections that use each probe's known wait recover at most 12% of the gap."*
 
 Sources: `field_time.json`: `scores/<field>, <predictor>, h=<h>/<campaign>/<bound>`,
