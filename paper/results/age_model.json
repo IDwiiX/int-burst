@@ -2,18 +2,19 @@
  "exploratory": true,
  "changes_registered_verdict": false,
  "script": "paper/analysis/age_model.py",
- "commit": "3bf014ee867a32dfadae6bb11531069a2f73267e",
- "tracked_changes": true,
+ "commit": "0b5f4556882aac17c5a82608fac608f3ed2f545d",
+ "tracked_changes": false,
  "inputs": [
   "data/m4-split.json",
   "data/m4-{fifo,prio}-<test seed>.csv",
+  "data/m4-fifo-<27 kept seeds>.csv (lambda)",
   "data/m5-{fifo,prio}-2xx.csv",
   "data/m5b-{fifo,prio}-2xx.csv",
   "data/m4-explore.json",
   "data/m5-result.json",
   "data/m5b-result.json"
  ],
- "written": "2026-12-08 04:39:49",
+ "written": "2026-12-31 04:42:21",
  "constants": {
   "Q": 20,
   "mu_fifo_pps": 750.0,
@@ -21,7 +22,8 @@
   "R_hat_ms": 1.0,
   "S_hat_ms": 2.0,
   "W_closed_ms": 26.666666666666668,
-  "period_ms": 2.0
+  "period_ms": 2.0,
+  "D_hat": 19
  },
  "sets": {
   "M4 test": {
@@ -651,7 +653,8 @@
         "a": 0.101954,
         "W_closed": 26.666666666666668,
         "W_emp": 27.162,
-        "W_prio": null
+        "W_prio": null,
+        "W_rate": 21.470999813702203
        },
        "at_onsets": {
         "R": {
@@ -768,7 +771,8 @@
         "a": 1.886972,
         "W_closed": 26.666666666666668,
         "W_emp": 27.162,
-        "W_prio": null
+        "W_prio": null,
+        "W_rate": 21.027299828318423
        },
        "at_onsets": {
         "R": {
@@ -1151,11 +1155,13 @@
       "n": 656,
       "predicted": {
        "FA (Q/mu)": 29.781829666666667,
-       "FA (near Q)": 30.277162999999998
+       "FA (near Q)": 30.277162999999998,
+       "FA (D/lambda)": 24.586162813702202
       },
       "error": {
        "FA (Q/mu)": 4.814329666666666,
-       "FA (near Q)": 5.309662999999997
+       "FA (near Q)": 5.309662999999997,
+       "FA (D/lambda)": -0.3813371862977988
       }
      },
      "hi": {
@@ -1164,11 +1170,13 @@
       "n": 656,
       "predicted": {
        "FA (Q/mu)": 27.999242666666667,
-       "FA (near Q)": 28.494576
+       "FA (near Q)": 28.494576,
+       "FA (D/lambda)": 22.359875828318422
       },
       "error": {
        "FA (Q/mu)": 4.917742666666669,
-       "FA (near Q)": 5.413076
+       "FA (near Q)": 5.413076,
+       "FA (D/lambda)": -0.7216241716815759
       }
      }
     },
@@ -1255,7 +1263,8 @@
         "a": 0.101972,
         "W_closed": 26.666666666666668,
         "W_emp": 27.448,
-        "W_prio": null
+        "W_prio": null,
+        "W_rate": 21.470999813702203
        },
        "at_onsets": {
         "R": {
@@ -1372,7 +1381,8 @@
         "a": 1.959582,
         "W_closed": 26.666666666666668,
         "W_emp": 27.448,
-        "W_prio": null
+        "W_prio": null,
+        "W_rate": 21.027299828318423
        },
        "at_onsets": {
         "R": {
@@ -1755,11 +1765,13 @@
       "n": 669,
       "predicted": {
        "FA (Q/mu)": 29.858779666666667,
-       "FA (near Q)": 30.640113
+       "FA (near Q)": 30.640113,
+       "FA (D/lambda)": 24.663112813702202
       },
       "error": {
        "FA (Q/mu)": 4.870779666666667,
-       "FA (near Q)": 5.652113
+       "FA (near Q)": 5.652113,
+       "FA (D/lambda)": -0.3248871862977971
       }
      },
      "hi": {
@@ -1768,11 +1780,13 @@
       "n": 669,
       "predicted": {
        "FA (Q/mu)": 28.007157666666668,
-       "FA (near Q)": 28.788491
+       "FA (near Q)": 28.788491,
+       "FA (D/lambda)": 22.367790828318423
       },
       "error": {
        "FA (Q/mu)": 4.9581576666666685,
-       "FA (near Q)": 5.739491000000001
+       "FA (near Q)": 5.739491000000001,
+       "FA (D/lambda)": -0.6812091716815765
       }
      }
     },
@@ -1961,6 +1975,56 @@
     "here": 2.806,
     "registered": 2.806
    }
+  }
+ },
+ "arrival_rate": {
+  "seeds": [
+   101,
+   103,
+   104,
+   105,
+   106,
+   107,
+   108,
+   110,
+   111,
+   112,
+   113,
+   114,
+   115,
+   116,
+   117,
+   118,
+   119,
+   120,
+   121,
+   122,
+   124,
+   125,
+   126,
+   127,
+   128,
+   129,
+   130
+  ],
+  "mode": "fifo",
+  "lambda_pps": {
+   "lo": {
+    "n": 858,
+    "median": 884.9145435637665,
+    "p10": 764.0989074852499,
+    "p90": 1015.4673657771034
+   },
+   "hi": {
+    "n": 858,
+    "median": 903.5872487256702,
+    "p10": 778.7893635836759,
+    "p90": 1021.4205471250463
+   }
+  },
+  "W_ms": {
+   "lo": 21.470999813702203,
+   "hi": 21.027299828318423
   }
  },
  "reproduction_exact": true
