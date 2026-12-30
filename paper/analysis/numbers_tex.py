@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Paper, Phase 2: every number the paper quotes, as LaTeX macros read from the
 # result files, each with its source.
-#   .venv/bin/python paper/analysis/numbers_tex.py   # paper/tex/numbers.tex, tab_age.tex, tab_baselines.tex
+#   .venv/bin/python paper/analysis/numbers_tex.py   # paper/tex/numbers.tex, tab_{age,lane,baselines}.tex
 # The paper writes \nv{key}; an undefined key prints a red marker. Each
 # definition is preceded by a comment "file: key/key" (or "derived: ..."). No
 # number is typed into the paper's text by hand.
@@ -237,14 +237,74 @@ def anchor(s):
         x = r['cells']['FQ']['ewma_slope']['lo']['send'][h - 1]
         s.put('an-it-fq-%d' % h, uns(x['in_time_share'], 2),
               'paper/results/anchor.json: cells/FQ/ewma_slope/lo/send/[h=%d]/in_time_share' % h)
-    # Rounded for the abstract (two decimals), lower and upper of each pair.
-    pair = lambda a, b: sorted(abs(r['contrasts']['ewma_slope lo %s h=%d' % (a, h)]['mean']) for h in (10, 25))
-    for a in ('send', 'hand'):
-        lo, hi = pair(a, None)
-        s.put('ab-%s-lo' % a, uns(lo, 2), 'derived: smaller |mean| of anchor.json contrasts/ewma_slope lo %s h=10,25, 2 dp' % a)
-        s.put('ab-%s-hi' % a, uns(hi, 2), 'derived: larger |mean| of anchor.json contrasts/ewma_slope lo %s h=10,25, 2 dp' % a)
     x = r['cells']['PQ']['ewma_slope']['lo']['send'][9]
     s.put('an-it-pq-10', uns(x['in_time_share'], 2), 'paper/results/anchor.json: cells/PQ/ewma_slope/lo/send/[h=10]/in_time_share')
+
+
+# (predictor, label, Milestone 5's setting, Milestone 4's exploratory in-hand setting).
+# LightGBM is refitted on the in-hand target ('retargeted'), not only given a new threshold.
+LANE = (('ewma_slope', 'EWMA+slope', 'EWMA+slope', 'rechosen'), ('holt', 'Holt', 'Holt', 'rechosen'),
+        ('lgbm', 'LightGBM', 'primary', 'retargeted'))
+
+
+def explored(pred, setting, h, what='PQ - FQ', bound='lo'):
+    c = [x for x in J('data/m4-explore.json')['in_hand_contrasts'] if (x['predictor'], x['setting'], x['h'], x['what'],
+                                                                       x['bound']) == (pred, setting, h, what, bound)]
+    assert len(c) == 1, (pred, setting, h)
+    return c[0]
+
+
+def lane_rows():
+    """The lane's advantage for the queue depth, PQ - FQ, per predictor and
+    horizon: with E2's alarms from the send time and in hand, retuned for the
+    in-hand clock on the same seeds, and on the fresh seeds of A and B."""
+    an = J('paper/results/anchor.json')['contrasts']
+    m5 = {c: J(f)['result']['settings'] for c, f in (('A', 'data/m5-result.json'), ('B', 'data/m5b-result.json'))}
+    return [{'pred': pred, 'label': label, 'h': h, 'send': an['%s lo send h=%d' % (pred, h)],
+             'hand': an['%s lo hand h=%d' % (pred, h)], 'retuned': explored(pred, again, h),
+             'A': m5['A'][setting][str(h)]['contrasts']['PQ-FQ'], 'B': m5['B'][setting][str(h)]['contrasts']['PQ-FQ']}
+            for pred, label, setting, again in LANE for h in (10, 25)]
+
+
+def lane(s):
+    rows = lane_rows()
+    src = {'send': 'paper/results/anchor.json contrasts/* lo send', 'hand': 'paper/results/anchor.json contrasts/* lo hand',
+           'retuned': 'data/m4-explore.json in_hand_contrasts (rechosen; LightGBM: retargeted)',
+           'fresh': 'data/m5-result.json, data/m5b-result.json result/settings/{primary,EWMA+slope,Holt}/*/contrasts/PQ-FQ'}
+    vals = {k: [r[k]['mean'] for r in rows] for k in ('send', 'hand', 'retuned')}
+    vals['fresh'] = [r[c]['mean'] for r in rows for c in 'AB']
+    for k, v in vals.items():                       # two decimals, for the abstract
+        d = 2 if k in ('send', 'hand') else 3
+        f = uns if d == 2 else sgn
+        s.put('ln-%s-min' % k, f(min(v), d), 'derived: smallest PQ-FQ mean over predictors and horizons, %s' % src[k])
+        s.put('ln-%s-max' % k, f(max(v), d), 'derived: largest PQ-FQ mean over predictors and horizons, %s' % src[k])
+    s.put('ab-fresh-min', sgn(min(vals['fresh']), 2), 'derived: ln-fresh-min, 2 dp')
+    s.put('ab-fresh-max', sgn(max(vals['fresh']), 2), 'derived: ln-fresh-max, 2 dp')
+    for r in rows:
+        if r['pred'] == 'lgbm':
+            s.put('ln-lg-retuned-%d' % r['h'], sgn(r['retuned']['mean']), 'data/m4-explore.json: in_hand_contrasts, lgbm retargeted lo h=%d PQ - FQ' % r['h'])
+    simple = [r['retuned']['mean'] for r in rows if (r['pred'], r['h']) in (('ewma_slope', 25), ('holt', 10), ('holt', 25))]
+    s.put('ln-simple-min', sgn(min(simple)), 'derived: smallest retuned PQ-FQ of Holt and of EWMA+slope at h=25, data/m4-explore.json')
+    s.put('ln-simple-max', sgn(max(simple)), 'derived: largest retuned PQ-FQ of Holt and of EWMA+slope at h=25, data/m4-explore.json')
+    s.put('ln-lg-newlevel-10', sgn(explored('lgbm', 'rechosen', 10)['mean']), 'data/m4-explore.json: in_hand_contrasts, lgbm rechosen lo h=10 PQ - FQ')
+    for c, f in (('A', 'data/m5-result.json'), ('B', 'data/m5b-result.json')):
+        st = J(f)['result']['settings']
+        s.put('ln-lead5-%s' % c.lower(), sgn(st['lead >= 5 ms']['25']['contrasts']['PQ-FQ']['mean']),
+              '%s: result/settings/lead >= 5 ms/25/contrasts/PQ-FQ/mean' % f)
+    for h in ('10', '25'):
+        iv = J('data/m5b-result.json')['result']['settings']['primary'][h]['contrasts']['PQ-FQ']
+        s.put('pqfq-b-%s-m' % h, sgn(iv['mean']), 'data/m5b-result.json: result/settings/primary/%s/contrasts/PQ-FQ/mean' % h)
+        s.put('pqfq-b-%s-ci' % h, ci(iv), 'data/m5b-result.json: result/settings/primary/%s/contrasts/PQ-FQ (envelope)' % h)
+    with open(os.path.join(TEX, 'tab_lane.tex'), 'w') as fh:
+        fh.write('%% Generated by paper/analysis/numbers_tex.py (lane_rows). Do not edit. Sources: %s.\n' % '; '.join(src.values()))
+        fh.write('\\begin{tabular}{@{}l@{\\hspace{4pt}}rrrrrr@{}}\n\\toprule\n'
+                 '& & \\multicolumn{3}{c}{E2 seeds\\ex} & \\multicolumn{2}{c}{Fresh seeds} \\\\\n'
+                 '\\cmidrule(lr){3-5}\\cmidrule(l){6-7}\n'
+                 'Predictor & ms & send & in hand & retuned & A & B \\\\\n\\midrule\n')
+        for i, r in enumerate(rows):
+            fh.write('%s & %d & %s \\\\\n' % (r['label'] if r['h'] == 10 else '', 2 * r['h'],
+                                             ' & '.join(sgn(r[k]['mean']) for k in ('send', 'hand', 'retuned', 'A', 'B'))))
+        fh.write('\\bottomrule\n\\end{tabular}\n')
 
 
 def margins_holm(s):
@@ -441,11 +501,11 @@ def clock(s):
 def main():
     os.makedirs(TEX, exist_ok=True)
     s = Store()
-    for fn in (registered, testbed, age, anchor, margins_holm, robustness, baselines, curves, sampling, step0, m3, clock):
+    for fn in (registered, testbed, age, anchor, lane, margins_holm, robustness, baselines, curves, sampling, step0, m3, clock):
         fn(s)
     with open(os.path.join(TEX, 'numbers.tex'), 'w') as fh:
         fh.write(s.tex())
-    K.log('wrote paper/tex/numbers.tex (%d numbers), tab_age.tex, tab_baselines.tex' % len(s.items))
+    K.log('wrote paper/tex/numbers.tex (%d numbers), tab_age.tex, tab_lane.tex, tab_baselines.tex' % len(s.items))
 
 
 if __name__ == '__main__':

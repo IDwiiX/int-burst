@@ -37,6 +37,17 @@ tex = s.tex()
 assert '\\expandafter\\def\\csname nv@p1-10-m\\endcsname{+0.001}' in tex
 assert 'data/m5-result.json: predictions/P1/intervals/10/mean' in tex
 
+# ---- the lane's advantage: one table for all three predictors -----------------------------
+# Expected values: the review of 2026-12-31 (handoff, 1.1), read from the same
+# files by hand. Columns: send time, in hand, retuned, fresh seeds A, B.
+want = {('EWMA+slope', 10): (0.586, 0.091, 0.003, 0.002, 0.007), ('EWMA+slope', 25): (0.314, 0.046, 0.036, 0.027, 0.037),
+        ('Holt', 10): (0.564, 0.100, 0.037, 0.041, 0.043), ('Holt', 25): (0.297, 0.047, 0.043, 0.030, 0.040),
+        ('LightGBM', 10): (0.670, 0.214, -0.002, -0.006, -0.012), ('LightGBM', 25): (0.306, 0.123, 0.008, 0.031, 0.034)}
+got = {(r['label'], r['h']): tuple(r[k]['mean'] for k in ('send', 'hand', 'retuned', 'A', 'B')) for r in N.lane_rows()}
+assert got.keys() == want.keys()
+for k in want:
+    assert all(abs(x - y) < 0.00101 for x, y in zip(got[k], want[k])), (k, got[k])
+
 # ---- every key the paper uses is defined (once the paper exists) ------------------------
 TEX = os.path.join(HERE, '..', 'tex')
 defined = os.path.join(TEX, 'numbers.tex')

@@ -44,8 +44,9 @@ ingress also carries the probe's own queue wait. Counting each warning's
 window from the probe's send time charges that wait to the warning. On a P4
 software testbed with millisecond-scale build-ups, rescoring the same alarms
 on the clock on which reports are in hand shrinks the priority lane's
-advantage from \nv{ab-send-lo}--\nv{ab-send-hi} F1 to
-\nv{ab-hand-lo}--\nv{ab-hand-hi}. Six predictions specified before data
+advantage, over three predictors, from \nv{ln-send-min}--\nv{ln-send-max} F1 to
+\nv{ln-hand-min}--\nv{ln-hand-max} (exploratory); with predictors tuned for
+that clock it is \nv{ab-fresh-min} to \nv{ab-fresh-max} on fresh seeds. Six predictions specified before data
 collection held on \nv{n-total} fresh seeds: an arrival counter read at
 ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
 while the same counter read at egress is as good as the queue depth. With
@@ -346,12 +347,27 @@ of the build-ups up to 20\,ms; the share is \nv{an-it-fq-12} at 24\,ms,
 \nv{an-it-fq-13} at 26\,ms and \nv{an-it-fq-16} at 32\,ms. The model puts the
 threshold at \nv{am-hstar-ms}\,ms with $\hat W=Q/\mu$ and \nv{am-hstar-on-ms}\,ms
 with the wait measured at onsets. PQ, whose probes do not wait, is in time
-from the first horizons (\nv{an-it-pq-10} at 20\,ms). In F1, the lane's
-advantage with these alarms is \nv{an-ew-send-10-m} \nv{an-ew-send-10-ci} at
-20\,ms and \nv{an-ew-send-25-m} \nv{an-ew-send-25-ci} at 50\,ms from the send
-time, and \nv{an-ew-hand-10-m} \nv{an-ew-hand-10-ci} and
-\nv{an-ew-hand-25-m} \nv{an-ew-hand-25-ci} on the in-hand clock. Holt behaves
-the same; what remains is the residue of thresholds tuned for the old anchor.
+from the first horizons (\nv{an-it-pq-10} at 20\,ms). Table~\ref{tab:lane}
+gives the lane's advantage in F1 for all three predictors. With the same
+alarms, the in-hand clock removes most of it, and least for LightGBM:
+\nv{an-lg-hand-10-m} \nv{an-lg-hand-10-ci} and \nv{an-lg-hand-25-m}
+\nv{an-lg-hand-25-ci} remain. That rest comes from training. LightGBM had
+learned a target counted from the send time, which FIFO probes could not meet
+at 20\,ms; refitted on the in-hand target, on the same seeds, its gap is
+\nv{ln-lg-retuned-10} and \nv{ln-lg-retuned-25}. For Holt, and for EWMA+slope
+at 50\,ms, new thresholds leave \nv{ln-simple-min} to \nv{ln-simple-max}.
+
+\begin{table}[t]
+\caption{The lane's advantage for the queue depth (PQ$\,-\,$FQ, F1, lower
+bound). E2's alarms scored from the send time and in hand; retuned for the
+in-hand clock on the same \nv{m4-test-seeds} seeds; and on fresh seeds in
+Campaigns A and B. Retuned means new thresholds, and for LightGBM a refit: with a
+new threshold alone it gives \nv{ln-lg-newlevel-10} at 20\,ms, as its old training
+target was out of reach for FIFO probes.}
+\label{tab:lane}
+\footnotesize
+\input{tab_lane}
+\end{table}
 
 \subsection{How old is a reading?}
 
@@ -404,13 +420,15 @@ too: a fluid model, $V + (\hat\lambda-\mu)h\Delta$ on the same counter, scores
 
 \subsection{The transport}
 
-With the queue depth, the lane's advantage shrinks with the scoring clock and
-the thresholds that go with it: from \nv{an-ew-send-10-m} and
-\nv{an-ew-send-25-m} to \nv{an-ew-hand-10-m} and \nv{an-ew-hand-25-m} with the
-same alarms, and to \nv{p1-10-m} \nv{p1-10-ci} and \nv{p1-25-m} \nv{p1-25-ci}
-on fresh seeds (P1). P1's equivalence passed, but its interval at 50\,ms
-lies above 0, and it needs a margin of at least \nv{mg-p1-crit}; we rest the
-transport claim on how much the gap shrinks, not on equivalence. The lane
+On fresh seeds, with predictors tuned for the in-hand clock, the lane changes
+F1 for the queue depth by \nv{ln-fresh-min} to \nv{ln-fresh-max} over the three
+predictors (Table~\ref{tab:lane}). For LightGBM it is \nv{p1-10-m} \nv{p1-10-ci}
+at 20\,ms and \nv{p1-25-m} \nv{p1-25-ci} at 50\,ms in Campaign~A, and
+\nv{pqfq-b-10-m} \nv{pqfq-b-10-ci} and \nv{pqfq-b-25-m} \nv{pqfq-b-25-ci} in
+Campaign~B. P1, equivalence within $\pm0.05$ in Campaign~A, passed as
+registered, but it needs a margin of at least \nv{mg-p1-crit}. Two campaigns
+that agree at 50\,ms, with intervals above 0, show a small real gain. It grows if a warning must lead by 5\,ms:
+\nv{ln-lead5-a} and \nv{ln-lead5-b} at 50\,ms. The lane
 still matters where the signal is read at ingress: PA$\,-\,$FA is
 \nv{pafa-a-10-m} and \nv{pafa-a-25-m}.
 
