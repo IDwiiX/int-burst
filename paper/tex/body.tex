@@ -114,8 +114,8 @@ a P4 change that reads the arrival counter again at egress. All six
 predictions, each judged on one campaign, hold and survive a Holm correction\ex. The read point decides
 whether the arrival counter helps: at ingress it costs \nv{p2-25-abs} to
 \nv{p2-10-abs} F1; at egress it is as good as the queue depth. The lane's
-advantage for the queue depth falls to \nv{p1-25-m} at most
-(Section~\ref{sec:results}). (3)~Robustness checks and a boundary: the read-point
+advantage for the queue depth falls to \nv{p1-25-m} and \nv{pqfq-b-25-m} at 50\,ms in
+the two campaigns, in the primary setting (Section~\ref{sec:results}). (3)~Robustness checks and a boundary: the read-point
 results hold across build-up definitions, lost-probe handling and simple
 baselines; the transport result holds only for dense sampling. When probes
 are thinned to 100\,Hz or less, the lane again adds between
