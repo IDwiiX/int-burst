@@ -79,10 +79,7 @@ below (exploratory).
 \section{Introduction}
 
 A queue that fills for a few milliseconds is invisible to counters polled
-every second, yet long enough to drop packets. On our testbed, a level rule on
-the queue depth, polled every 100\,ms, reaches an F1 of only
-\nv{bl-poll100-10} for warnings 20\,ms ahead; the same rule reaches
-\nv{bl-poll2-10} on a reading every 2\,ms (Section~\ref{sec:baselines}). In-band network
+every second, yet long enough to drop packets. In-band network
 telemetry (INT)~\cite{int21,tan2021intsurvey} offers per-packet queue state
 instead: each switch writes its state into the probe as the probe passes.
 It is natural to ask whether that state can warn of a build-up \emph{in time}.

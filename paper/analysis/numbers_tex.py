@@ -424,8 +424,6 @@ def baselines(s):
     new = J('paper/results/field_time.json')['scores']
     ft = lambda name: [new['%s, h=%d' % (name, h)]['B']['lo']['f1'] for h in (10, 25)]
     table = [('A', [('LightGBM, FQ', lg(A, 'FQ')), ('LightGBM, PQ', lg(A, 'PQ')), ('LightGBM, FA', lg(A, 'FA')),
-                    ('Level rule on the depth, every probe (2\\,ms)\\ex', f1('poll 2 ms')),
-                    ('Same rule, polled every 100\\,ms\\ex', f1('poll 100 ms')),
                     ('Reactive: alarm once $W \\ge Q$\\ex', f1('reactive at Q'))]),
              ('B', [('LightGBM, FQ', lg(B, 'FQ')), ('LightGBM, \\FAe', lg(B, 'FAe')),
                     ('Fluid model, same counter (egress)\\ex', f1('fluid, egress counter')), ('LightGBM, FA', lg(B, 'FA')),

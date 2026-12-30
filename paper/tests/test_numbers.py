@@ -73,9 +73,8 @@ assert abs(float(v['bl-fleg-vslg-10-m'].split('}')[-1]) - 0.045) < 0.003 and abs
 # ---- Table 3 sets each baseline beside its natural partner -------------------------------
 rows = [l.split(' & ')[0].replace('\\ex', '') for l in open(os.path.join(N.TEX, 'tab_baselines.tex')) if ' & ' in l]
 after = lambda a, b: (a, b) in zip(rows, rows[1:])         # a label can occur in both campaigns
-assert after('Level rule on the depth, every probe (2\\,ms)', 'Same rule, polled every 100\\,ms')
 assert after('LightGBM, \\FAe', 'Fluid model, same counter (egress)') and after('LightGBM, FA', 'Fluid model, same counter (ingress)')
-assert not any('1\\,s' in r for r in rows)            # cut for space
+assert not any('polled' in r or 'Level rule' in r for r in rows)   # cut for space (paper/PHASE1.md keeps them)
 # The known wait added to the fluid model stands under the model it corrects; the one-field refits side by side.
 assert after('Fluid model, same counter (ingress)', 'Same, projected over the wait too')
 assert after('LightGBM, depth alone', 'LightGBM, hop latency alone')
