@@ -64,8 +64,9 @@ make run      # start the testbed (Mininet CLI)
 ```
 
 The commands for each campaign and analysis are in
-[docs/runbook.md](docs/runbook.md). The raw per-probe CSVs (199 runs, about
-1.3 GB) are not in this repository.
+[docs/runbook.md](docs/runbook.md). The raw per-probe CSVs of the paper's
+184 runs (about 1.2 GB) are not in this repository. `scripts/package_data.sh`
+packs them, with checksums, for a data archive (DOI to be added).
 
 ## Pre-registration
 
