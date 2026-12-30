@@ -66,7 +66,8 @@ make run      # start the testbed (Mininet CLI)
 The commands for each campaign and analysis are in
 [docs/runbook.md](docs/runbook.md). The raw per-probe CSVs of the paper's
 184 runs (about 1.2 GB) are not in this repository. `scripts/package_data.sh`
-packs them, with checksums, for a data archive (DOI to be added).
+packs them, with checksums; the archive is at
+[doi.org/10.5281/zenodo.25808532](https://doi.org/10.5281/zenodo.25808532).
 
 ## Pre-registration
 
