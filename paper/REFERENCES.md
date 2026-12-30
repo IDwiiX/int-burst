@@ -90,9 +90,14 @@ until its PDF has been read**; then page numbers go here.
 
 ## The four reviewer-named papers: abstracts (verbatim)
 
-The related work states only what these abstracts say. The positioning table
-(Table 1) that used them was cut on 2026-12-31 for space; its notes are kept
-below for a later table.
+Since 2026-12-31 the related work cites these four only in groups, for what their
+titles and abstracts say they are about, and describes none of them. The same goes
+for PINT, HPCC, ConQuest and BurstRadar: no PDF of these eight is in the review's
+`papers/` folder. The positioning table (Table 1) that used the abstracts was cut on
+2026-12-31 for space; its notes are kept below for a later table.
+
+No longer cited, to make room: Planck (rasley2014planck) and the INT survey
+(tan2021intsurvey). Their BibTeX entries stay.
 
 ### QALL (liu2024qall)
 
