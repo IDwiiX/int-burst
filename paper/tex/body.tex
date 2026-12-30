@@ -80,7 +80,7 @@ below (exploratory).
 
 A queue that fills for a few milliseconds is invisible to counters polled
 every second, yet long enough to drop packets. In-band network
-telemetry (INT)~\cite{int21,tan2021intsurvey} offers per-packet queue state
+telemetry (INT)~\cite{int21} offers per-packet queue state
 instead: each switch writes its state into the probe as the probe passes.
 It is natural to ask whether that state can warn of a build-up \emph{in time}.
 
@@ -125,31 +125,38 @@ from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 % ---------------------------------------------------------------------------
 \section{Background and Related Work}
 
-\textbf{INT and its modes.} The INT specification~\cite{int21} lets a node
-embed per-hop metadata in a packet (INT-MD) or export it per node to a
-collector, a mode also known as ``postcards'' (INT-XD). We use embedded
-metadata in dedicated probes, read by an XDP~\cite{hoiland2018xdp} sink. Much
-INT work trades overhead against information: PINT~\cite{basat2020pint}
-bounds the data added to each packet, InfoSen-INT~\cite{xu2024infosen} lets
-each switch decide whether and what to insert by its information content, and
-NTP-INT~\cite{zhang2025ntpint} predicts which switches will be loaded and plans
-probe paths to them. HINT~\cite{sacco2023hint} inserts processing delay and
-queue occupancy into packets for an end-host TCP algorithm that learns.
-HPCC~\cite{li2019hpcc} handles INT feedback that is delayed during congestion,
-for congestion control. We ask \emph{where on the
-switch} a signal is read, how old it is when a decision can use it, and on
-which clock a warning is scored.
+\textbf{Arrival and departure.} That a signal is only as fresh as the moment it
+describes is known in congestion control. Zhu et al.~\cite{zhu2016ecn} explain that
+an ECN mark set at egress describes the queue as the packet departs and is late only
+by the propagation delay, while a delay measurement describes the queue as the packet
+arrived and is late by the queuing delay too. Wu et al.~\cite{wu2012ecn} had moved
+marking from enqueue to dequeue, because a mark set at enqueue waits in the queue
+with its packet. Bai et al.~\cite{bai2016tcn} mark on the sojourn time, known only at
+dequeue, and note that this, unlike marking on the queue length at dequeue, does not
+bring the news forward. We take the distinction from this work, apply it to the fields
+of an INT report, where hop latency is the sojourn time, and measure what it costs a
+warning, on the clock on which reports are in hand.
+
+\textbf{Keeping the signal out of the queue.} A patent~\cite{kadosh2023lane} describes
+our priority lane: probes get a queue of their own, served before the data queue whose
+state they carry, because probes queued with the data report late.
+SFC~\cite{le2023sfc} calls even INT signals stale in proportion to the queuing delay,
+and lets the switch notify senders from its ingress, before the packet is queued. We
+claim neither idea. We ask when the lane is worth having, and find that staleness
+depends on the field: on one congested hop, every FIFO report is late, but only the
+values that describe the arrival are old.
+
+\textbf{INT.} The INT specification~\cite{int21} lets a node embed per-hop metadata in
+a packet (INT-MD) or export it to a collector (INT-XD, or ``postcards''). We embed it
+in dedicated probes, read by an XDP~\cite{hoiland2018xdp} sink. Much INT work trades
+overhead against information~\cite{basat2020pint,xu2024infosen,zhang2025ntpint};
+HPCC~\cite{li2019hpcc} and HINT~\cite{sacco2023hint} feed INT to congestion control.
 
 \textbf{Queue build-ups.} In data centers, microbursts last tens to hundreds
-of microseconds~\cite{zhang2017microbursts}. In the data plane,
-ConQuest~\cite{chen2019conquest} identifies the flows that contribute to a
-queue build-up, BurstRadar~\cite{joshi2018burstradar} captures telemetry for
-the packets involved in microbursts, and QALL~\cite{liu2024qall} balances load
-on local queue occupancy, its trend and the dequeue interval.
-Planck~\cite{rasley2014planck} argues that monitoring that takes hundreds of
-milliseconds cannot respond to transient congestion, and extracts network
-state at sub-millisecond to millisecond timescales. We work at the collector,
-one network hop away, which is where the age of a reading appears.
+of microseconds~\cite{zhang2017microbursts,joshi2018burstradar}. ConQuest~\cite{chen2019conquest},
+BurstRadar~\cite{joshi2018burstradar} and QALL~\cite{liu2024qall} observe the queue
+inside the switch. We work at the collector, one network hop away, which is where the
+age of a reading appears.
 
 \textbf{Freshness.} Age of Information~\cite{kaul2012aoi,yates2021aoi}
 measures how old the newest update at a monitor is. Our in-hand age is the age
@@ -160,8 +167,8 @@ point adds to it or not.
 \section{Testbed and Signals}
 \label{sec:testbed}
 
-\textbf{Topology and rates.} A dumbbell in Mininet~\cite{lantz2010mininet}
-with two BMv2~\cite{bmv2} switches running a P4~\cite{bosshart2014p4} program,
+\textbf{Topology and rates.} Two BMv2~\cite{bmv2} switches running a
+P4~\cite{bosshart2014p4} program form a dumbbell in Mininet~\cite{lantz2010mininet},
 on one laptop under WSL2. Switch s1's port toward s2 is paced at
 \nv{tb-shaperate}\,pkt/s with a depth of \nv{tb-depth} packets. Probes cross it
 at \nv{tb-proberate}\,pkt/s (period $\Delta = 2$\,ms), \nv{tb-share} of the
