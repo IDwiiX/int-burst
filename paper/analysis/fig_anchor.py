@@ -44,7 +44,7 @@ def main():
         ax1.plot(x, y, color=FS.CELL_COLOR[cell], **STYLE['send'], zorder=3)
     ax1.text(8, 0.80, 'PQ', color=FS.INK, fontsize=7, ha='left')
     ax1.text(10, 0.10, 'FQ', color=FS.INK, fontsize=7, ha='left')
-    ax1.text(hstar + 1.2, 0.42, 'model: $W + d = h\\Delta$', color=FS.INK_2, fontsize=6.5, ha='left')
+    ax1.text(hstar + 1.2, 0.42, 'model: $a + W + d = h\\Delta$', color=FS.INK_2, fontsize=6.5, ha='left')
     ax1.set_ylim(-0.03, 1.18)
     ax1.set_yticks([0, 0.5, 1])
     ax1.set_ylabel('in-time share,\nsend-time anchor')
