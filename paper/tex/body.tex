@@ -51,10 +51,11 @@ advantage, over three predictors, from \nv{ln-send-min}--\nv{ln-send-max} F1 to
 that clock it is \nv{ab-fresh-min} to \nv{ab-fresh-max} on fresh seeds. Six predictions specified before data
 collection held on \nv{n-total} fresh seeds: an arrival counter read at
 ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
-while the same counter read at egress is as good as the queue depth. With
-dense sampling, where a signal is read and which clock scores the warning
-matter more than how the probe travels; at 100\,Hz or below, the lane helps
-again.
+while the same counter read at egress is as good as the queue depth. Either of
+two fixes removes the wait: for the ingress counter, a lane gains about as much
+as an egress read. For values that describe the departure, on our one congested
+hop, the lane adds a few hundredths with dense probes and more at 100\,Hz or
+below (exploratory).
 \end{abstract}
 
 \begin{CCSXML}
@@ -124,8 +125,9 @@ from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 dequeue depth, or an entry-side counter read at egress. Being read at egress is
 not enough: hop latency and enqueue depth are, and they describe the arrival.
 Score warnings on the clock on which their reports are in hand, never from the
-probe's send time. A priority lane for probes buys little with dense sampling;
-it pays off for sparse probes and for signals read at ingress.
+probe's send time. A priority lane removes the wait too: it pays off for values that describe the
+arrival and for sparse probes, and adds little to the dequeue depth with dense
+sampling.
 
 % ---------------------------------------------------------------------------
 \section{Background and Related Work}
@@ -433,7 +435,8 @@ at 20\,ms, \nv{p2-25-m} \nv{p2-25-ci} at 50\,ms), and it loses more against the
 queue in FIFO than it gains on the lane (P3: \nv{p3-10-m}, \nv{p3-25-m}). Read
 at egress, on the same runs, the counter gains \nv{faefa-b-10-m}
 \nv{faefa-b-10-ci} and \nv{faefa-b-25-m} \nv{faefa-b-25-ci} over the ingress
-read, and it is as good as the queue depth: P5 asks that \FAe$\,-\,$FQ be
+read (like PA$\,-\,$FA below, specified in advance as secondary, with no pass or
+fail rule), and it is as good as the queue depth: P5 asks that \FAe$\,-\,$FQ be
 above $-0.05$, and it is \nv{p5-10-m} \nv{p5-10-ci} and \nv{p5-25-m}
 \nv{p5-25-ci} (upper bound: \nv{p5-10hi-m}, \nv{p5-25hi-m}). The secondary P5b
 (above 0) also held, but it is fragile (Section~\ref{sec:robust}), so we
@@ -452,9 +455,15 @@ at 20\,ms and \nv{p1-25-m} \nv{p1-25-ci} at 50\,ms in Campaign~A, and
 Campaign~B. P1, equivalence within $\pm0.05$ in Campaign~A, passed as
 registered, but it needs a margin of at least \nv{mg-p1-crit}. Two campaigns
 that agree at 50\,ms, with intervals above 0, show a small real gain. It grows if a warning must lead by 5\,ms:
-\nv{ln-lead5-a} and \nv{ln-lead5-b} at 50\,ms. The lane
-still matters where the signal is read at ingress: PA$\,-\,$FA is
-\nv{pafa-a-10-m} and \nv{pafa-a-25-m}.
+\nv{ln-lead5-a} and \nv{ln-lead5-b} at 50\,ms. 
+
+\textbf{Either fix removes the wait.} For the counter read at ingress, the lane
+gains \nv{pafa-b-10-m} \nv{pafa-b-10-ci} and \nv{pafa-b-25-m} \nv{pafa-b-25-ci}
+(PA$\,-\,$FA, Campaign~B), about as much as the egress read gains in FIFO on the
+same seeds (\nv{faefa-b-10-m} and \nv{faefa-b-25-m}). So read point and transport
+interact, and neither outranks the other: without the wait, whichever way it was
+removed, little is left to gain. This holds for one congested hop; a later queue
+would age every value again.
 
 \begin{figure}[t]
 \centering
@@ -546,16 +555,16 @@ bottleneck hop and synthetic on-off traffic.
 % ---------------------------------------------------------------------------
 \section{Design Rules and Conclusion}
 
-On our testbed, whether in-band telemetry warns of a queue build-up in time
-depends, with dense sampling, on where a signal is read and on which clock the warning is
-scored, far more than on how the probe travels. (1)~Use values that describe the
+On our testbed, with one congested hop, whether in-band telemetry warns of a
+queue build-up in time depends on whether its values carry the probe's wait, and
+on which clock the warning is scored. (1)~Use values that describe the
 probe's departure: the dequeue depth, or an arrival counter read at egress. Hop
 latency and enqueue depth are read at egress too, but describe the arrival. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
 and with a required lead; a window counted from the probe's send time charges
-the probe's wait and manufactures a lag. (3)~A priority lane is worth it for
-sparse probes, where FIFO reports spread out during a build-up, and for
-ingress-read signals; with dense sampling and egress reads, it changes F1 by
-a few hundredths.
+the probe's wait and manufactures a lag. (3)~A priority lane removes the wait as well. It is worth it for values that
+describe the arrival, and for sparse probes, where FIFO reports spread out
+during a build-up; for values that describe the departure, with dense sampling,
+it changes F1 by a few hundredths.
 
 \begin{acks}
 [Acknowledgments to be added.] This work used generative AI tools
