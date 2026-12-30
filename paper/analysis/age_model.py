@@ -18,6 +18,12 @@
 # FIFO (closed form) or the median stay of probes whose own reading is Q - 1
 # (near Q), the median stay of all probes in prio, S^ = 1 / (2 x 250 pkt/s).
 #
+# A second prediction of the FIFO wait (plan, item 10; added after the first one
+# missed): a probe that leaves D packets behind waited while they arrived, so
+# W = D / lambda, lambda = the total arrival rate during its wait. lambda is
+# estimated at the onsets of the 27 Milestone 4 FIFO seeds, D^ = Q - 1, and only
+# Milestone 5's ages are predicted with it: on the same onsets it is an identity.
+#
 # The send-time anchor: an alarm from probe j sent at s_j is in hand at
 # s_j + L_j, L_j = a_j + W_j + d_j (a = sender to s1's ingress). The registered
 # scorer counts it for onset o only if o - s_j <= h x period and s_j + L_j < o,
@@ -39,6 +45,7 @@ MU_DATA = C.SERVICE_PPS             # 250 pkt/s, the data queue's service rate i
 R_HAT = K.PERIOD_MS / 2             # ms
 S_HAT = 1000.0 / (2 * MU_DATA)      # ms
 W_CLOSED = 1000.0 * Q / MU_FIFO     # ms
+D_HAT = Q - 1                       # packets left behind by the last probe below Q
 WINDOWS = (10, 25)                  # h, samples
 
 
@@ -87,15 +94,32 @@ def near_q_wait(gs, q=Q):
     return float(np.median(w)) if len(w) else None
 
 
+def arrival_rate(bursts):
+    """Per bound, the total arrival rate (pkt/s) while the probe in hand at an
+    onset waited: the packets it left behind over its stay, over all bursts."""
+    out = {}
+    for b in C.BOUNDS:
+        D, W = (np.concatenate([x[b][k] for x in bursts]) for k in ('q', 'W'))
+        ok = (D > 0) & (W > 0)
+        out[b] = q(1000.0 * D[ok] / W[ok])
+    return out
+
+
+def wait_from_rate(lam):
+    return 1000.0 * D_HAT / lam     # ms
+
+
 def predict(t):
     """Predicted median age at the onset per cell from a-priori terms:
-    t = {d, W_closed, W_emp, W_prio} in ms."""
+    t = {d, W_closed, W_emp, W_prio, W_rate} in ms."""
     base = t['d'] + R_HAT
     out = {'FQ': base, 'FA-egress': base, 'PQ': base + S_HAT, 'FA (Q/mu)': base + t['W_closed']}
     if t.get('W_prio') is not None:
         out['PA'] = base + t['W_prio']
     if t.get('W_emp') is not None:
         out['FA (near Q)'] = base + t['W_emp']
+    if t.get('W_rate') is not None:
+        out['FA (D/lambda)'] = base + t['W_rate']
     return out
 
 
@@ -142,7 +166,8 @@ def rows(prefixes, seeds, mode):
     return out
 
 
-def analyse(prefixes, seeds, cells):
+def analyse(prefixes, seeds, cells, rate=None):
+    """rate: arrival_rate of other seeds, for the second wait prediction."""
     res = {'seeds': seeds, 'modes': {}, 'cells': {}}
     for mode in ('fifo', 'prio'):
         gs = rows(prefixes, seeds, mode)
@@ -158,6 +183,8 @@ def analyse(prefixes, seeds, cells):
             terms = {'d': float(np.median(d_all)), 'a': float(np.median(a_all)), 'W_closed': W_CLOSED,
                      'W_emp': near_q_wait(gs) if mode == 'fifo' else None,
                      'W_prio': float(np.median(w_all)) if mode == 'prio' else None}
+            if rate is not None and mode == 'fifo':
+                terms['W_rate'] = wait_from_rate(rate[b]['median'])
             wins = {str(h): [window(g, h, mode)[b] for g in gs] for h in WINDOWS}
             m['by_bound'][b] = {
                 'a_priori': terms,
@@ -185,7 +212,7 @@ def analyse(prefixes, seeds, cells):
             if mode == 'prio':
                 t['W_emp'] = None
             pr = predict(t)
-            names = ['FA (Q/mu)', 'FA (near Q)'] if cell == 'FA' else [cell]
+            names = ['FA (Q/mu)', 'FA (near Q)', 'FA (D/lambda)'] if cell == 'FA' else [cell]
             meas = mb['at_onsets'][key]['median']
             res['cells'][cell][b] = {'measured_median': meas, 'measured_p90': mb['at_onsets'][key]['p90'],
                                      'n': mb['at_onsets'][key]['n'],
@@ -208,15 +235,22 @@ def main():
             'M5 A': (K.m5('A'), ('FQ', 'FA', 'PQ', 'PA')),
             'M5 B': (K.m5('B'), ('FQ', 'FA', 'FA-egress', 'PQ', 'PA'))}
     out = dict(K.provenance('paper/analysis/age_model.py', [
-        'data/m4-split.json', 'data/m4-{fifo,prio}-<test seed>.csv', 'data/m5-{fifo,prio}-2xx.csv',
+        'data/m4-split.json', 'data/m4-{fifo,prio}-<test seed>.csv', 'data/m4-fifo-<27 kept seeds>.csv (lambda)', 'data/m5-{fifo,prio}-2xx.csv',
         'data/m5b-{fifo,prio}-2xx.csv', 'data/m4-explore.json', 'data/m5-result.json', 'data/m5b-result.json']),
         constants={'Q': Q, 'mu_fifo_pps': MU_FIFO, 'mu_data_pps': MU_DATA, 'R_hat_ms': R_HAT, 'S_hat_ms': S_HAT,
-                   'W_closed_ms': W_CLOSED, 'period_ms': K.PERIOD_MS},
+                   'W_closed_ms': W_CLOSED, 'period_ms': K.PERIOD_MS, 'D_hat': D_HAT},
         sets={}, reproduction={})
     reg = registered_ages()
+    pre, all27 = K.m4_all()
+    rate = arrival_rate([per_burst(g, 'fifo') for g in rows(pre, all27, 'fifo')])
+    out['arrival_rate'] = {'seeds': all27, 'mode': 'fifo', 'lambda_pps': rate,
+                           'W_ms': {b: wait_from_rate(rate[b]['median']) for b in C.BOUNDS}}
+    K.log('lambda on %d Milestone 4 seeds: %.0f pkt/s, W = %.2f ms' % (
+        len(all27), rate['lo']['median'], out['arrival_rate']['W_ms']['lo']))
     for name, ((prefixes, seeds), cells) in sets.items():
         K.log('%s: %d seeds' % (name, len(seeds)))
-        out['sets'][name] = analyse(prefixes, seeds, cells)
+        # Milestone 4's test seeds are among the 27: no second prediction there.
+        out['sets'][name] = analyse(prefixes, seeds, cells, rate if name.startswith('M5') else None)
         rep = {}
         for cell, by in out['sets'][name]['cells'].items():
             key = 'FAe' if cell == 'FA-egress' else cell

@@ -71,6 +71,16 @@ for bound in K.C.BOUNDS:
 pr = A.predict({'d': 2.0, 'W_closed': 26.0, 'W_emp': 20.0, 'W_prio': 0.1})
 assert pr['FQ'] == 3.0 and pr['FA-egress'] == 3.0 and pr['FA (Q/mu)'] == 29.0 and pr['FA (near Q)'] == 23.0
 assert pr['PQ'] == 5.0 and abs(pr['PA'] - 3.1) < 1e-12
+# The second wait prediction, W = D / lambda (plan, item 10), is kept beside Q / mu.
+assert 'FA (D/lambda)' not in pr
+pr = A.predict({'d': 2.0, 'W_closed': 26.0, 'W_emp': 20.0, 'W_prio': None, 'W_rate': 21.5})
+assert pr['FA (D/lambda)'] == 24.5 and pr['FA (Q/mu)'] == 29.0
+# lambda per burst: the packets the probe left behind (19) over its wait (25.1 ms).
+rate = A.arrival_rate([b])
+assert rate['lo']['n'] == 1 and np.isclose(rate['lo']['median'], 19 / 0.0251)
+# On the onsets it is estimated from, D / lambda gives back the wait: an identity,
+# which is why main() estimates lambda on other seeds than it predicts.
+assert np.isclose(A.wait_from_rate(rate['lo']['median']), 25.1) and A.D_HAT == K.C.Q - 1
 # The near-Q wait is the median stay of probes whose own reading is Q - 1.
 assert np.isclose(A.near_q_wait([g]), 25.1)
 
