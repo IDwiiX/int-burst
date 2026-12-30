@@ -126,9 +126,8 @@ from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 dequeue depth, or an entry-side counter read at egress. Being read at egress is
 not enough: hop latency and enqueue depth are, and they describe the arrival.
 Score warnings on the clock on which their reports are in hand, never from the
-probe's send time. A priority lane removes the wait too: it pays off for values that describe the
-arrival and for sparse probes, and adds little to the dequeue depth with dense
-sampling.
+probe's send time. A priority lane pays off for values that describe the arrival and for sparse
+probes; with dense sampling it adds little to the dequeue depth.
 
 % ---------------------------------------------------------------------------
 \section{Background and Related Work}
@@ -262,10 +261,10 @@ egress, it describes the departure.
 
 \textbf{The moment, not the place.} A value read at egress can still describe the
 arrival. In v1model, queue metadata exists only in the egress pipeline, so the
-real choice there is between fields: \texttt{deq\_qdepth} describes the
-departure, while \texttt{enq\_qdepth} and the hop latency
-\texttt{deq\_timedelta} describe the arrival and, by Eq.~\ref{eq:age}, are older
-by $W$. This follows from the model; we have not measured it.
+real choice is the field: dequeue depth (\texttt{deq\_qdepth}) describes the
+departure, but enqueue depth (\texttt{enq\_qdepth}) and hop latency
+(\texttt{deq\_timedelta}) describe the arrival and, by Eq.~\ref{eq:age}, are $W$
+older. This follows from the model; we have not measured it.
 
 \textbf{The send-time anchor.} Suppose a warning's window is counted from the
 probe's send time, as in our first evaluation: the alarm counts if $o-s\le
@@ -381,19 +380,18 @@ from the first horizons (\nv{an-it-pq-10} at 20\,ms). Table~\ref{tab:lane}
 gives the lane's advantage in F1 for all three predictors. With the same
 alarms, the in-hand clock removes most of it, and least for LightGBM:
 \nv{an-lg-hand-10-m} \nv{an-lg-hand-10-ci} and \nv{an-lg-hand-25-m}
-\nv{an-lg-hand-25-ci} remain. That rest comes from training. LightGBM had
-learned a target counted from the send time, which FIFO probes could not meet
-at 20\,ms; refitted on the in-hand target, on the same seeds, its gap is
-\nv{ln-lg-retuned-10} and \nv{ln-lg-retuned-25}. For Holt, and for EWMA+slope
+\nv{an-lg-hand-25-ci} remain. That rest comes from training: refitted on the
+in-hand target, on the same seeds, its gap is \nv{ln-lg-retuned-10} and
+\nv{ln-lg-retuned-25}. For Holt, and for EWMA+slope
 at 50\,ms, new thresholds leave \nv{ln-simple-min} to \nv{ln-simple-max}.
 
 \begin{table}[t]
 \caption{The lane's advantage for the queue depth (PQ$\,-\,$FQ, F1, lower
 bound). E2's alarms scored from the send time and in hand; retuned for the
-in-hand clock on the same \nv{m4-test-seeds} seeds; and on fresh seeds in
-Campaigns A and B. Retuned means new thresholds, and for LightGBM a refit: with a
-new threshold alone it gives \nv{ln-lg-newlevel-10} at 20\,ms, as its old training
-target was out of reach for FIFO probes.}
+in-hand clock on the same \nv{m4-test-seeds} seeds; fresh seeds of Campaigns A
+and B. Retuned means new thresholds, and for LightGBM a refit: a new threshold alone
+gives \nv{ln-lg-newlevel-10} at 20\,ms, as FIFO probes could never meet its old
+training target.}
 \label{tab:lane}
 \footnotesize
 \input{tab_lane}
@@ -462,16 +460,14 @@ predictors (Table~\ref{tab:lane}). For LightGBM it is \nv{p1-10-m} \nv{p1-10-ci}
 at 20\,ms and \nv{p1-25-m} \nv{p1-25-ci} at 50\,ms in Campaign~A, and
 \nv{pqfq-b-10-m} \nv{pqfq-b-10-ci} and \nv{pqfq-b-25-m} \nv{pqfq-b-25-ci} in
 Campaign~B. P1, equivalence within $\pm0.05$ in Campaign~A, passed as
-registered, but it needs a margin of at least \nv{mg-p1-crit}. Two campaigns
-that agree at 50\,ms, with intervals above 0, show a small real gain. It grows if a warning must lead by 5\,ms:
-\nv{ln-lead5-a} and \nv{ln-lead5-b} at 50\,ms. 
+registered, but it needs a margin of at least \nv{mg-p1-crit}, and at 50\,ms both
+campaigns show a small real gain. If a warning must lead by 5\,ms, that gain is
+\nv{ln-lead5-a} and \nv{ln-lead5-b}.
 
 \textbf{Either fix removes the wait.} For the counter read at ingress, the lane
 gains \nv{pafa-b-10-m} \nv{pafa-b-10-ci} and \nv{pafa-b-25-m} \nv{pafa-b-25-ci}
 (PA$\,-\,$FA, Campaign~B), about as much as the egress read gains in FIFO on the
-same seeds (\nv{faefa-b-10-m} and \nv{faefa-b-25-m}). So read point and transport
-interact, and neither outranks the other: without the wait, whichever way it was
-removed, little is left to gain. This holds for one congested hop; by the model, a
+same seeds. Read point and transport interact, and neither outranks the other. This holds for one congested hop; by the model, a
 later queue would age every value again.
 
 \begin{figure}[t]
@@ -563,11 +559,11 @@ that is BMv2's processing. Probes take
 cost to data is not measured. Thinning is offline: it does not show what a
 low-rate probe stream does to the queue. There is one topology, one
 bottleneck hop and synthetic on-off traffic. The platform does not seem to create the
-effects: an independent packet-level \emph{simulation} of the same traffic schedules,
-without BMv2, WSL2 or clock error, gives \nv{rs-a-fifo}, \nv{rs-b-fifo} and \nv{rs-a-prio}
-build-ups where we recorded \nv{bursts-a-fifo}, \nv{bursts-b-fifo} and \nv{bursts-a-prio}
-(FIFO A, B; prio A), and a fluid model that gains \nv{rs-read-10} and \nv{rs-read-25} F1
-from the egress read, against \nv{bl-fdiff-10-2dp} and \nv{bl-fdiff-25-2dp} recorded.
+effects: an independent \emph{simulation} of the same traffic, without BMv2, WSL2 or
+clock error, gives \nv{rs-a-fifo}, \nv{rs-b-fifo} and \nv{rs-a-prio} build-ups against
+\nv{bursts-a-fifo}, \nv{bursts-b-fifo} and \nv{bursts-a-prio} recorded (FIFO A, B; prio A),
+and the fluid model gains \nv{rs-read-10} and \nv{rs-read-25} F1 from the egress read,
+against \nv{bl-fdiff-10-2dp} and \nv{bl-fdiff-25-2dp} recorded.
 
 % ---------------------------------------------------------------------------
 \section{Design Rules and Conclusion}
@@ -575,13 +571,12 @@ from the egress read, against \nv{bl-fdiff-10-2dp} and \nv{bl-fdiff-25-2dp} reco
 On our testbed, with one congested hop, whether in-band telemetry warns of a
 queue build-up in time depends on whether its values carry the probe's wait, and
 on which clock the warning is scored. (1)~Use values that describe the
-probe's departure: the dequeue depth, or an arrival counter read at egress. Hop
-latency and enqueue depth are read at egress too, but describe the arrival. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
+probe's departure: the dequeue depth, or an arrival counter read at egress, but
+not hop latency or enqueue depth, which describe the arrival. (2)~Score warnings on the in-hand clock, at the pessimistic offset bound
 and with a required lead; a window counted from the probe's send time charges
-the probe's wait and manufactures a lag. (3)~A priority lane removes the wait as well. It is worth it for values that
-describe the arrival, and for sparse probes, where FIFO reports spread out
-during a build-up; for values that describe the departure, with dense sampling,
-it changes F1 by a few hundredths.
+the probe's wait and manufactures a lag. (3)~A priority lane removes the wait too. It is worth it for values that
+describe the arrival and for sparse probes, where FIFO reports spread out
+during a build-up; otherwise it changes F1 by a few hundredths.
 
 \begin{acks}
 [Acknowledgments to be added.] This work used generative AI tools
