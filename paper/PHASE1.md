@@ -22,7 +22,7 @@ starts from, and every one did exactly (the `reproduction` keys of each file).
 The margin and Holm scripts only read the registered intervals. Reproduce from
 the repository root, one at a time (`.venv/bin/python paper/analysis/<name>.py`):
 `margins`, `holm`, `age_model`, `anchor`, `fig_anchor`, `missing`, `curves`,
-`fig_curves`, `baselines`, `burstdef`, `sampling`.
+`fig_curves`, `baselines`, `burstdef`, `sampling`, `field_time` (13 minutes).
 
 ---
 
@@ -470,6 +470,82 @@ hop-latency, low-rate and two-hop results. Its traffic matches the recorded
 schedules of three runs exactly (`paper/tests/test_replica_sim.py`). Sources:
 `replica_sim.json`; `baselines.json`: `fluid, egress - ingress counter, h=*`;
 `data/m5-result.json`, `data/m5b-result.json`: `pooled/*/lgbm/10/lo/bursts`.
+
+## 12. Which fields are old? (added 2026-12-31)
+
+**Setup.** Plan item 12. FIFO runs only, in-hand clock, thresholds and fits on
+the 27 M4 seeds, M5 A and B scored once. Every frozen threshold and registered
+score that the script touches is reproduced exactly, including a full LightGBM
+refit of FQ at h = 25 (`reproduction_exact`).
+
+**Outcome: hop latency loses clearly**, by the rule fixed in the plan. Pooled F1,
+lower bound, campaigns A / B:
+
+| Field | Describes | EWMA+slope, 20 ms | 50 ms | LightGBM, 20 ms | 50 ms |
+|---|---|---|---|---|---|
+| Dequeue depth | departure | 0.881 / 0.882 | 0.852 / 0.854 | 0.881 / 0.893 | 0.879 / 0.888 |
+| Hop latency | arrival | 0.411 / 0.424 | 0.629 / 0.645 | 0.658 / 0.660 | 0.693 / 0.707 |
+| Ingress counter | arrival | 0.417 / 0.427 | 0.634 / 0.659 | 0.649 / 0.657 | 0.705 / 0.717 |
+| Egress counter | departure | – / 0.903 | – / 0.873 | – / 0.901 | – / 0.927 |
+
+LightGBM is refitted on one field alone for depth and hop latency; the counters
+are the frozen FA and FA-egress. Campaign A has no egress counter.
+
+- Hop latency − depth, per seed: −0.22 to −0.47 at 20 ms and −0.17 to −0.22 at
+  50 ms, over three predictors and two campaigns. The interval end nearest to 0
+  is −0.148. The upper bound gives the same picture.
+- Hop latency − ingress counter: −0.013 to +0.009. The two behave alike.
+- The simulation expected −0.47 and −0.21 for EWMA+slope; measured −0.465 and
+  −0.221 (A), −0.453 and −0.208 (B). LightGBM, which it did not predict, loses
+  about half as much at 20 ms (−0.22, −0.24).
+- The ground truth in FIFO is built from the dequeue depth, which could favour
+  depth. The egress counter is not part of the truth, and hop latency loses as
+  much to it: −0.47 / −0.23 (EWMA+slope) and −0.24 / −0.22 (LightGBM), B.
+
+**In false alarms.** False episodes per hour with LightGBM, A / B: 212 / 174 on
+depth against 618 / 582 on hop latency at 20 ms, and 508 / 480 against
+1214 / 1180 at 50 ms. There are about 1,300 build-ups per hour. Its median lead is
+longer (15.6 against 11.4 ms at 20 ms), so it does not lose by warning later.
+
+**What hop latency describes.** For the newest probe in hand at an onset, hop
+latency reads 15.6 / 15.2 packets (median, at 750 pkt/s). The backlog was 15 when
+that probe entered the queue and 19 when it left. Hop latency was closer to the
+first in 89% / 91% of the onsets, with a median error of 0.7 packets against
+3.3 / 3.6. This is a check of the assignment. The ages that follow from it (4.0 /
+4.1 ms for departure, 25.0 ms for arrival) are not independent evidence.
+
+**The two software corrections tried do not undo the age.** Corrected − ingress counter, per seed, A / B:
+
+| Correction | 20 ms | 50 ms | Share of the gap to the egress counter closed (B) |
+|---|---|---|---|
+| Fluid model, projected over hΔ + wait | +0.056 / +0.047 | +0.009 / +0.012 | 12%, 6% |
+| LightGBM, wait added as a signal | +0.000 / +0.003 | −0.002 / +0.006 | 1%, 3% |
+
+The fluid model's gain is real but small, as the simulation expected (+0.05,
++0.01). LightGBM's intervals all contain 0.
+
+**Depth before an onset.** Median backlog 5, 12.8, 20 and 50 ms before an onset:
+19, 17, 16 and 10 packets, in both campaigns, exactly as simulated. A warning
+20 ms ahead is given when the queue already holds 16 of the 20 packets.
+
+**Not planned, seen on the way.** LightGBM on depth alone scores above the frozen
+FQ model, which also gets hop latency: +0.023 [+0.008, +0.039] (A) and +0.015
+[+0.001, +0.029] (B) at 50 ms, +0.005 and +0.010 at 20 ms. Adding the old field
+does not help. The lane's small gain does not rest on this: EWMA+slope uses
+depth alone and shows it too (+0.027 / +0.037 at 50 ms).
+
+**Limits.** One hop, one traffic model, FIFO only. Enqueue depth was not recorded
+and is not tested; the rule predicts that it behaves like hop latency.
+
+**Sentence it supports:** *"Hop latency, a standard INT field that is read at
+egress, scores like a counter read at ingress, because both describe the
+arrival: it loses 0.17–0.47 F1 to the dequeue depth of the same probes.
+Two corrections that use each probe's known wait recover at most 12% of the gap."*
+
+Sources: `field_time.json`: `scores/<field>, <predictor>, h=<h>/<campaign>/<bound>`,
+`contrasts`, `share_of_gap_closed`, `onsets`, `frozen_lgbm`, `verdict`. The
+unplanned comparison: `scores/depth, lgbm, h=<h>/<campaign>/lo/f1_per_seed` minus
+`result/settings/primary/<h>/f1/FQ` of the registered result files.
 
 ## Departures from the plan
 
