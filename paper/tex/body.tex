@@ -122,13 +122,6 @@ are thinned to 100\,Hz or less, the lane again adds between
 \nv{sa-gap-low-min} and \nv{sa-gap-low-max} F1, and about half of that comes
 from FIFO reports spreading out during build-ups (Section~\ref{sec:robust}).
 
-\textbf{Design rules.} Use values that describe the probe's departure: the
-dequeue depth, or an entry-side counter read at egress, but not hop latency or
-enqueue depth.
-Score warnings on the clock on which their reports are in hand, never from the
-probe's send time. A priority lane pays off for values that describe the arrival and for sparse
-probes; with dense sampling it adds little to the dequeue depth.
-
 % ---------------------------------------------------------------------------
 \section{Background and Related Work}
 
@@ -185,8 +178,7 @@ least 10\,ms, gaps under 100\,ms merged. At \nv{tb-shaperate}\,pkt/s a packet
 takes \nv{tb-pkt-ms}\,ms and $Q$ packets drain in \nv{tb-qmu}\,ms
 (\nv{tb-qmu-prio}\,ms at \nv{tb-data}\,pkt/s in prio). These are millisecond-scale
 build-ups, two to three orders of magnitude slower than data-center
-microbursts~\cite{zhang2017microbursts}; we state times in milliseconds and in
-packets so that the reader can rescale them.
+microbursts~\cite{zhang2017microbursts}.
 
 \textbf{Signals.} Each probe's 32-byte hop record carries its own dequeue depth
 and wait, its ingress and egress timestamps, a counter of data packets that
@@ -417,9 +409,8 @@ fail rule), and it is as good as the queue depth: P5 asks that \FAe$\,-\,$FQ be
 above $-0.05$, and it is \nv{p5-10-m} \nv{p5-10-ci} and \nv{p5-25-m}
 \nv{p5-25-ci} (upper bound: \nv{p5-10hi-m}, \nv{p5-25hi-m}). P5 was reworded from equivalence
 after a rehearsal on the freeze seeds and before Campaign~B; as first worded it
-would have failed (Appendix~\ref{app:amend}). The secondary P5b
-(above 0) held too but is fragile (Section~\ref{sec:robust}), so we claim only
-``as good as''. The read point matters without learning
+would have failed (Appendix~\ref{app:amend}). P5b (above 0) held too but is
+fragile (Section~\ref{sec:robust}). The read point matters without learning
 too: a fluid model, $V + (\hat\lambda-\mu)h\Delta$ on the same counter, scores
 \nv{bl-fdiff-10-m} \nv{bl-fdiff-10-ci} and \nv{bl-fdiff-25-m}
 \nv{bl-fdiff-25-ci} better read at egress than at ingress.
@@ -513,8 +504,7 @@ Every analysis in this section is exploratory.
 
 \textbf{Build-up definition.} Changing $Q$ (15, 25), the minimum length (6,
 20\,ms) or the merge gap (50, 200\,ms), with thresholds re-chosen and
-EWMA+slope and Holt only (refitting LightGBM was estimated at well over an
-hour), FA$\,-\,$FQ stays below 0 in \nv{bd-p2} entries (highest interval end
+EWMA+slope and Holt only (LightGBM was not refitted), FA$\,-\,$FQ stays below 0 in \nv{bd-p2} entries (highest interval end
 \nv{bd-p2-hi}), \FAe$\,-\,$FQ above $-0.05$ in \nv{bd-p5}, and \FAe$\,-\,$FA is
 at least \nv{bd-faefa-min}. P1's equivalence holds in \nv{bd-p1} and P5b's
 superiority in \nv{bd-p5b}.
@@ -616,8 +606,7 @@ Per build-up, Eq.~\ref{eq:age} is an identity; only the a-priori terms are a
 model. At the onsets of Campaign~A (lower
 bound), the components are $R=\nv{am-r-on}$\,ms (prio \nv{am-r-on-prio}),
 $d=\nv{am-d-on}$\,ms and $W=\nv{am-w-on}$\,ms; prio's last data departure is
-\nv{am-s-on}\,ms old. The empirical wait of all probes reading $Q-1$ (\nv{am-wnear}\,ms), in filling
-and draining queues, predicts worse than $Q/\mu$.
+\nv{am-s-on}\,ms old.
 Probes sent in the 20\,ms before an onset are in hand a median of
 \nv{am-l10}\,ms after they were sent in FIFO (\nv{am-l10-prio}\,ms in prio),
 while their reading is \nv{am-d10}\,ms old in hand; \nv{am-in10-fifo} build-ups
