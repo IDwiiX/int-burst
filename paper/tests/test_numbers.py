@@ -58,6 +58,18 @@ assert v['am-err-fa'] == '4.9' and v['am-err-fa-rate'] == '0.4' and v['am-lam'] 
 table = open(os.path.join(N.TEX, 'tab_age.tex')).read()
 assert 'FA-egress' not in table and table.count('FA, $W') == 2
 
+# ---- E2's own hypotheses, the slow clock, the simulation, the fluid model ---------------
+s = N.Store()
+for fn in (N.e2, N.clock, N.simulation, N.margins_holm, N.baselines):
+    fn(s)
+v = {k: x for k, x, _ in s.items}
+# The report's verdicts (report/m4_verdicts.tex): three supported, seven not.
+assert (v['e2-h1'], v['e2-h2'], v['e2-h3'], v['e2-h4']) == ('supported in part', 'not supported', 'not supported', 'supported')
+assert v['ck-slow'] == '2\\%' and v['ho-alpha'] == '0.025'
+assert (v['rs-a-fifo'], v['rs-b-fifo'], v['rs-a-prio']) == ('648', '658', '646') and v['rs-read-10'] == '+0.37'
+# On the same egress counter LightGBM is ahead of the fluid model (pooled: 0.045 and 0.061).
+assert abs(float(v['bl-fleg-vslg-10-m'].split('}')[-1]) - 0.045) < 0.003 and abs(float(v['bl-fleg-vslg-25-m'].split('}')[-1]) - 0.061) < 0.003
+
 # ---- every key the paper uses is defined (once the paper exists) ------------------------
 TEX = os.path.join(HERE, '..', 'tex')
 defined = os.path.join(TEX, 'numbers.tex')

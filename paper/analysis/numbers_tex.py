@@ -310,6 +310,35 @@ def lane(s):
         fh.write('\\bottomrule\n\\end{tabular}\n')
 
 
+def e2(s):
+    """E2's registered hypotheses (data/m4-report.json), in words. A verdict is
+    'supported' only if every part of it is, as registered."""
+    r = J('data/m4-report.json')
+    share = [x for by in r['pq_h10'].values() for x in by['in_time_share']]
+    parts = {'h1': [r['ceiling_difference']['10']['supported'], min(share) >= 0.5,
+                    r['h1_predictors']['lag_f1']['all']['supported'] and r['h1_predictors']['in_time_share']['all']['supported']],
+             'h2': [all(x['supported'] for by in where.values() for x in by.values()) for where in r['h2'].values()],
+             'h3': [x['supported'] for x in r['h3'].values()], 'h4': [r['h4']['all']['supported']]}
+    for k, ok in parts.items():
+        word = 'supported' if all(ok) else 'supported in part' if any(ok) else 'not supported'
+        s.put('e2-' + k, word, 'derived: all / some / none of the parts of %s supported, data/m4-report.json' % k.upper())
+
+
+def simulation(s):
+    r = J('paper/results/replica_sim.json')
+    n = next(v for k, v in r['check against the paper'].items() if k.startswith('build-ups'))
+    for tag, x in zip(('a-fifo', 'b-fifo', 'a-prio'), n):
+        s.put('rs-' + tag, x, 'SIMULATION, paper/results/replica_sim.json: check against the paper/build-ups')
+    d = next(v for k, v in r['paired differences at 20 and 50 ms, mean and 95% t interval'].items()
+             if k.startswith('fluid, counter at egress'))
+    for h, x in zip((10, 25), d):
+        s.put('rs-read-%d' % h, sgn(x[0], 2), 'SIMULATION, paper/results/replica_sim.json: fluid model, egress - ingress counter')
+    b = J('paper/results/baselines.json')['baselines']
+    for h in (10, 25):
+        s.put('bl-fdiff-%d-2dp' % h, sgn(b['fluid, egress - ingress counter, h=%d' % h]['paired']['lo']['mean'], 2),
+              'paper/results/baselines.json: fluid, egress - ingress counter, h=%d/paired/lo/mean, 2 dp' % h)
+
+
 def margins_holm(s):
     m = J('paper/results/margins.json')['predictions']
     s.put('mg-p1-crit', uns(m['P1']['critical_margin'], 4), 'paper/results/margins.json: predictions/P1/critical_margin')
@@ -326,6 +355,7 @@ def margins_holm(s):
     others = max(max(p[n]['p_t'], p[n]['p_boot']) for n in ('P2', 'P3', 'P4', 'P5'))
     s.put('ho-others-max', uns(others, 4), 'derived: max p_t, p_boot of P2-P5, holm.json predictions')
     hs = h['holm']['all six']['0.025']
+    s.put('ho-alpha', '0.025', 'paper/results/holm.json: holm/all six (one-sided level of the registered 95% intervals)')
     s.put('ho-all', 'all six' if hs['all_survive'] else 'not all', 'paper/results/holm.json: holm/all six/0.025/all_survive')
     s.put('ho-bonf-p1', 'survives' if hs['bonferroni_survives']['P1'] else 'does not survive',
           'paper/results/holm.json: holm/all six/0.025/bonferroni_survives/P1')
@@ -384,6 +414,13 @@ def baselines(s):
         iv = r['fluid, egress - ingress counter, h=%d' % h]['paired']['lo']
         s.put('bl-fdiff-%d-m' % h, sgn(iv['mean']), '%s/fluid, egress - ingress counter, h=%d/paired/lo/mean' % (src, h))
         s.put('bl-fdiff-%d-ci' % h, ci(iv), '%s/fluid, egress - ingress counter, h=%d/paired/lo (envelope)' % (src, h))
+    fae = J('data/m5b-result.json')['result']['settings']['primary']
+    for h in (10, 25):
+        fl, lg = r['fluid, egress counter, h=%d' % h]['m5']['lo']['f1_per_seed'], fae[str(h)]['f1']['FAe']
+        assert fl.keys() == lg.keys()
+        iv = K.S.intervals({k: fl[k] - lg[k] for k in lg})
+        s.put('bl-fleg-vslg-%d-m' % h, sgn(iv['mean']),
+              'derived: per-seed mean, fluid model - LightGBM, same egress counter, baselines.json and data/m5b-result.json, h=%d' % h)
     d = r['reactive at Q, h=10']['delay_ms']['lo']
     s.put('bl-react-delay', sgn(d['median'], 1), '%s/reactive at Q, h=10/delay_ms/lo/median' % src)
     # Table: baselines and the frozen LightGBM cells, F1 at h = 10 / 25, lower bound.
@@ -483,6 +520,9 @@ def clock(s):
     for g in gates:
         m = re.search(r'largest change between samples: ([0-9.]+) ms', open(g).read())
         mx.append(float(m.group(1)))
+    text = open(os.path.join(K.ROOT, 'data/m5-prereg.md')).read()
+    fell, over = re.search(r'\((\d+\.\d+) s in (\d+) s of `CLOCK_MONOTONIC`\)', text).groups()
+    s.put('ck-slow', pct(float(fell) / float(over), 0), 'derived: 12.14 s / 599 s, data/m5-prereg.md, Amendment 3')
     s.put('ck-gates', len(gates), 'data/*clockgate*.txt (count)')
     s.put('ck-gate-max', uns(max(mx), 3), 'data/*clockgate*.txt: largest change between samples (max)')
     runs = [p for pat in ('m5-fifo-*.run', 'm5-prio-*.run', 'm5b-fifo-2[3-5]*.run', 'm5b-prio-2[3-5]*.run', 'm5b-cal2-*.run')
@@ -504,7 +544,7 @@ def clock(s):
 def main():
     os.makedirs(TEX, exist_ok=True)
     s = Store()
-    for fn in (registered, testbed, age, anchor, lane, margins_holm, robustness, baselines, curves, sampling, step0, m3, clock):
+    for fn in (registered, testbed, age, anchor, lane, e2, simulation, margins_holm, robustness, baselines, curves, sampling, step0, m3, clock):
         fn(s)
     with open(os.path.join(TEX, 'numbers.tex'), 'w') as fh:
         fh.write(s.tex())

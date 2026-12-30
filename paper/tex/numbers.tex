@@ -422,6 +422,28 @@
 \expandafter\def\csname nv@pqfq-b-25-m\endcsname{+0.034}
 % data/m5b-result.json: result/settings/primary/25/contrasts/PQ-FQ (envelope)
 \expandafter\def\csname nv@pqfq-b-25-ci\endcsname{[+0.019, +0.049]}
+% derived: all / some / none of the parts of H1 supported, data/m4-report.json
+\expandafter\def\csname nv@e2-h1\endcsname{supported in part}
+% derived: all / some / none of the parts of H2 supported, data/m4-report.json
+\expandafter\def\csname nv@e2-h2\endcsname{not supported}
+% derived: all / some / none of the parts of H3 supported, data/m4-report.json
+\expandafter\def\csname nv@e2-h3\endcsname{not supported}
+% derived: all / some / none of the parts of H4 supported, data/m4-report.json
+\expandafter\def\csname nv@e2-h4\endcsname{supported}
+% SIMULATION, paper/results/replica_sim.json: check against the paper/build-ups
+\expandafter\def\csname nv@rs-a-fifo\endcsname{648}
+% SIMULATION, paper/results/replica_sim.json: check against the paper/build-ups
+\expandafter\def\csname nv@rs-b-fifo\endcsname{658}
+% SIMULATION, paper/results/replica_sim.json: check against the paper/build-ups
+\expandafter\def\csname nv@rs-a-prio\endcsname{646}
+% SIMULATION, paper/results/replica_sim.json: fluid model, egress - ingress counter
+\expandafter\def\csname nv@rs-read-10\endcsname{+0.37}
+% SIMULATION, paper/results/replica_sim.json: fluid model, egress - ingress counter
+\expandafter\def\csname nv@rs-read-25\endcsname{+0.18}
+% paper/results/baselines.json: fluid, egress - ingress counter, h=10/paired/lo/mean, 2 dp
+\expandafter\def\csname nv@bl-fdiff-10-2dp\endcsname{+0.39}
+% paper/results/baselines.json: fluid, egress - ingress counter, h=25/paired/lo/mean, 2 dp
+\expandafter\def\csname nv@bl-fdiff-25-2dp\endcsname{+0.20}
 % paper/results/margins.json: predictions/P1/critical_margin
 \expandafter\def\csname nv@mg-p1-crit\endcsname{0.0494}
 % derived: 0.05 - P1 critical margin
@@ -440,6 +462,8 @@
 \expandafter\def\csname nv@ho-p5b-pt\endcsname{0.00098}
 % derived: max p_t, p_boot of P2-P5, holm.json predictions
 \expandafter\def\csname nv@ho-others-max\endcsname{0.0001}
+% paper/results/holm.json: holm/all six (one-sided level of the registered 95% intervals)
+\expandafter\def\csname nv@ho-alpha\endcsname{0.025}
 % paper/results/holm.json: holm/all six/0.025/all_survive
 \expandafter\def\csname nv@ho-all\endcsname{all six}
 % paper/results/holm.json: holm/all six/0.025/bonferroni_survives/P1
@@ -524,6 +548,10 @@
 \expandafter\def\csname nv@bl-fdiff-25-m\endcsname{+0.205}
 % paper/results/baselines.json: baselines/fluid, egress - ingress counter, h=25/paired/lo (envelope)
 \expandafter\def\csname nv@bl-fdiff-25-ci\endcsname{[+0.184, +0.226]}
+% derived: per-seed mean, fluid model - LightGBM, same egress counter, baselines.json and data/m5b-result.json, h=10
+\expandafter\def\csname nv@bl-fleg-vslg-10-m\endcsname{\ensuremath{-}0.045}
+% derived: per-seed mean, fluid model - LightGBM, same egress counter, baselines.json and data/m5b-result.json, h=25
+\expandafter\def\csname nv@bl-fleg-vslg-25-m\endcsname{\ensuremath{-}0.062}
 % paper/results/baselines.json: baselines/reactive at Q, h=10/delay_ms/lo/median
 \expandafter\def\csname nv@bl-react-delay\endcsname{+0.8}
 % derived: max(best_f1_swept - frozen f1) over curves.json curves
@@ -630,6 +658,8 @@
 \expandafter\def\csname nv@m3-lg-old-25\endcsname{0.238}
 % data/m3-deadline.json: parts/test/rows (models)
 \expandafter\def\csname nv@m3-models\endcsname{5}
+% derived: 12.14 s / 599 s, data/m5-prereg.md, Amendment 3
+\expandafter\def\csname nv@ck-slow\endcsname{2\%}
 % data/*clockgate*.txt (count)
 \expandafter\def\csname nv@ck-gates\endcsname{3}
 % data/*clockgate*.txt: largest change between samples (max)
