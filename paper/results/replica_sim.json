@@ -1,0 +1,259 @@
+{
+ "exploratory": true,
+ "changes_registered_verdict": false,
+ "script": "paper/analysis/replica_sim.py",
+ "commit": "0b5f4556882aac17c5a82608fac608f3ed2f545d",
+ "tracked_changes": false,
+ "inputs": [
+  "traffic/udp_burst.py: flow_schedule",
+  "analysis/analyze.py: label_bursts"
+ ],
+ "written": "2026-12-31 04:41:29",
+ "simulation": true,
+ "check against the paper": {
+  "build-ups A fifo, B fifo, A prio (paper 656, 669, 650)": [
+   648,
+   658,
+   646
+  ],
+  "wait of the probe in hand at onset, ms (paper 21.5)": 20.8,
+  "packets it left behind (paper 19)": 19.0,
+  "arrival rate implied by D/W, pkt/s": 900,
+  "age of egress reading, ms (paper 4.0)": 4.3,
+  "age of ingress reading, ms (paper 25.0)": 24.5
+ },
+ "F1 at 20 and 50 ms, FIFO, seeds 231-250": {
+  "depth at dequeue": [
+   0.909,
+   0.876
+  ],
+  "depth at enqueue": [
+   0.412,
+   0.642
+  ],
+  "hop latency": [
+   0.436,
+   0.661
+  ],
+  "fluid, counter at egress (paper 0.856, 0.866)": [
+   0.848,
+   0.849
+  ],
+  "fluid, counter at ingress (paper 0.465, 0.660)": [
+   0.474,
+   0.667
+  ],
+  "fluid, counter at ingress, rolled forward by the probe wait": [
+   0.528,
+   0.679
+  ]
+ },
+ "paired differences at 20 and 50 ms, mean and 95% t interval": {
+  "depth at dequeue - depth at enqueue": [
+   [
+    0.492,
+    0.47,
+    0.513
+   ],
+   [
+    0.232,
+    0.216,
+    0.248
+   ]
+  ],
+  "depth at dequeue - hop latency": [
+   [
+    0.468,
+    0.446,
+    0.49
+   ],
+   [
+    0.214,
+    0.198,
+    0.229
+   ]
+  ],
+  "fluid, counter at egress (paper 0.856, 0.866) - fluid, counter at ingress (paper 0.465, 0.660)": [
+   [
+    0.368,
+    0.337,
+    0.4
+   ],
+   [
+    0.183,
+    0.161,
+    0.205
+   ]
+  ],
+  "fluid, counter at ingress, rolled forward by the probe wait - fluid, counter at ingress (paper 0.465, 0.660)": [
+   [
+    0.05,
+    0.035,
+    0.064
+   ],
+   [
+    0.012,
+    0.008,
+    0.016
+   ]
+  ]
+ },
+ "what a build-up looks like, FIFO, seeds 201-220": {
+  "median depth this many ms before the onset": {
+   "5": 19.0,
+   "12.8": 17.0,
+   "20": 16.0,
+   "50": 10.0
+  },
+  "build-ups that lose a packet before they end": [
+   158,
+   648
+  ],
+  "onset to first loss, ms: median, 10th percentile, minimum": [
+   255,
+   125,
+   82
+  ],
+  "median share of the queued packets at onset that are probes": 0.52
+ },
+ "genuinely low probe rates (truth from every departure)": {
+  "500 Hz": {
+   "probe share of the port": 0.67,
+   "wait at onset, ms": 21.2,
+   "20 ms: lane - FIFO, depth at dequeue": [
+    -0.014,
+    -0.03,
+    0.003
+   ],
+   "20 ms: egress - ingress counter": [
+    0.359,
+    0.332,
+    0.387
+   ],
+   "50 ms: lane - FIFO, depth at dequeue": [
+    0.021,
+    0.007,
+    0.036
+   ],
+   "50 ms: egress - ingress counter": [
+    0.196,
+    0.171,
+    0.22
+   ]
+  },
+  "250 Hz": {
+   "probe share of the port": 0.5,
+   "wait at onset, ms": 28.0,
+   "20 ms: lane - FIFO, depth at dequeue": [
+    -0.028,
+    -0.052,
+    -0.004
+   ],
+   "20 ms: egress - ingress counter": [
+    0.526,
+    0.493,
+    0.558
+   ],
+   "50 ms: lane - FIFO, depth at dequeue": [
+    0.03,
+    0.015,
+    0.045
+   ],
+   "50 ms: egress - ingress counter": [
+    0.349,
+    0.323,
+    0.376
+   ]
+  },
+  "100 Hz": {
+   "probe share of the port": 0.29,
+   "wait at onset, ms": 34.5,
+   "20 ms: lane - FIFO, depth at dequeue": [
+    0.068,
+    0.054,
+    0.082
+   ],
+   "20 ms: egress - ingress counter": [
+    0.476,
+    0.444,
+    0.509
+   ],
+   "50 ms: lane - FIFO, depth at dequeue": [
+    0.036,
+    0.01,
+    0.061
+   ],
+   "50 ms: egress - ingress counter": [
+    0.467,
+    0.443,
+    0.491
+   ]
+  },
+  "50 Hz": {
+   "probe share of the port": 0.17,
+   "wait at onset, ms": 35.5,
+   "20 ms: lane - FIFO, depth at dequeue": [
+    0.08,
+    0.063,
+    0.097
+   ],
+   "20 ms: egress - ingress counter": [
+    0.314,
+    0.288,
+    0.341
+   ],
+   "50 ms: lane - FIFO, depth at dequeue": [
+    0.053,
+    0.035,
+    0.071
+   ],
+   "50 ms: egress - ingress counter": [
+    0.345,
+    0.32,
+    0.37
+   ]
+  }
+ },
+ "a second congested hop, 500 Hz probes, depth at dequeue of hop 1": {
+  "20 ms": {
+   "FIFO F1, one hop and two": [
+    0.889,
+    0.694
+   ],
+   "lane F1, one hop and two": [
+    0.871,
+    0.871
+   ],
+   "lane - FIFO, one hop": [
+    -0.019,
+    -0.033,
+    -0.005
+   ],
+   "lane - FIFO, two hops": [
+    0.176,
+    0.141,
+    0.211
+   ]
+  },
+  "50 ms": {
+   "FIFO F1, one hop and two": [
+    0.852,
+    0.744
+   ],
+   "lane F1, one hop and two": [
+    0.874,
+    0.874
+   ],
+   "lane - FIFO, one hop": [
+    0.021,
+    0.007,
+    0.035
+   ],
+   "lane - FIFO, two hops": [
+    0.132,
+    0.104,
+    0.16
+   ]
+  }
+ }
+}
