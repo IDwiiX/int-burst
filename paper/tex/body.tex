@@ -49,8 +49,8 @@ software testbed with millisecond-scale build-ups, rescoring the same alarms
 on the clock on which reports are in hand shrinks the priority lane's
 advantage, over three predictors, from \nv{ln-send-min}--\nv{ln-send-max} F1 to
 \nv{ln-hand-min}--\nv{ln-hand-max} (exploratory); with predictors tuned for
-that clock it is \nv{ab-fresh-min} to \nv{ab-fresh-max} on fresh seeds. Six predictions specified before data
-collection held on \nv{n-total} fresh seeds: an arrival counter read at
+that clock it is \nv{ab-fresh-min} to \nv{ab-fresh-max} on fresh seeds. Six predictions specified in advance
+held, each on \nv{n-a} fresh seeds: an arrival counter read at
 ingress is \nv{ab-p4}\,ms older and loses \nv{ab-p2-lo}--\nv{ab-p2-hi} F1,
 while the same counter read at egress is as good as the queue depth. Either of
 two fixes removes the wait: for the ingress counter, a lane gains about as much
@@ -111,7 +111,7 @@ the wait into an apparent lag: a warning can then count only if
 $a+W+d<h\Delta$, with $a$ the time from the sender to the switch (Section~\ref{sec:model}). (2)~A pre-specified test of this account on
 \nv{n-total} fresh, clock-gated seeds in two campaigns, one of them with
 a P4 change that reads the arrival counter again at egress. All six
-predictions hold and survive a Holm correction\ex. The read point decides
+predictions, each judged on one campaign, hold and survive a Holm correction\ex. The read point decides
 whether the arrival counter helps: at ingress it costs \nv{p2-25-abs} to
 \nv{p2-10-abs} F1; at egress it is as good as the queue depth. The lane's
 advantage for the queue depth falls to \nv{p1-25-m} at most
@@ -439,7 +439,9 @@ at egress, on the same runs, the counter gains \nv{faefa-b-10-m}
 read (like PA$\,-\,$FA below, specified in advance as secondary, with no pass or
 fail rule), and it is as good as the queue depth: P5 asks that \FAe$\,-\,$FQ be
 above $-0.05$, and it is \nv{p5-10-m} \nv{p5-10-ci} and \nv{p5-25-m}
-\nv{p5-25-ci} (upper bound: \nv{p5-10hi-m}, \nv{p5-25hi-m}). The secondary P5b
+\nv{p5-25-ci} (upper bound: \nv{p5-10hi-m}, \nv{p5-25hi-m}). P5 was reworded from equivalence
+after a rehearsal on the freeze seeds and before Campaign~B; as first worded it
+would have failed (Appendix~\ref{app:amend}). The secondary P5b
 (above 0) also held, but it is fragile (Section~\ref{sec:robust}), so we
 claim ``as good as'', not ``better''. The read point matters without learning
 too: a fluid model, $V + (\hat\lambda-\mu)h\Delta$ on the same counter, scores
