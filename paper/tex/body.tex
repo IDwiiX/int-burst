@@ -555,7 +555,10 @@ why the lower bound is primary and a 2\,ms-lead setting is reported.
 \textbf{Platform.} BMv2 stamps and paces packets on the realtime clock, which
 time synchronisation stepped under WSL2 (Appendix~\ref{app:clock}); after the
 fix, the largest clock change logged in any of \nv{ck-runs} runs was
-\nv{ck-run-max}\,ms. All times are in the VM's clock. Probes take
+\nv{ck-run-max}\,ms. All times are in the VM's clock, which ran about \nv{ck-slow}
+slow in the one 10-minute check made, before E3; its rate during E1 and E2 is
+unknown. A lane probe spends \nv{am-wprio}\,ms inside s1 with nothing to wait for:
+that is BMv2's processing. Probes take
 \nv{tb-share} of the bottleneck, far more than on a real link, so the lane's
 cost to data is not measured. Thinning is offline: it does not show what a
 low-rate probe stream does to the queue. There is one topology, one
