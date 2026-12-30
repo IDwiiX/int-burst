@@ -6,14 +6,14 @@ Predictor & Runs & 20\,ms & 50\,ms \\
 LightGBM, FQ & A & 0.877 & 0.858 \\
 LightGBM, PQ & A & 0.870 & 0.888 \\
 LightGBM, FA & A & 0.649 & 0.705 \\
-LightGBM, FA-egress & B & 0.901 & 0.927 \\
-LightGBM, FQ & B & 0.885 & 0.872 \\
-\midrule
-Level on FQ reading, every probe (2\,ms)\ex & A & 0.458 & 0.536 \\
-Same, polled every 100\,ms\ex & A & 0.149 & 0.260 \\
-Same, polled every 1\,s\ex & A & 0.031 & 0.067 \\
+Level rule on the depth, every probe (2\,ms)\ex & A & 0.458 & 0.536 \\
+Same rule, polled every 100\,ms\ex & A & 0.149 & 0.260 \\
 Reactive: alarm once $W \ge Q$\ex & A & 0.274 & 0.293 \\
-Fluid model, counter at ingress\ex & B & 0.465 & 0.660 \\
-Fluid model, counter at egress\ex & B & 0.856 & 0.866 \\
+\midrule
+LightGBM, FQ & B & 0.885 & 0.872 \\
+LightGBM, \FAe & B & 0.901 & 0.927 \\
+Fluid model, same counter (egress)\ex & B & 0.856 & 0.866 \\
+LightGBM, FA & B & 0.657 & 0.717 \\
+Fluid model, same counter (ingress)\ex & B & 0.465 & 0.660 \\
 \bottomrule
 \end{tabular}

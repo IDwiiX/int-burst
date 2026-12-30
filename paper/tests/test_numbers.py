@@ -70,6 +70,13 @@ assert (v['rs-a-fifo'], v['rs-b-fifo'], v['rs-a-prio']) == ('648', '658', '646')
 # On the same egress counter LightGBM is ahead of the fluid model (pooled: 0.045 and 0.061).
 assert abs(float(v['bl-fleg-vslg-10-m'].split('}')[-1]) - 0.045) < 0.003 and abs(float(v['bl-fleg-vslg-25-m'].split('}')[-1]) - 0.061) < 0.003
 
+# ---- Table 3 sets each baseline beside its natural partner -------------------------------
+rows = [l.split(' & ')[0].replace('\\ex', '') for l in open(os.path.join(N.TEX, 'tab_baselines.tex')) if ' & ' in l]
+after = lambda a, b: (a, b) in zip(rows, rows[1:])         # a label can occur in both campaigns
+assert after('Level rule on the depth, every probe (2\\,ms)', 'Same rule, polled every 100\\,ms')
+assert after('LightGBM, \\FAe', 'Fluid model, same counter (egress)') and after('LightGBM, FA', 'Fluid model, same counter (ingress)')
+assert not any('1\\,s' in r for r in rows)            # cut for space
+
 # ---- every key the paper uses is defined (once the paper exists) ------------------------
 TEX = os.path.join(HERE, '..', 'tex')
 defined = os.path.join(TEX, 'numbers.tex')

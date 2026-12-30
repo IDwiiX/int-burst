@@ -77,10 +77,10 @@ below (exploratory).
 \section{Introduction}
 
 A queue that fills for a few milliseconds is invisible to counters polled
-every second, yet long enough to drop packets. On our testbed, a detector
-that reads the queue depth every 100\,ms reaches an F1 of only
-\nv{bl-poll100-10} for warnings 20\,ms ahead, and one that reads it every
-second \nv{bl-poll1s-10} (Section~\ref{sec:baselines}). In-band network
+every second, yet long enough to drop packets. On our testbed, a level rule on
+the queue depth, polled every 100\,ms, reaches an F1 of only
+\nv{bl-poll100-10} for warnings 20\,ms ahead; the same rule reaches
+\nv{bl-poll2-10} on a reading every 2\,ms (Section~\ref{sec:baselines}). In-band network
 telemetry (INT)~\cite{int21,tan2021intsurvey} offers per-packet queue state
 instead: each switch writes its state into the probe as the probe passes.
 It is natural to ask whether that state can warn of a build-up \emph{in time}.
@@ -513,14 +513,14 @@ baselines\ex\ use thresholds chosen by the same rule on the E2 seeds.}
 \input{tab_baselines}
 \end{table}
 
-Polling the queue every 100\,ms or every second cannot warn of millisecond-scale
-build-ups (Table~\ref{tab:baselines}). A detector that reacts once the queue
+A level rule on the queue depth loses most of its F1 when it is polled every
+100\,ms instead of read at every probe (Table~\ref{tab:baselines}). A detector that reacts once the queue
 reaches $Q$ has its report in hand a median \nv{bl-react-delay}\,ms after the
 onset: it learns of the build-up almost at once, but too late to warn. A
-two-term fluid model on the counter read at egress differs from FQ's LightGBM
-by only \nv{bl-fleg-vsfq-10-m} and \nv{bl-fleg-vsfq-25-m}; learning
-refines the signals, but the read point decides which signal is worth
-refining. Across cells, LightGBM's warnings are in hand a median of
+two-term fluid model on the counter read at egress differs from LightGBM on the
+same counter by \nv{bl-fleg-vslg-10-m} and \nv{bl-fleg-vslg-25-m}; learning
+refines the signals, but the moment a signal describes decides whether it is
+worth refining. Across cells, LightGBM's warnings are in hand a median of
 \nv{cu-lead-min}--\nv{cu-lead-max}\,ms before the onset, and its frozen
 thresholds are within \nv{cu-gap-max} F1 of the best threshold on the fresh
 seeds.
