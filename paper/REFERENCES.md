@@ -39,7 +39,42 @@ Aickin & Gensler (1996, AJPH, 10.2105/AJPH.86.5.726) was cited for Holm's
 procedure in the first draft. It is dropped now that Holm (1979) is cited, as
 it added nothing for this paper.
 
-## Closest prior work: metadata checked, papers not read, not cited yet
+## Arrival and departure signals, and the priority lane: read in full
+
+Read 2026-12-31 from the PDFs (all pages, appendices included). Page numbers are
+the printed ones; the arXiv paper has none, so its PDF pages are given. The
+patent is a scan without text and was read as images; it is cited by column and
+line. Crossref confirms the three DOIs and lists no retraction or update. The
+arXiv listing confirms the SFC preprint (v1); a Crossref search found no
+published version.
+
+| Key | Source | Venue |
+|---|---|---|
+| zhu2016ecn | 10.1145/2999572.2999593 | CoNEXT 2016, pp. 313-327 (title and subtitle as printed) |
+| wu2012ecn | 10.1145/2413176.2413181 | CoNEXT 2012, pp. 25-36 (PDF page n is p. 24+n) |
+| bai2016tcn | 10.1145/2999572.2999575 | CoNEXT 2016, pp. 191-204 |
+| le2023sfc | arXiv:2305.00538v1 | preprint, 18 pages |
+| kadosh2023lane | US 11,558,310 B2 | patent, granted 2023-01-17, filed 2021-06-16 |
+
+What the paper says, and where it comes from:
+
+| Sentence in the paper | Source |
+|---|---|
+| An ECN mark set at egress describes the queue as the packet departs and is late only by the propagation delay | zhu2016ecn p. 322: "the mark always conveys information about the state of the queue at the time of packet departure"; "delayed only by the propagation delay" |
+| A delay measurement describes the queue as the packet arrived and is late by the queuing delay too | zhu2016ecn p. 322: "the delay experienced by a packet reflects the state of the queue at the time the packet arrives at the queue"; "delayed both by the queuing delay as well as the propagation delay" |
+| A mark set at enqueue waits in the queue with its packet, so marking was moved to dequeue | wu2012ecn p. 31: "must wait until the marked packet moves to the head of the queue" |
+| Marking on sojourn time, known at dequeue, does not bring the news forward; marking on the length at dequeue does | bai2016tcn p. 197: "whether TCN can also accelerate the delivery of congestion information like dequeue ECN/RED. Our answer is no"; Fig. 3 (simulation): peak buffer about 375 KB for sojourn time and for enqueue marking, 250 KB for dequeue marking |
+| Probes in their own queue, at a higher priority than the data queue whose state they carry | kadosh2023lane claims 1, 11 and 21 (col. 9 l. 41 to col. 12 l. 40); occupancy of the data queue is named in claims 3 and 13 |
+| Its reason: probes queued with the data report late | kadosh2023lane col. 4 l. 2-7: "may therefore be transmitted with long delays when the queues fill up"; "received by the sender node at a long latency" |
+| Even INT signals are stale in proportion to the queuing delay | le2023sfc p. 2: "Even with a precise congestion signal like INT, the signal is delayed and stale proportionally to the congestion queuing delay" |
+| The switch notifies senders from its ingress, before the packet is queued | le2023sfc p. 1: "generated at switch ingress prior to data packets being enqueued at a congestion location" |
+
+What they do not cover, as far as these texts go: none measures how well a queue
+build-up can be warned of, and none compares the fields of one INT report. Zhu et
+al. also test the read point itself: in simulation, DCQCN's queue fluctuates when
+packets are marked on enqueuing instead of dequeuing (p. 322, Fig. 17 on p. 323).
+
+## Freshness of INT: metadata checked, papers not read, not cited yet
 
 Added 2026-12-31 after an outside review. Title, authors, venue, year and pages
 come from Crossref (`api.crossref.org/works/<doi>`), which lists no retraction
@@ -48,7 +83,6 @@ until its PDF has been read**; then page numbers go here.
 
 | Key | DOI | Venue | PDF |
 |---|---|---|---|
-| zhu2016ecn | 10.1145/2999572.2999593 | CoNEXT 2016 (Crossref gives only "ECN or Delay"; the subtitle is the review's) | not read |
 | kim2026freshint | 10.1109/INFOCOM59046.2026.11571376 | INFOCOM 2026 | not read |
 | zhong2025fint | 10.1109/TNSM.2024.3500586 | IEEE TNSM 22(2), 2025 | not read |
 | haxhibeqiri2021aoi | 10.1109/WiMob52687.2021.9606407 | WiMob 2021 | not read |
